@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7b1c2a">
+<title>Ferrox Cotizaciones</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de taller, seca y clara, como el cotizador actual.
+   IDEA: la hoja de cotización/remito de Ferrox convertida en app: bandas bordó con títulos en mayúscula.
+   PICTURE: la propia lista viva de documentos, con número grande en rojo.
+   COLOUR and TYPE: grafito #17171a, bordó #7b1c2a, rojo del logo #c42a24; Barlow / Barlow Condensed.
+   LAYOUT: una columna de 640px, barra inferior de pestañas, barra de acciones fija en los editores. */
+:root{color-scheme:dark;--bg:#141416;--card:#202024;--field:#2a2a2f;--line:#38383f;--ink:#f1f1f3;--mute:#a3a3ad;--brand:#7b1c2a;--brand2:#9a2536;--red:#e0483f;--ok:#3fbf7f;--warn:#e7a93a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px max(16px,calc(50vw - 320px));background:#0f0f11;border-bottom:1px solid var(--line)}
+.top img{width:30px;height:31px;background:#fff;border-radius:6px;padding:2px}
+.top b{font:700 22px/1 "Barlow Condensed";letter-spacing:.02em}.top b i{color:var(--red);font-style:normal}
+.top .sp{flex:1}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #3fbf7f33}.dot.off{background:var(--warn);box-shadow:0 0 0 3px #e7a93a33}
+.who{font-size:14px;color:var(--mute)}
+.demo{background:#e7a93a;color:#1a1300;font-size:13px;font-weight:600;text-align:center;padding:6px 12px}
+main{max-width:640px;margin:0 auto;padding:14px 16px 120px}
+</style>
+<div id="demoBar" class="demo hide">MODO DEMO · datos de ejemplo guardados solo en este navegador · abrila en 2 pestañas para ver el tiempo real</div>
+<header class="top" id="topbar">
+  <img id="hexImg" alt="">
+  <b>FERRO<i>X</i></b>
+  <span class="sp"></span>
+  <span class="dot" id="netDot" title="Conectado"></span>
+  <span class="who" id="whoName"></span>
+</header>
+
+<style>
+.login{min-height:calc(100vh - 60px);display:grid;place-items:center;padding:24px 16px}
+.login form{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 22px;display:grid;gap:14px}
+.login .lg{background:#fff;border-radius:10px;padding:14px;display:grid;place-items:center}.login .lg img{width:100%;max-width:300px}
+.login h1{margin:4px 0 0;font-size:28px;line-height:1.05}.login p{margin:0;color:var(--mute);font-size:14px}
+label{display:grid;gap:5px;font-size:13px;color:var(--mute)}
+input,select,textarea{width:100%;min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.btn{min-height:46px;border:0;border-radius:9px;padding:0 18px;background:var(--brand);color:#fff;font-weight:700;letter-spacing:.03em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{background:var(--brand2)}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.ghost:hover{border-color:var(--mute)}
+.btn.dang{background:transparent;border:1px solid #6b2a2a;color:#ff8f86}
+.btn[disabled]{opacity:.55;cursor:progress}
+.err{color:#ff8f86;font-size:14px;min-height:1em}
+.hint{font-size:13px;color:var(--mute);background:#2a2316;border:1px solid #5a4620;border-radius:8px;padding:8px 10px}
+</style>
+<section id="vLogin" class="login hide">
+  <form id="loginForm" autocomplete="on">
+    <div class="lg"><img id="logoImg" alt="Ferrox"></div>
+    <h1>Cotizaciones y remitos</h1>
+    <p>Ingresá con tu usuario y contraseña.</p>
+    <label>Usuario<input id="lgUser" name="username" autocomplete="username" autocapitalize="none" required></label>
+    <label>Contraseña<input id="lgPass" name="password" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lgErr"></div>
+    <button class="btn" id="lgBtn">Entrar</button>
+    <div class="hint hide" id="lgDemo">Demo: usuarios <b>agustin</b>, <b>usuario2</b> o <b>usuario3</b>, contraseña <b>demo</b>.</div>
+  </form>
+</section>
+
+<style>
+.tools{display:grid;gap:10px;margin-bottom:12px}
+.tools .row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:36px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:99px;padding:0 14px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:baseline;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.item:hover{border-color:#4a4a52;border-left-color:var(--red)}
+.item .num{grid-row:span 2;font-size:22px;color:var(--red);font-weight:700;white-space:nowrap}
+.item .cl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .tot{font-weight:700;white-space:nowrap;text-align:right}
+.item .meta{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .st{font-size:12px;text-align:right;white-space:nowrap}
+.item.flash{animation:fl 2.4s ease-out}@keyframes fl{0%{background:#5a2330}100%{background:var(--card)}}
+.item.del{opacity:.55;border-left-color:#555}
+.st b{display:inline-block;padding:1px 8px;border-radius:99px;background:#33333a;color:var(--mute);font-weight:600}
+.st b.Aceptada{background:#1d3b2c;color:#7fe0ad}.st b.Rechazada{background:#3f1d1d;color:#ff9a90}.st b.Enviada{background:#1f2e42;color:#8fc0ff}
+.empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
+.fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:84px;z-index:15;height:54px;border-radius:27px;padding:0 22px;box-shadow:0 6px 18px #0009;font-size:16px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:#0f0f11;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;max-width:214px;min-height:62px;background:none;border:0;color:var(--mute);font-size:13px;font-weight:600;cursor:pointer;display:grid;place-items:center;gap:2px;padding:6px 0}
+.nav button svg{width:22px;height:22px}
+.nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--red)}
+</style>
+<section id="vList" class="hide">
+  <main>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Buscar cliente, número, CUIT, servicio…" aria-label="Buscar">
+      <div class="row" id="chips"></div>
+    </div>
+    <div class="list" id="list"></div>
+  </main>
+  <button class="btn fab" id="fab">+ Nueva</button>
+</section>
+
+<style>
+.ed{display:grid;gap:14px}
+.ed .hd{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:12px 14px}
+.ed .hd small{display:block;font-size:11px;color:var(--mute);letter-spacing:.08em;font-weight:600}
+.ed .hd .num{font-size:28px;color:var(--red);font-weight:700;line-height:1}
+.ed .hd .sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;min-width:56px;white-space:nowrap;border:0;background:transparent;color:var(--mute);font-weight:700;cursor:pointer;padding:0 10px}
+.seg button.on{background:var(--brand);color:#fff}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sec>h2{margin:0;background:var(--brand);color:#fff;font-size:15px;letter-spacing:.06em;padding:8px 12px}
+.sec .bd{padding:12px;display:grid;gap:11px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+@media(max-width:420px){.g2{grid-template-columns:1fr}.g2.keep{grid-template-columns:1fr 1fr}}
+.it{border:1px solid var(--line);border-radius:9px;padding:12px;display:grid;gap:10px;position:relative}
+.it .tag{position:absolute;top:-10px;left:10px;background:var(--brand);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px}
+.it .rm{position:absolute;top:-12px;right:8px;min-height:28px;border:1px solid var(--line);background:var(--card);color:#ff8f86;border-radius:99px;font-size:13px;padding:0 10px;cursor:pointer}
+.it .sub{font-size:13px;color:var(--mute);text-align:right}
+.add{min-height:46px;border:1px dashed #6b2a36;border-radius:9px;background:transparent;color:#ff8f86;font-weight:600;cursor:pointer}
+.tots{display:grid;gap:6px;font-size:15px}
+.tots div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tots .tt{font:700 24px/1.1 "Barlow Condensed";border-top:1px solid var(--line);padding-top:8px}.tots .tt span:last-child{color:var(--red)}
+.tots input{width:130px;min-height:38px;text-align:right}
+.meta2{font-size:13px;color:var(--mute);display:flex;gap:6px 14px;flex-wrap:wrap}
+#liveBox{position:sticky;top:58px;z-index:10}
+.live{box-shadow:0 6px 16px #000a;background:#3a2a10;border:1px solid #7a5a1c;color:#ffd58a;border-radius:10px;padding:10px 12px;display:grid;gap:8px;font-size:14px}
+.live .row{display:flex;gap:8px;flex-wrap:wrap}.live .btn{min-height:38px;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0f0f11;border-top:1px solid var(--line);padding:10px max(16px,calc(50vw - 320px)) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.bar .btn{flex:1;padding:0 8px;font-size:15px}
+.bar .btn.sm{flex:0 0 auto}
+.ri{display:grid;grid-template-columns:56px 1fr 112px;gap:8px;align-items:end}
+@media(max-width:420px){.ri{grid-template-columns:48px 1fr 90px}}
+.ri .x{grid-column:1/-1;justify-self:end;min-height:30px;border:0;background:none;color:#ff8f86;font-size:13px;cursor:pointer}
+.ref{font-size:14px;color:var(--mute)}
+</style>
+<section id="vEdit" class="hide"><main><div class="ed" id="ed"></div></main><div class="bar" id="edBar"></div></section>
+
+<style>
+.set{display:grid;gap:14px}
+.set p{margin:0;color:var(--mute);font-size:14px}
+.ok{color:var(--ok);font-size:14px;min-height:1em}
+</style>
+<section id="vSet" class="hide"><main><div class="set" id="set"></div></main></section>
+
+<nav class="nav hide" id="nav">
+  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Cotizaciones</button>
+  <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Remitos</button>
+  <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Ajustes</button>
+</nav>
+
+<style>
+.scrim{position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:end center;padding:16px}
+@media(min-width:600px){.scrim{place-items:center}}
+.dlg{width:min(460px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;max-height:85vh;overflow:auto}
+.dlg h3{margin:0;font:700 22px/1.1 "Barlow Condensed"}.dlg p{margin:0;color:var(--mute)}
+.dlg .acts{display:grid;gap:8px}
+.hist{display:grid;gap:6px;font-size:14px}.hist div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:60;background:#f1f1f3;color:#111;border-radius:99px;padding:10px 18px;font-weight:600;font-size:14px;box-shadow:0 6px 20px #000a;max-width:90vw;text-align:center}
+.load{display:grid;place-items:center;min-height:60vh;color:var(--mute)}
+</style>
+<div id="boot" class="load">Cargando…</div>
+<div id="modal"></div>
+<div id="toast" class="toast hide"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="assets.js"></script>
+<script src="logic.js"></script>
+<script src="store.js"></script>
+<script src="pdf.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CFG = window.HORNERO_CONFIG || {};
+const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true };
+
+$('#hexImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
+
+function loadScript(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
+
+/* ---------- UI helpers ---------- */
+let toastT = null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hide'), 2800); }
+function modal(html, bind) {
+  const m = $('#modal'); m.innerHTML = `<div class="scrim"><div class="dlg" role="dialog" aria-modal="true">${html}</div></div>`;
+  const close = () => { m.innerHTML = ''; };
+  m.querySelector('.scrim').addEventListener('click', e => { if (e.target.classList.contains('scrim')) close(); });
+  bind && bind(m.querySelector('.dlg'), close);
+  return close;
+}
+function confirmBox(title, text, okLabel, danger) {
+  return new Promise(res => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts"><button class="btn ${danger ? 'dang' : ''}" data-ok>${esc(okLabel)}</button><button class="btn ghost" data-no>Cancelar</button></div>`,
+    (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
+}
+function show(view) {
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !(view === '#vList' || view === '#vSet'));
+  scrollTo(0, 0);
+}
+function errMsg(e) {
+  if (!e) return 'Error desconocido';
+  if (e.code === 'unavailable' || /offline|network/i.test(e.message || '')) return 'Sin conexión: para guardar hace falta internet. Tus cambios siguen en pantalla.';
+  if (e.code === 'permission-denied') return 'Tu usuario no tiene permiso (revisá las reglas de Firestore).';
+  return e.message || String(e);
+}
+
+/* ---------- Boot ---------- */
+async function boot() {
+  if (CFG.firebase) {
+    try {
+      const v = '10.14.1', b = `https://cdn.jsdelivr.net/npm/firebase@${v}/`;
+      await loadScript(b + 'firebase-app-compat.js');
+      await Promise.all([loadScript(b + 'firebase-auth-compat.js'), loadScript(b + 'firebase-firestore-compat.js')]);
+    } catch (e) { $('#boot').textContent = 'No se pudo conectar con el servidor. Revisá internet y recargá.'; return; }
+  }
+  S.store = HornStore.create(CFG);
+  if (S.store.mode === 'demo') { $('#demoBar').classList.remove('hide'); $('#lgDemo').classList.remove('hide'); }
+  S.store.onConnection(on => { S.online = on; $('#netDot').classList.toggle('off', !on); $('#netDot').title = on ? 'Conectado' : 'Sin conexión'; });
+  S.store.onAuth(me => {
+    S.unsubs.forEach(u => u && u()); S.unsubs = [];
+    S.me = me; $('#whoName').textContent = me ? me.name : '';
+    if (!me) { S.ed = null; show('#vLogin'); return; }
+    S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
+    ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
+    openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
+  });
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('#lgBtn'); b.disabled = true; $('#lgErr').textContent = '';
+  try { await S.store.login($('#lgUser').value, $('#lgPass').value); $('#lgPass').value = ''; }
+  catch (err) { $('#lgErr').textContent = err.message; }
+  b.disabled = false;
+});
+
+/* ---------- Lists ---------- */
+function onList(col, docs) {
+  const prev = S.seen[col] || {};
+  const flash = new Set();
+  docs.forEach(d => { if (prev[d.id] !== undefined && prev[d.id] !== d.version && d.updatedBy !== S.me.uid) flash.add(d.id); });
+  if (S.seen[col]) docs.forEach(d => { if (prev[d.id] === undefined && d.createdBy !== S.me.uid) flash.add(d.id); });
+  S.seen[col] = Object.fromEntries(docs.map(d => [d.id, d.version]));
+  S.lists[col] = docs;
+  if (S.tab === col && !$('#vList').classList.contains('hide')) renderList(flash);
+}
+function openTab(tab) {
+  S.tab = tab; S.ed = null; stopDocWatch();
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
+  $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito';
+  renderChips(); renderList(); show('#vList');
+}
+document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+function renderChips() {
+  const opts = [['todas', 'Todas'], ['mias', 'Mías'], ...(S.tab === 'cotizaciones' ? ESTADOS.map(x => [x, x]) : []), ['eliminadas', 'Eliminadas']];
+  if (!opts.some(o => o[0] === S.filter)) S.filter = 'todas';
+  $('#chips').innerHTML = opts.map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-f="${esc(k)}">${esc(l)}</button>`).join('');
+}
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; renderChips(); renderList(); });
+$('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
+function renderList(flash) {
+  const col = S.tab, isCot = col === 'cotizaciones';
+  const docs = S.lists[col].filter(d => {
+    if (S.filter === 'eliminadas') return d.deleted; if (d.deleted) return false;
+    if (S.filter === 'mias') return d.createdBy === S.me.uid;
+    if (ESTADOS.includes(S.filter)) return (d.estado || 'Pendiente') === S.filter;
+    return true;
+  }).filter(d => HL.matches(d, S.q));
+  if (!docs.length) { $('#list').innerHTML = `<div class="empty">${S.q || S.filter !== 'todas' ? 'Nada coincide con el filtro.' : isCot ? 'Todavía no hay cotizaciones. Tocá “+ Nueva cotización”.' : 'Todavía no hay remitos.'}</div>`; return; }
+  $('#list').innerHTML = docs.map(d => {
+    const by = d.updatedBy && d.updatedBy !== d.createdBy ? `${esc(d.createdByName)} · editó ${esc(d.updatedByName)}` : `por ${esc(d.createdByName)}`;
+    const right = isCot ? `<span class="tot">${esc(HL.money(HL.quoteTotals(d, S.config.iva).total, d.moneda))}</span>` : `<span class="tot">${esc(HL.fmtDate(d.fecha))}</span>`;
+    const st = isCot ? `<span class="st"><b class="${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</b></span>` : `<span class="st">${esc(d.cotRef || '')}</span>`;
+    return `<button class="item ${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}" data-id="${esc(d.id)}">
+      <span class="num">${esc(isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero))}</span>
+      <span class="cl">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</span>${right}
+      <span class="meta">${by} · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>${d._pending ? ' · guardando…' : ''}</span>${st}
+    </button>`;
+  }).join('');
+}
+setInterval(() => document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
+$('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openEditor(S.tab, b.dataset.id); });
+$('#fab').addEventListener('click', () => openEditor(S.tab, null));
+
+/* ---------- Editor ---------- */
+const blankQuote = () => ({ moneda: 'ARS', conIva: true, estado: 'Pendiente', descuento: 0, cliente: { razon: '', cuit: '', contacto: '', tel: '', email: '', direccion: '', localidad: '' },
+  items: [{ desc: '', material: '', unidad: 'piezas', cantidad: 1, precio: 0 }], cond: { pago: '', sena: '', plazo: '', lugar: '', flete: '' }, obs: '' });
+const blankRemito = () => ({ fecha: HL.todayISO(), cliente: { razon: '', cuit: '', localidad: '', direccion: '' }, transporte: '', cotRef: '', cotId: '', items: [{ item: '1', desc: '', cant: '' }] });
+let docUnsub = null;
+function stopDocWatch() { if (docUnsub) { docUnsub(); docUnsub = null; } }
+
+function openEditor(col, id, preset) {
+  stopDocWatch();
+  S.ed = { col, id, data: null, base: 0, dirty: false, remote: null, saving: false };
+  if (!id) { S.ed.data = preset || (col === 'cotizaciones' ? blankQuote() : blankRemito()); renderEditor(); show('#vEdit'); return; }
+  let first = true;
+  docUnsub = S.store.watchDoc(col, id, d => {
+    if (!S.ed || S.ed.id !== id) return;
+    if (!d) { toast('Ese documento ya no existe'); openTab(col); return; }
+    if (!first && S.ed.saving) return;
+    if (first || (!S.ed.dirty && d.version !== S.ed.base)) {
+      const wasOther = !first && d.updatedBy !== S.me.uid;
+      S.ed.data = clone(d); S.ed.orig = clone(d); S.ed.base = d.version; S.ed.remote = null;
+      if (first) { renderEditor(); show('#vEdit'); } else renderKeepFocus();
+      first = false;
+      if (wasOther) toast(`${d.updatedByName} actualizó este documento`);
+    } else if (d.version !== S.ed.base) absorbRemote(d);
+    else { S.ed.data._pending = d._pending; }
+  });
+}
+
+const clone = o => JSON.parse(JSON.stringify(o));
+// Otro usuario guardó mientras yo editaba: fusionar campo por campo
+function absorbRemote(d) {
+  const ed = S.ed; const { result, conflicts } = HL.merge3(ed.orig, ed.data, d);
+  if (!conflicts.length) {
+    ed.data = result; ed.orig = clone(d); ed.base = d.version; ed.remote = null;
+    renderKeepFocus(); toast(`Se sumaron los cambios de ${d.updatedByName}`); return true;
+  }
+  ed.remote = d; ed.merged = result; ed.conf = conflicts; renderLive(); toast(`${d.updatedByName} cambió los mismos campos que vos`); return false;
+}
+function renderKeepFocus() {
+  const a = document.activeElement, p = a && a.dataset && a.dataset.p;
+  let ss = null; try { ss = a.selectionStart; } catch (e) {}
+  renderEditor();
+  if (p) { const n = document.querySelector(`[data-p="${CSS.escape(p)}"]`); if (n) { n.focus({ preventScroll: true }); try { if (ss != null) n.setSelectionRange(ss, ss); } catch (e) {} } }
+}
+function getPath(o, p) { return p.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
+function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); const t = ks.reduce((a, k) => (a[k] = a[k] ?? {}), o); t[last] = v; }
+const inp = (label, path, attrs = '') => `<label>${esc(label)}<input data-p="${path}" value="${esc(getPath(S.ed.data, path) ?? '')}" ${attrs}></label>`;
+
+function renderEditor() {
+  const { col, data: d, id } = S.ed, isCot = col === 'cotizaciones';
+  const num = id ? (isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero)) : (isCot ? HL.cotLabel(S.config.nextCot) : HL.remLabel(S.config.nextRem));
+  const meta = id ? `<div class="meta2"><span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(HL.ago(d.createdAt))}</span>${d.updatedBy !== d.createdBy || d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}${d.deleted ? '<span style="color:#ff8f86">ELIMINADA</span>' : ''}</div>` : '';
+  let h = `<div class="hd"><div><small>${isCot ? 'N° DE COTIZACIÓN' : 'N° REMITO'}${id ? '' : ' (provisorio)'}</small><span class="num">${esc(num)}</span></div><span class="sp"></span>
+    ${isCot ? `<div class="seg" role="group" aria-label="Moneda"><button data-mon="ARS" class="${d.moneda !== 'USD' ? 'on' : ''}">$ ARS</button><button data-mon="USD" class="${d.moneda === 'USD' ? 'on' : ''}">US$</button></div>` : ''}</div>
+    <div id="liveBox"></div>${meta}`;
+  if (isCot) {
+    h += `<div class="sec"><h2>DATOS DEL CLIENTE</h2><div class="bd">
+      ${inp('Empresa / Razón Social *', 'cliente.razon', 'autocomplete="organization"')}
+      <div class="g2">${inp('CUIT', 'cliente.cuit', 'inputmode="numeric"')}${inp('Contacto', 'cliente.contacto')}</div>
+      <div class="g2">${inp('Tel / WhatsApp', 'cliente.tel', 'type="tel"')}${inp('E-mail', 'cliente.email', 'type="email"')}</div>
+      <div class="g2">${inp('Dirección', 'cliente.direccion')}${inp('Localidad', 'cliente.localidad')}</div></div></div>
+    <div class="sec"><h2>DETALLE DE SERVICIOS</h2><div class="bd" id="items"></div></div>
+    <div class="sec"><div class="bd tots" id="tots"></div></div>
+    <div class="sec"><h2>CONDICIONES</h2><div class="bd">
+      <div class="g2">${inp('Forma de pago', 'cond.pago', 'placeholder="Ej: 50% seña / 50% entrega"')}${inp('Seña requerida', 'cond.sena')}</div>
+      <div class="g2">${inp('Plazo estimado', 'cond.plazo')}${inp('Lugar de entrega', 'cond.lugar')}</div>
+      ${inp('Flete', 'cond.flete')}
+      <label>Estado<select data-p="estado">${ESTADOS.map(x => `<option ${x === (d.estado || 'Pendiente') ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div></div>
+    <div class="sec"><h2>OBSERVACIONES</h2><div class="bd"><textarea data-p="obs" placeholder="Notas adicionales para esta cotización…">${esc(d.obs || '')}</textarea></div></div>`;
+  } else {
+    h += `<div class="sec"><div class="bd"><div class="g2 keep"><label>Fecha de entrega<input type="date" data-p="fecha" value="${esc(d.fecha || '')}"></label>${inp('Transporte', 'transporte')}</div>
+      ${d.cotRef ? `<div class="ref">Generado desde <b>${esc(d.cotRef)}</b></div>` : ''}</div></div>
+    <div class="sec"><h2>DATOS DEL CLIENTE</h2><div class="bd">
+      ${inp('Empresa / Razón Social *', 'cliente.razon')}
+      <div class="g2">${inp('CUIT', 'cliente.cuit', 'inputmode="numeric"')}${inp('Localidad', 'cliente.localidad')}</div>
+      ${inp('Dirección de entrega', 'cliente.direccion')}</div></div>
+    <div class="sec"><h2>DETALLE DE LA ENTREGA</h2><div class="bd" id="items"></div></div>`;
+  }
+  if (id) h += `<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn ghost" data-act="hist">Historial</button>
+    ${isCot ? '<button class="btn ghost" data-act="dup">Duplicar</button>' : ''}
+    ${d.deleted ? '<button class="btn ghost" data-act="restore">Restaurar</button>' : '<button class="btn dang" data-act="del">Eliminar</button>'}</div>`;
+  $('#ed').innerHTML = h;
+  renderItems(); if (isCot) renderTotals(); renderLive();
+  $('#edBar').innerHTML = `<button class="btn ghost sm" data-act="back" aria-label="Volver">←</button>
+    <button class="btn" data-act="save">${id ? 'Guardar' : 'Generar'}</button>
+    <button class="btn ghost" data-act="pdf">PDF</button>
+    ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}`;
+}
+function renderItems() {
+  const { col, data: d } = S.ed, isCot = col === 'cotizaciones';
+  const box = $('#items'); if (!box) return;
+  if (isCot) {
+    box.innerHTML = d.items.map((it, i) => `<div class="it"><span class="tag">Ítem ${String(i + 1).padStart(2, '0')}</span>${d.items.length > 1 ? `<button class="rm" data-rm="${i}">✕ Quitar</button>` : ''}
+      ${inp('Descripción del servicio', `items.${i}.desc`)}
+      <div class="g2 keep">${inp('Material', `items.${i}.material`)}${inp('Unidad', `items.${i}.unidad`)}</div>
+      <div class="g2 keep">${inp('Cantidad', `items.${i}.cantidad`, 'inputmode="decimal"')}${inp(`P. Unit. (${d.moneda === 'USD' ? 'US$' : '$'})`, `items.${i}.precio`, 'inputmode="decimal"')}</div>
+      <div class="sub" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</div></div>`).join('') + '<button class="add" data-add>+ Agregar servicio</button>';
+  } else {
+    box.innerHTML = d.items.map((it, i) => `<div class="ri">${inp('Ítem', `items.${i}.item`)}${inp('Descripción del producto', `items.${i}.desc`)}${inp('Cantidad', `items.${i}.cant`)}
+      ${d.items.length > 1 ? `<button class="x" data-rm="${i}">✕ Quitar ítem</button>` : ''}</div>`).join('') + '<button class="add" data-add>+ Agregar ítem</button>';
+  }
+}
+function renderTotals() {
+  const box = $('#tots'); if (!S.ed || S.ed.col !== 'cotizaciones' || !box) return;
+  const d = S.ed.data, t = HL.quoteTotals(d, S.config.iva);
+  if (!box.dataset.built) {
+    box.dataset.built = '1';
+    box.innerHTML = `<div><span>Subtotal servicios:</span><span data-t="subtotal"></span></div>
+    <div><span>Descuento / Ajuste:</span><input data-p="descuento" inputmode="decimal" value="${esc(d.descuento ?? 0)}" aria-label="Descuento"></div>
+    <div><span>IVA</span><div class="seg" role="group" aria-label="IVA"><button data-iva="1">Con IVA</button><button data-iva="0">Sin IVA</button></div></div>
+    <div><span data-ivalbl></span><span data-t="iva"></span></div>
+    <div class="tt"><span data-totlbl></span><span data-t="total"></span></div>`;
+  }
+  box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
+  box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
+  box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%):` : 'Precios sin IVA';
+  if (!t.conIva) box.querySelector('[data-t="iva"]').textContent = '—';
+  box.querySelector('[data-totlbl]').textContent = t.conIva ? 'TOTAL:' : 'TOTAL (sin IVA):';
+}
+function renderLive() {
+  const box = $('#liveBox'); if (!box || !S.ed) return;
+  const r = S.ed.remote;
+  box.innerHTML = r ? `<div class="live"><span><b>${esc(r.updatedByName)}</b> también cambió: <b>${esc((S.ed.conf || []).map(HL.fieldName).join(', '))}</b>. El resto de sus cambios ya está sumado.</span>
+    <div class="row"><button class="btn ghost" data-act="takeRemote">Usar todo lo de ellos</button><button class="btn ghost" data-act="keepMine">Quedarme con lo mío</button></div></div>` : '';
+}
+
+$('#ed').addEventListener('input', e => {
+  const p = e.target.dataset.p; if (!p || !S.ed) return;
+  setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
+  if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
+  if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
+});
+$('#ed').addEventListener('click', e => {
+  if (!S.ed) return;
+  const d = S.ed.data;
+  const mon = e.target.closest('[data-mon]');
+  if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); renderItems(); renderTotals(); return; }
+  const iv = e.target.closest('[data-iva]');
+  if (iv) { d.conIva = iv.dataset.iva === '1'; S.ed.dirty = true; renderTotals(); return; }
+  if (e.target.closest('[data-add]')) {
+    d.items.push(S.ed.col === 'cotizaciones' ? { desc: '', material: '', unidad: 'piezas', cantidad: 1, precio: 0 } : { item: String(d.items.length + 1), desc: '', cant: '' });
+    S.ed.dirty = true; renderItems(); renderTotals();
+    const all = document.querySelectorAll('#items [data-p$=".desc"]'); all[all.length - 1] && all[all.length - 1].focus(); return;
+  }
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { d.items.splice(+rm.dataset.rm, 1); S.ed.dirty = true; renderItems(); renderTotals(); return; }
+  const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act);
+});
+$('#edBar').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act); });
+
+async function save(accion) {
+  const ed = S.ed; if (!ed || ed.saving) return false;
+  const errs = ed.col === 'cotizaciones' ? HL.validateQuote(ed.data) : HL.validateRemito(ed.data);
+  if (errs.length) { toast(errs[0]); return false; }
+  ed.saving = true; setBarBusy(true);
+  try {
+    if (!ed.id) {
+      const r = await S.store.create(ed.col, ed.data);
+      toast(`${ed.col === 'cotizaciones' ? HL.cotLabel(r.numero) : 'Remito ' + HL.remLabel(r.numero)} generado`);
+      ed.saving = false; openEditor(ed.col, r.id); return true;
+    }
+    try { await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); }
+    catch (e) {
+      if (e.code !== 'conflict' || !absorbRemote(e.current)) throw e;
+      await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); // fusión limpia: reintento
+    }
+    ed.orig = clone(ed.data); ed.dirty = false; ed.base += 1; ed.remote = null; renderLive(); toast('Guardado'); return true;
+  } catch (e) {
+    if (e.code === 'conflict') { if (!ed.remote) absorbRemote(e.current); toast(`${e.current.updatedByName} guardó antes que vos: revisá los campos marcados`); }
+    else toast(errMsg(e));
+    return false;
+  } finally { ed.saving = false; setBarBusy(false); }
+}
+function setBarBusy(b) { document.querySelectorAll('#edBar .btn').forEach(x => { x.disabled = b; }); }
+
+async function act(a) {
+  const ed = S.ed; if (!ed) return;
+  if (a === 'back') { if (ed.dirty && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar', true))) return; openTab(ed.col); return; }
+  if (a === 'save') { await save(); return; }
+  if (a === 'takeRemote') { const r = ed.remote; ed.data = clone(r); ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = false; renderEditor(); return; }
+  if (a === 'keepMine') { const r = ed.remote; ed.data = ed.merged; ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = true; renderEditor(); toast('Listo: al guardar quedan tus valores en esos campos'); return; }
+  if (a === 'pdf') {
+    if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
+    const cur = S.ed; if (!cur || !cur.id) return;
+    const out = cur.col === 'cotizaciones' ? HornPDF.quotePDF(cur.data, S.config) : HornPDF.remitoPDF(cur.data, S.config);
+    deliverPDF(out); return;
+  }
+  if (a === 'rem') {
+    if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
+    const q = Object.assign({}, S.ed.data, { id: S.ed.id });
+    S.tab = 'remitos'; document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'remitos'));
+    openEditor('remitos', null, HL.remitoFromQuote(q, HL.todayISO())); S.ed.dirty = true;
+    toast('Remito precargado desde ' + HL.cotLabel(q.numero)); return;
+  }
+  if (a === 'dup') {
+    const c = JSON.parse(JSON.stringify(ed.data));
+    ['id', 'numero', 'version', 'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'updatedBy', 'updatedByName', '_pending'].forEach(k => delete c[k]);
+    c.estado = 'Pendiente'; c.deleted = false; openEditor('cotizaciones', null, c); S.ed.dirty = true; toast('Copia lista: tocá Generar para numerarla'); return;
+  }
+  if (a === 'del') { if (await confirmBox('¿Eliminar?', 'Va a la lista “Eliminadas” y se puede restaurar. El número no se reutiliza.', 'Eliminar', true)) { ed.data.deleted = true; if (await save('Eliminó')) openTab(ed.col); else ed.data.deleted = false; } return; }
+  if (a === 'restore') { ed.data.deleted = false; if (!(await save('Restauró'))) ed.data.deleted = true; else renderEditor(); return; }
+  if (a === 'hist') {
+    const h = await S.store.history(ed.col, ed.id);
+    modal(`<h3>Historial</h3><div class="hist">${h.map(x => `<div><span><b>${esc(x.byName)}</b> ${esc(x.accion)}</span><span>${esc(new Date(x.at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</span></div>`).join('') || '<p>Sin registros.</p>'}</div><button class="btn ghost" data-x>Cerrar</button>`,
+      (d, close) => { d.querySelector('[data-x]').onclick = close; });
+  }
+}
+
+/* ---------- PDF delivery ---------- */
+let dlCap; async function claudeDownloads() { if (dlCap !== undefined) return dlCap; try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; } return dlCap; }
+function deliverPDF({ doc, filename }) {
+  const blob = doc.output('blob');
+  let file = null; try { file = new File([blob], filename, { type: 'application/pdf' }); } catch (e) {}
+  const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+  modal(`<h3>${esc(filename)}</h3><p>PDF listo.</p><div class="acts">${canShare ? '<button class="btn" data-s>Compartir (WhatsApp, mail…)</button>' : ''}<button class="btn ${canShare ? 'ghost' : ''}" data-d>Descargar</button><button class="btn ghost" data-x>Cerrar</button></div><div class="err" data-e></div>`, (d, close) => {
+    d.querySelector('[data-x]').onclick = close;
+    const s = d.querySelector('[data-s]'); if (s) s.onclick = async () => { try { await navigator.share({ files: [file], title: filename }); close(); } catch (e) { if (e.name !== 'AbortError') d.querySelector('[data-e]').textContent = 'No se pudo compartir: probá Descargar.'; } };
+    d.querySelector('[data-d]').onclick = async () => {
+      const dl = await claudeDownloads();
+      if (dl) { try { await dl.save({ filename, data: blob }); close(); } catch (e) { d.querySelector('[data-e]').textContent = e.code === 'declined' ? 'Descarga cancelada.' : 'No se pudo descargar acá.'; } return; }
+      const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); close();
+    };
+  });
+}
+
+/* ---------- Settings ---------- */
+function renderSettings() {
+  const c = S.config, demo = S.store.mode === 'demo';
+  $('#set').innerHTML = `<div class="sec"><h2>NUMERACIÓN</h2><div class="bd"><p>Próximo número que se va a asignar. Lo comparten los 3 usuarios.</p>
+      <div class="g2 keep"><label>Próxima cotización (COT-)<input id="sCot" inputmode="numeric" value="${esc(c.nextCot)}"></label><label>Próximo remito (N°)<input id="sRem" inputmode="numeric" value="${esc(c.nextRem)}"></label></div>
+      <label>IVA %<input id="sIva" inputmode="decimal" value="${esc(c.iva)}"></label></div></div>
+    <div class="sec"><h2>PIE DE LOS PDF</h2><div class="bd">
+      <label>Remito (emisor)<textarea id="sEmi">${esc(c.emisor)}</textarea></label>
+      <label>Cotización<textarea id="sPie">${esc(c.pieCot)}</textarea></label>
+      <button class="btn" id="sSave">Guardar ajustes</button><div class="ok" id="sOk"></div></div></div>
+    <div class="sec"><h2>MI CUENTA</h2><div class="bd"><p>Ingresaste como <b>${esc(S.me.name)}</b>${demo ? ' (demo)' : ''}.</p>
+      ${demo ? '<button class="btn ghost" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="g2"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label></div><button class="btn ghost" id="pBtn">Cambiar contraseña</button>`}
+      <div class="err" id="pErr"></div>
+      <button class="btn dang" id="sOut">Cerrar sesión</button></div></div>`;
+  $('#set').oninput = () => { S.setDirty = true; };
+  $('#sSave').onclick = async () => {
+    const nc = parseInt($('#sCot').value, 10), nr = parseInt($('#sRem').value, 10), iva = HL.num($('#sIva').value);
+    if (!(nc > 0) || !(nr > 0)) { $('#sOk').textContent = ''; toast('Los números tienen que ser enteros mayores a 0'); return; }
+    if (iva < 0 || iva > 100) { toast('IVA inválido'); return; }
+    const used = (col, n) => S.lists[col].some(d => d.numero >= n);
+    if ((used('cotizaciones', nc) || used('remitos', nr)) && !(await confirmBox('Número ya usado', 'Hay documentos con ese número o mayor: podrían quedar números repetidos.', 'Guardar igual', true))) return;
+    try { await S.store.saveConfig({ nextCot: nc, nextRem: nr, iva, emisor: $('#sEmi').value, pieCot: $('#sPie').value }); S.setDirty = false; $('#sOk').textContent = 'Ajustes guardados para los 3 usuarios.'; }
+    catch (e) { toast(errMsg(e)); }
+  };
+  $('#sOut').onclick = () => S.store.logout();
+  if (demo) $('#sReset').onclick = async () => { if (await confirmBox('¿Restablecer demo?', 'Se borran los datos de prueba de este navegador.', 'Restablecer', true)) { S.store.resetDemo(); S.seen = {}; toast('Demo restablecida'); } };
+  else $('#pBtn').onclick = async () => {
+    const n = $('#pNew').value; $('#pErr').textContent = '';
+    if (n.length < 8) { $('#pErr').textContent = 'La nueva contraseña necesita 8 caracteres o más.'; return; }
+    try { await S.store.changePassword($('#pOld').value, n); $('#pOld').value = $('#pNew').value = ''; toast('Contraseña cambiada'); }
+    catch (e) { $('#pErr').textContent = /wrong|invalid/.test(e.code || '') ? 'La contraseña actual no es correcta.' : errMsg(e); }
+  };
+}
+
+addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+rules_version = '2';
+// Ferrox Hornero — reglas de seguridad de Firestore.
+// Solo los usuarios de la lista pueden leer o escribir. Editá la lista si cambia el equipo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function equipo() {
+      return request.auth != null && request.auth.token.email in [
+        'agustin@ferrox.app',
+        'maximiliano@ferrox.app',
+        'simon@ferrox.app'
+      ];
+    }
+    function sello() {
+      return request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+    }
+    function docValido() {
+      let d = request.resource.data;
+      return d.numero is int && d.numero > 0
+          && d.cliente is map && d.cliente.razon is string && d.cliente.razon.size() > 0 && d.cliente.razon.size() < 300
+          && d.items is list && d.items.size() <= 100
+          && d.version is int;
+    }
+
+    match /config/general {
+      allow read: if equipo();
+      allow write: if equipo()
+        && request.resource.data.nextCot is int && request.resource.data.nextCot > 0
+        && request.resource.data.nextRem is int && request.resource.data.nextRem > 0;
+    }
+
+    match /{col}/{id} {
+      allow read: if equipo() && (col == 'cotizaciones' || col == 'remitos');
+      allow create: if equipo() && (col == 'cotizaciones' || col == 'remitos')
+        && docValido() && sello()
+        && request.resource.data.version == 1
+        && request.resource.data.createdBy == request.auth.uid;
+      // Control de versión: no se puede pisar sin haber visto la última
+      allow update: if equipo() && (col == 'cotizaciones' || col == 'remitos')
+        && docValido() && sello()
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.numero == resource.data.numero
+        && request.resource.data.createdBy == resource.data.createdBy;
+      // Nada se borra de verdad: "Eliminar" en la app es una marca y se puede restaurar
+      allow delete: if false;
+
+      match /historial/{h} {
+        allow read: if equipo();
+        allow create: if equipo() && request.resource.data.by == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
