@@ -526,6 +526,7 @@ async function act(a) {
 /* ---------- PDF delivery ---------- */
 let dlCap; async function claudeDownloads() { if (dlCap !== undefined) return dlCap; try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; } return dlCap; }
 function deliverPDF({ doc, filename }) {
+  if (window.FerroxAndroid && window.FerroxAndroid.sharePdf) { window.FerroxAndroid.sharePdf(doc.output('datauristring').split(',')[1], filename); return; }
   const blob = doc.output('blob');
   let file = null; try { file = new File([blob], filename, { type: 'application/pdf' }); } catch (e) {}
   const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
