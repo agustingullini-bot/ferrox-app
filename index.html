@@ -575,6 +575,15 @@ function renderSettings() {
   };
 }
 
+// Botón atrás de Android (lo llama el instalador): cierra ventana, sale del editor, vuelve a Cotizaciones
+window.ferroxBack = () => {
+  if ($('#modal').innerHTML) { $('#modal').innerHTML = ''; return true; }
+  if (S.ed && !$('#vEdit').classList.contains('hide')) { act('back'); return true; }
+  if (!S.me) return false;
+  if (!$('#vSet').classList.contains('hide') || S.tab === 'remitos') { openTab('cotizaciones'); return true; }
+  if (S.q || S.filter !== 'todas') { S.q = ''; $('#q').value = ''; S.filter = 'todas'; renderChips(); renderList(); return true; }
+  return false;
+};
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
