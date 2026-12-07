@@ -364,7 +364,7 @@ const inp = (label, path, attrs = '') => `<label>${esc(label)}<input data-p="${p
 function renderEditor() {
   const { col, data: d, id } = S.ed, isCot = col === 'cotizaciones';
   const num = id ? (isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero)) : (isCot ? HL.cotLabel(S.config.nextCot) : HL.remLabel(S.config.nextRem));
-  const meta = id ? `<div class="meta2"><span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(HL.ago(d.createdAt))}</span>${d.updatedBy !== d.createdBy || d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}${d.deleted ? '<span style="color:#ff8f86">ELIMINADA</span>' : ''}</div>` : '';
+  const meta = id ? `<div class="meta2"><span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(HL.ago(d.createdAt))}</span>${d.updatedBy !== d.createdBy || d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}${d.deleted ? '<span style="color:#ff8f86">ELIMINADA</span>' : ''}${/^https:\/\//.test(d.pdfUrl || '') ? `<a href="${esc(d.pdfUrl)}" target="_blank" rel="noopener" style="color:#ff8f86">Ver PDF original</a>` : ''}</div>` : '';
   let h = `<div class="hd"><div><small>${isCot ? 'N° DE COTIZACIÓN' : 'N° REMITO'}${id ? '' : ' (provisorio)'}</small><span class="num">${esc(num)}</span></div><span class="sp"></span>
     ${isCot ? `<div class="seg" role="group" aria-label="Moneda"><button data-mon="ARS" class="${d.moneda !== 'USD' ? 'on' : ''}">$ ARS</button><button data-mon="USD" class="${d.moneda === 'USD' ? 'on' : ''}">US$</button></div>` : ''}</div>
     <div id="liveBox"></div>${meta}`;
@@ -380,7 +380,7 @@ function renderEditor() {
       <div class="g2">${inp('Forma de pago', 'cond.pago', 'placeholder="Ej: 50% seña / 50% entrega"')}${inp('Seña requerida', 'cond.sena')}</div>
       <div class="g2">${inp('Plazo estimado', 'cond.plazo')}${inp('Lugar de entrega', 'cond.lugar')}</div>
       ${inp('Flete', 'cond.flete')}
-      <label>Estado<select data-p="estado">${ESTADOS.map(x => `<option ${x === (d.estado || 'Pendiente') ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div></div>
+      <label>Estado<select data-p="estado">${(ESTADOS.includes(d.estado || 'Pendiente') ? ESTADOS : [d.estado, ...ESTADOS]).map(x => `<option ${x === (d.estado || 'Pendiente') ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div></div>
     <div class="sec"><h2>OBSERVACIONES</h2><div class="bd"><textarea data-p="obs" placeholder="Notas adicionales para esta cotización…">${esc(d.obs || '')}</textarea></div></div>`;
   } else {
     h += `<div class="sec"><div class="bd"><div class="g2 keep"><label>Fecha de entrega<input type="date" data-p="fecha" value="${esc(d.fecha || '')}"></label>${inp('Transporte', 'transporte')}</div>
