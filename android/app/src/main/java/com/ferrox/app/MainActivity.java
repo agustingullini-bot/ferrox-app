@@ -60,9 +60,19 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
+    private long lastBack = 0;
+
+    /** Atrás: primero retrocede dentro de la app; en la pantalla principal pide tocar 2 veces para salir. */
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        web.evaluateJavascript("(window.ferroxBack && window.ferroxBack()) ? '1' : '0'", v -> {
+            if ("\"1\"".equals(v)) return;
+            if (web.canGoBack()) { web.goBack(); return; }
+            long now = System.currentTimeMillis();
+            if (now - lastBack < 2000) { finish(); return; }
+            lastBack = now;
+            Toast.makeText(this, "Tocá atrás de nuevo para salir", Toast.LENGTH_SHORT).show();
+        });
     }
 
     /** Puente llamado desde la página: recibe el PDF en base64 y abre "Compartir". */
