@@ -55,7 +55,7 @@ label{display:grid;gap:5px;font-size:13px;color:var(--mute)}
 input,select,textarea{width:100%;min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:16px;color:var(--ink)}
 textarea{min-height:84px;resize:vertical}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
-.btn{min-height:46px;border:0;border-radius:9px;padding:0 18px;background:var(--brand);color:#fff;font-weight:700;letter-spacing:.03em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn{text-decoration:none;min-height:46px;border:0;border-radius:9px;padding:0 18px;background:var(--brand);color:#fff;font-weight:700;letter-spacing:.03em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn:hover{background:var(--brand2)}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.ghost:hover{border-color:var(--mute)}
 .btn.dang{background:transparent;border:1px solid #6b2a2a;color:#ff8f86}
 .btn[disabled]{opacity:.55;cursor:progress}
@@ -91,7 +91,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .item.flash{animation:fl 2.4s ease-out}@keyframes fl{0%{background:#5a2330}100%{background:var(--card)}}
 .item.del{opacity:.55;border-left-color:#555}
 .st b{display:inline-block;padding:1px 8px;border-radius:99px;background:#33333a;color:var(--mute);font-weight:600}
-.st b.Aceptada{background:#1d3b2c;color:#7fe0ad}.st b.Rechazada{background:#3f1d1d;color:#ff9a90}.st b.Enviada{background:#1f2e42;color:#8fc0ff}
+.st b.Importada{background:#2c2433;color:#cdb4e6}.st b.Aceptada{background:#1d3b2c;color:#7fe0ad}.st b.Rechazada{background:#3f1d1d;color:#ff9a90}.st b.Enviada{background:#1f2e42;color:#8fc0ff}
 .empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
 .fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:84px;z-index:15;height:54px;border-radius:27px;padding:0 22px;box-shadow:0 6px 18px #0009;font-size:16px}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:#0f0f11;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -283,18 +283,35 @@ function renderList(flash) {
   }).filter(d => HL.matches(d, S.q));
   if (!docs.length) { $('#list').innerHTML = `<div class="empty">${S.q || S.filter !== 'todas' ? 'Nada coincide con el filtro.' : isCot ? 'Todavía no hay cotizaciones. Tocá “+ Nueva cotización”.' : 'Todavía no hay remitos.'}</div>`; return; }
   $('#list').innerHTML = docs.map(d => {
-    const by = d.updatedBy && d.updatedBy !== d.createdBy ? `${esc(d.createdByName)} · editó ${esc(d.updatedByName)}` : `por ${esc(d.createdByName)}`;
-    const right = isCot ? `<span class="tot">${esc(HL.money(HL.quoteTotals(d, S.config.iva).total, d.moneda))}</span>` : `<span class="tot">${esc(HL.fmtDate(d.fecha))}</span>`;
+    let by = d.updatedBy && d.updatedBy !== d.createdBy ? `${esc(d.createdByName)} · editó ${esc(d.updatedByName)}` : `por ${esc(d.createdByName)}`;
+    const right = isCot ? `<span class="tot">${esc(HL.money(d.historica ? HL.num(d.totalHist) : HL.quoteTotals(d, S.config.iva).total, d.moneda))}</span>` : `<span class="tot">${esc(HL.fmtDate(d.fecha))}</span>`;
+    if (d.historica) by = `importada · ${esc(new Date(d.createdAt).toLocaleDateString('es-AR'))}`;
     const st = isCot ? `<span class="st"><b class="${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</b></span>` : `<span class="st">${esc(d.cotRef || '')}</span>`;
     return `<button class="item ${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}" data-id="${esc(d.id)}">
       <span class="num">${esc(isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero))}</span>
       <span class="cl">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</span>${right}
-      <span class="meta">${by} · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>${d._pending ? ' · guardando…' : ''}</span>${st}
+      <span class="meta">${by}${d.historica ? '' : ` · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>`}${d._pending ? ' · guardando…' : ''}</span>${st}
     </button>`;
   }).join('');
 }
 setInterval(() => document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
-$('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openEditor(S.tab, b.dataset.id); });
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const h = S.tab === 'cotizaciones' && S.lists.cotizaciones.find(d => d.id === b.dataset.id && d.historica);
+  if (h) openHist(h); else openEditor(S.tab, b.dataset.id);
+});
+// Cotizaciones importadas del cotizador anterior: resumen + PDF original
+function openHist(d) {
+  const url = /^https:\/\//.test(d.pdfUrl || '') ? d.pdfUrl : '';
+  modal(`<h3>${esc(HL.cotLabel(d.numero))}</h3><p>Importada del cotizador anterior. El detalle de ítems está en el PDF original.</p>
+    <div class="hist"><div><span>Cliente</span><b>${esc(d.cliente && d.cliente.razon)}</b></div><div><span>Fecha</span><b>${esc(new Date(d.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</b></div>
+    <div><span>Total</span><b>${esc(HL.money(HL.num(d.totalHist), d.moneda))}</b></div></div>
+    <div class="acts">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Ver PDF original</a>` : ''}
+    <button class="btn ghost" data-n>Nueva cotización para este cliente</button><button class="btn ghost" data-x>Cerrar</button></div>`, (m, close) => {
+    m.querySelector('[data-x]').onclick = close;
+    m.querySelector('[data-n]').onclick = () => { close(); const q = blankQuote(); q.cliente.razon = (d.cliente && d.cliente.razon) || ''; q.moneda = d.moneda === 'USD' ? 'USD' : 'ARS'; openEditor('cotizaciones', null, q); S.ed.dirty = true; };
+  });
+}
 $('#fab').addEventListener('click', () => openEditor(S.tab, null));
 
 /* ---------- Editor ---------- */
