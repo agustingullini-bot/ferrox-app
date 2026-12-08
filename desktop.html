@@ -70,8 +70,12 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="brand"><img id="navIcon" alt=""><b>FERRO<i>X</i></b></div>
   <button class="nv" data-tab="cotizaciones" title="Cotizaciones (Alt+1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="lbl">Cotizaciones</span><kbd>Alt+1</kbd></button>
   <button class="nv" data-tab="remitos" title="Remitos (Alt+2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Remitos</span><kbd>Alt+2</kbd></button>
+  <button class="nv" data-tab="stock" title="Stock (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="lbl">Stock</span><kbd>Alt+3</kbd></button>
+  <button class="nv" data-tab="precios" title="Lista de precios (Alt+4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="lbl">Lista de precios</span><kbd>Alt+4</kbd></button>
+  <button class="nv" data-tab="compras" title="Compras (Alt+5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><kbd>Alt+5</kbd></button>
+  <button class="nv" data-tab="ventas" title="Ventas (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Ventas</span><kbd>Alt+6</kbd></button>
   <span class="sp"></span>
-  <button class="nv" data-tab="ajustes" title="Ajustes (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+3</kbd></button>
+  <button class="nv" data-tab="ajustes" title="Ajustes (Alt+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+7</kbd></button>
   <div class="me"><span class="av" id="meAv"></span><div class="meinfo"><b id="meName"></b><small><span class="live" id="live"><i></i><span>Sincronizado</span></span></small></div></div>
 </nav>
 
@@ -219,6 +223,99 @@ tr.del td{opacity:.55}
 .chk input{width:18px;height:18px;flex:none;accent-color:var(--accbg);margin:0}
 .path{flex:1;min-width:220px;font-family:Consolas,"Cascadia Mono",monospace;font-size:13px}
 </style>
+<style>
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media(max-width:1000px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--card);border:1px solid var(--stroke);border-radius:8px;padding:12px 16px;text-align:left;font:inherit;color:inherit}
+.tile small{display:block;color:var(--ink2);font-size:12px}
+.tile b{display:block;font:600 22px/1.25 "Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile span{display:block;font-size:12px;color:var(--ink2);white-space:nowrap}
+button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
+.tile.warn b,.low{color:light-dark(#b3261e,#ff8f86)}.low{font-weight:600}
+.zero{color:var(--ink3)}
+.mv-in{color:var(--ok);font-weight:600}.mv-out{color:light-dark(#b3261e,#ff8f86);font-weight:600}
+.sect{margin:22px 0 10px;font:600 16px/1.2 "Segoe UI Variable Display","Segoe UI",sans-serif}
+.big{font:600 40px/1.1 "Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.f4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+@media(max-width:1000px){.f4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hintline{font-size:13px;color:var(--ink2);min-height:1.2em}
+.stk{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:var(--accbg);border-radius:3px;padding:0 4px;line-height:15px;vertical-align:1px}
+.pick{max-height:52vh;overflow:auto;border:1px solid var(--stroke);border-radius:6px}
+.pick button{display:grid;grid-template-columns:64px minmax(0,1fr) 90px 90px;gap:10px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--stroke);background:none;padding:8px 12px;text-align:left;cursor:pointer;color:var(--ink)}
+.pick button:hover,.pick button:focus{background:var(--accsoft);outline:0}
+.pick small{color:var(--ink2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qtyc{display:flex;align-items:center;gap:6px}.qtyc input{text-align:right}.qtyc span{color:var(--ink2);font-size:12px;white-space:nowrap}
+.costrow{font-size:13px;color:var(--ink2)}
+.stbl tbody tr{cursor:default}.stbl tr.link{cursor:pointer}.stbl tr.link:hover td{background:light-dark(#00000005,#ffffff08)}
+.stbl tfoot td{font-weight:600;background:var(--card2);position:sticky;bottom:0}
+.stbl td.nota{max-width:340px;color:var(--ink2)}
+.stbl tr.anul td{text-decoration:line-through;opacity:.5}
+.stbl .xb{border:0;background:none;color:var(--ink3);cursor:pointer;border-radius:4px;width:26px;height:26px}.stbl .xb:hover{background:var(--errbg);color:light-dark(#b3261e,#ff8f86)}
+.stbl input.inl{height:28px;text-align:right;width:110px}.stbl input.inl.t{text-align:left;width:100%}
+.reflink{color:var(--acc);cursor:pointer;text-decoration:underline}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media(max-width:1000px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="vStock" class="page hide">
+  <div class="hdr"><div><h1>Stock</h1><p class="sub">Se calcula solo con compras, ventas y remitos. Doble clic: ficha del producto.</p></div><span class="sp"></span>
+    <button class="btn" data-go="compras">Registrar compra</button><button class="btn" data-go="ventas">Registrar venta</button>
+    <button class="btn acc" data-newprod><svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.5 2h1v5.5H14v1H8.5V14h-1V8.5H2v-1h5.5z"/></svg>Producto nuevo</button></div>
+  <div class="tiles" id="stTiles"></div>
+  <div class="cmd">
+    <div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="sq" type="search" placeholder="Buscar producto o código…" aria-label="Buscar producto"></div>
+    <div class="seg" id="sChips"></div>
+  </div>
+  <div class="tcard"><div class="tscroll"><table class="stbl"><thead id="sHead"></thead><tbody id="sBody"></tbody><tfoot id="sFoot"></tfoot></table><div class="empty hide" id="sEmpty"></div></div></div>
+</section>
+
+<section id="vPrecios" class="page hide">
+  <div class="hdr"><div><h1>Lista de precios</h1><p class="sub">Costo de importación (promedio de las compras) contra el precio de venta al cliente. El precio se edita acá mismo y lo ven los 3 usuarios.</p></div></div>
+  <div class="cmd"><div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="lpq" type="search" placeholder="Buscar producto…" aria-label="Buscar producto"></div>
+    <div class="seg" id="lpChips"></div></div>
+  <div class="tcard"><div class="tscroll"><table class="stbl"><thead><tr><th>Código</th><th>Producto</th><th>Equivalencia / nombre comercial</th><th class="r">Costo prom. (USD)</th><th class="r">Precio venta (USD/u)</th><th>Fecha precio</th><th class="r">Diferencia (USD/u)</th><th class="r">Margen s/ costo</th></tr></thead><tbody id="lpBody"></tbody></table></div></div>
+</section>
+
+<section id="vCompras" class="page hide">
+  <div class="hdr"><div><h1>Compras</h1><p class="sub">Cargá acá cada compra. El stock y el costo promedio se actualizan solos.</p></div></div>
+  <form class="card" id="fCompra" autocomplete="off"><h2>Registrar compra</h2><div class="f4">
+    <label>Fecha<input type="date" id="cFec"></label>
+    <label class="span2">Producto *<input id="cProd" list="prodList" placeholder="Escribí el código o el nombre"></label>
+    <label>&nbsp;<button type="button" class="btn" data-newprod="compra">+ Producto nuevo</button></label>
+    <label>Cantidad *<input id="cCant" inputmode="decimal"></label>
+    <label>Precio unit. final (USD)<input id="cPU" inputmode="decimal" placeholder="0"></label>
+    <label>Total (USD)<input id="cTot" readonly tabindex="-1"></label>
+    <label>N° factura / guía<input id="cFac"></label>
+    <label class="span2">Proveedor<input id="cProv" list="provList"></label>
+    <label class="span2">Nota<input id="cNota" placeholder="Ej: costo real final (China + flete + aranceles)"></label></div>
+    <div class="row2" style="margin-top:12px"><button class="btn acc">Registrar compra</button><span class="hintline" id="cHint"></span></div>
+  </form>
+  <div class="cmd" style="margin-top:18px"><div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="cq" type="search" placeholder="Buscar producto, proveedor, factura…" aria-label="Buscar compra"></div></div>
+  <div class="tcard"><div class="tscroll"><table class="stbl"><thead><tr><th>Fecha</th><th>Producto</th><th class="r">Cantidad</th><th class="r">P. unit. (USD)</th><th class="r">Total (USD)</th><th>Proveedor</th><th>Factura / guía</th><th>Nota</th><th>Cargó</th><th></th></tr></thead><tbody id="cBody"></tbody><tfoot id="cFoot"></tfoot></table></div></div>
+</section>
+
+<section id="vVentas" class="page hide">
+  <div class="hdr"><div><h1>Ventas</h1><p class="sub">Las ventas por remito se cargan solas. Acá podés cargar ventas sueltas (sin remito).</p></div></div>
+  <form class="card" id="fVenta" autocomplete="off"><h2>Registrar venta</h2><div class="f4">
+    <label>Fecha<input type="date" id="vFec"></label>
+    <label class="span2">Producto *<input id="vtProd" list="prodList" placeholder="Escribí el código o el nombre"></label>
+    <label>Cantidad *<input id="vCant" inputmode="decimal"></label>
+    <label>Precio unit. venta (USD)<input id="vPU" inputmode="decimal" placeholder="De la lista de precios"></label>
+    <label>Total (USD)<input id="vTot" readonly tabindex="-1"></label>
+    <label class="span2">Cliente<input id="vCli" list="cliList"></label>
+    <label class="span3" style="grid-column:1/-1">Nota<input id="vNota" placeholder="Ej: COBRADO / seña / entregado sin IVA"></label></div>
+    <div class="row2" style="margin-top:12px"><button class="btn acc">Registrar venta</button><span class="hintline" id="vHint"></span></div>
+  </form>
+  <div class="cmd" style="margin-top:18px"><div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="vq" type="search" placeholder="Buscar producto, cliente, nota…" aria-label="Buscar venta"></div></div>
+  <div class="tcard"><div class="tscroll"><table class="stbl"><thead><tr><th>Fecha</th><th>Producto</th><th class="r">Cantidad</th><th class="r">P. unit. (USD)</th><th class="r">Total (USD)</th><th>Cliente</th><th>Nota / origen</th><th>Cargó</th><th></th></tr></thead><tbody id="vBody"></tbody><tfoot id="vFoot"></tfoot></table></div></div>
+</section>
+
+<section id="vProd" class="page hide">
+  <div class="crumb"><button id="pBack">Stock</button><span>›</span><span id="pCur"></span></div>
+  <div id="pEd"></div>
+</section>
+<datalist id="prodList"></datalist><datalist id="provList"></datalist><datalist id="cliList"></datalist>
+<datalist id="unidades"><option>unidades</option><option>piezas</option><option>paquetes</option><option>kg</option><option>metros</option><option>chapas</option></datalist>
+
 <section id="vSet" class="page hide"><h1 style="margin-bottom:16px">Ajustes</h1><div class="set" id="set"></div></section>
 
 <div id="boot" style="height:100%;display:grid;place-items:center;color:var(--ink2)">Cargando…</div>
@@ -256,7 +353,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 } };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
 const clone = o => JSON.parse(JSON.stringify(o));
 if (CFG.windowsSim) document.body.classList.add('sim');
 ['#tbIcon', '#navIcon', '#toastIcon'].forEach(s => { $(s).src = window.FERROX_HEX; }); $('#lgLogo').src = window.FERROX_LOGO;
@@ -279,7 +376,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -307,6 +404,8 @@ async function boot() {
     $('#meName').textContent = me.name; $('#meAv').textContent = (me.name || '?').charAt(0).toUpperCase();
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (!$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => onList(col, docs), e => toast(errMsg(e)))));
+    S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -327,8 +426,9 @@ function onList(col, docs) {
   if (flash.size) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
 function openTab(tab) {
-  S.tab = tab; S.ed = null; stopDocWatch();
+  S.tab = tab; S.ed = null; S.pe = null; stopDocWatch();
   document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
@@ -337,7 +437,7 @@ function openTab(tab) {
   renderChips(); renderList(); show('#vList');
 }
 document.querySelectorAll('.nv').forEach(b => b.addEventListener('click', () => guardLeave(() => openTab(b.dataset.tab))));
-async function guardLeave(fn) { if (S.ed && S.ed.dirty && !$('#vEdit').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar'))) return; fn(); }
+async function guardLeave(fn) { if (S.pe && S.pe.dirty && !$('#vProd').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios del producto que no guardaste.', 'Salir sin guardar'))) return; if (S.ed && S.ed.dirty && !$('#vEdit').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar'))) return; fn(); }
 function renderChips() {
   const opts = [['todas', 'Todas'], ['mias', 'Mías'], ...(S.tab === 'cotizaciones' ? ESTADOS.map(x => [x, x]) : []), ['eliminadas', 'Eliminadas']];
   if (!opts.some(o => o[0] === S.filter)) S.filter = 'todas';
@@ -446,6 +546,7 @@ const ic = {
   rem: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4h8v7h-8zM9.5 6.5h3l2 2v2.5h-5"/><circle cx="4.5" cy="12.5" r="1.3"/><circle cx="12" cy="12.5" r="1.3"/></svg>',
   dup: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="9" height="9" rx="1"/><path d="M11 5V2H2v9h3"/></svg>',
   hist: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>',
+  box: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>',
   del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 10h6.6L12 4"/></svg>'
 };
 function renderEditor() {
@@ -499,14 +600,15 @@ function renderItems() {
   const cell = (p, attrs = '') => `<input data-p="${p}" value="${val(p)}" ${attrs}>`;
   if (isCot) {
     box.innerHTML = `<div style="overflow-x:auto"><table class="it"><thead><tr><th style="width:34px">#</th><th>Descripción del servicio</th><th style="width:22%">Material</th><th style="width:96px">Unidad</th><th class="r" style="width:74px">Cant.</th><th class="r" style="width:112px">P. unit. (${d.moneda === 'USD' ? 'US$' : '$'})</th><th class="r" style="width:128px">Subtotal</th><th style="width:38px"></th></tr></thead><tbody>
-      ${d.items.map((it, i) => `<tr><td class="idx">${i + 1}</td><td>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td><td>${cell(`items.${i}.material`, 'aria-label="Material"')}</td><td>${cell(`items.${i}.unidad`, 'aria-label="Unidad"')}</td>
+      ${d.items.map((it, i) => `<tr><td class="idx">${it.productoId ? `<span class="stk" title="Producto de stock ${esc((prodById(it.productoId) || {}).codigo || '')}: al hacer el remito se descuenta">S</span>` : i + 1}</td><td>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td><td>${cell(`items.${i}.material`, 'aria-label="Material"')}</td><td>${cell(`items.${i}.unidad`, 'aria-label="Unidad"')}</td>
         <td class="r">${cell(`items.${i}.cantidad`, 'inputmode="decimal" aria-label="Cantidad"')}</td><td class="r">${cell(`items.${i}.precio`, 'inputmode="decimal" aria-label="Precio unitario"')}</td>
         <td class="subt" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</td><td>${d.items.length > 1 ? `<button class="x" data-rm="${i}" title="Quitar fila" aria-label="Quitar fila">✕</button>` : ''}</td></tr>`).join('')}
-      </tbody></table></div><button class="btn addrow" data-add>+ Agregar servicio</button>`;
+      </tbody></table></div><div class="row2 addrow"><button class="btn" data-add>+ Agregar servicio</button><button class="btn" data-pick>${ic.box}Agregar desde stock</button></div>`;
   } else {
     box.innerHTML = `<table class="it" style="min-width:0"><thead><tr><th style="width:70px">Ítem</th><th>Descripción del producto</th><th style="width:170px">Cantidad</th><th style="width:38px"></th></tr></thead><tbody>
-      ${d.items.map((it, i) => `<tr><td>${cell(`items.${i}.item`, 'aria-label="Ítem"')}</td><td>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td><td>${cell(`items.${i}.cant`, 'aria-label="Cantidad"')}</td><td>${d.items.length > 1 ? `<button class="x" data-rm="${i}" title="Quitar fila" aria-label="Quitar fila">✕</button>` : ''}</td></tr>`).join('')}
-      </tbody></table><button class="btn addrow" data-add>+ Agregar ítem</button>`;
+      ${d.items.map((it, i) => `<tr><td>${cell(`items.${i}.item`, 'aria-label="Ítem"')}</td><td>${it.productoId ? `<div class="qtyc"><span class="stk" title="Se descuenta del stock">S</span>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</div>` : cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td>
+        <td>${it.productoId ? `<div class="qtyc">${cell(`items.${i}.qty`, 'inputmode="decimal" aria-label="Cantidad que sale del stock"')}<span>${esc(it.unidad || '')}${(() => { const p = prodById(it.productoId); return p ? ` · hay ${esc(qtyFmt(p.stock))}` : ''; })()}</span></div>` : cell(`items.${i}.cant`, 'aria-label="Cantidad"')}</td><td>${d.items.length > 1 ? `<button class="x" data-rm="${i}" title="Quitar fila" aria-label="Quitar fila">✕</button>` : ''}</td></tr>`).join('')}
+      </tbody></table><div class="row2 addrow"><button class="btn" data-add>+ Agregar ítem</button><button class="btn" data-pick>${ic.box}Agregar desde stock</button></div>`;
   }
 }
 function renderTotals() {
@@ -518,8 +620,12 @@ function renderTotals() {
       <div class="row"><span>Descuento / ajuste</span><input data-p="descuento" inputmode="decimal" value="${esc(d.descuento ?? 0)}" aria-label="Descuento"></div>
       <div class="row"><span>IVA</span><div class="seg" role="group" aria-label="IVA"><button data-iva="1">Con IVA</button><button data-iva="0">Sin IVA</button></div></div>
       <div class="row"><span data-ivalbl></span><span data-t="iva"></span></div>
-      <div class="row tt"><span data-totlbl></span><span data-t="total"></span></div>`;
+      <div class="row tt"><span data-totlbl></span><span data-t="total"></span></div>
+      <div class="row costrow" data-cost></div>`;
   }
+  const qc = HL.quoteCost(d), cr = box.querySelector('[data-cost]');
+  cr.innerHTML = qc ? `<span>Productos de stock: costo ${esc(HL.money(qc.costo, d.moneda))}</span><span>ganancia ${esc(HL.money(qc.ganancia, d.moneda))}${qc.margen == null ? '' : ` (${esc(HL.fmtQty(Math.round(qc.margen)))} % s/ costo)`}</span>` : '';
+  cr.classList.toggle('hide', !qc);
   box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
   box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
   box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%)` : 'Precios sin IVA';
@@ -534,6 +640,7 @@ function renderLive() {
 $('#ed').addEventListener('input', e => {
   const p = e.target.dataset.p; if (!p || !S.ed) return;
   setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  const mq = /^items\.(\d+)\.qty$/.exec(p); if (mq) { const it = S.ed.data.items[+mq[1]]; it.qty = HL.num(e.target.value); it.cant = `${qtyFmt(it.qty)} ${it.unidad || ''}`.trim(); }
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
   if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
@@ -557,6 +664,7 @@ function editorClick(e) {
   if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); renderItems(); renderTotals(); return; }
   const iv = e.target.closest('[data-iva]'); if (iv) { d.conIva = iv.dataset.iva === '1'; S.ed.dirty = true; renderTotals(); return; }
   if (e.target.closest('[data-add]')) { addRow(); return; }
+  if (e.target.closest('[data-pick]')) { stockPicker(); return; }
   const rm = e.target.closest('[data-rm]'); if (rm) { d.items.splice(+rm.dataset.rm, 1); S.ed.dirty = true; renderItems(); renderTotals(); return; }
   const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act);
 }
@@ -567,21 +675,32 @@ async function save(accion) {
   const ed = S.ed; if (!ed || ed.saving) return false;
   const errs = ed.col === 'cotizaciones' ? HL.validateQuote(ed.data) : HL.validateRemito(ed.data);
   if (errs.length) { toast(errs[0]); return false; }
+  if (ed.col === 'remitos') {
+    const falt = HL.shortages(ed.data.deleted ? null : ed.data, ed.id ? ed.orig : null, S.products);
+    if (falt.length && !(await confirmBox('Stock insuficiente', falt.map(f => `${f.nombre}: hay ${qtyFmt(f.hay)}, salen ${qtyFmt(f.sale)}`).join(' · ') + '. Si generás el remito, el stock queda negativo.', 'Generar igual'))) return false;
+  }
+  const wasAccepted = ed.col === 'cotizaciones' && (ed.orig ? ed.orig.estado : '') === 'Aceptada';
+  const askRemito = ed.col === 'cotizaciones' && ed.data.estado === 'Aceptada' && !wasAccepted && !ed.data.deleted;
   ed.saving = true; setBarBusy(true);
   try {
     if (!ed.id) {
       const r = await S.store.create(ed.col, ed.data);
       toast(`${ed.col === 'cotizaciones' ? HL.cotLabel(r.numero) : 'Remito ' + HL.remLabel(r.numero)} generado`);
-      ed.saving = false; openEditor(ed.col, r.id); return true;
+      ed.saving = false; openEditor(ed.col, r.id); if (askRemito) offerRemito(); return true;
     }
     try { await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); }
     catch (e) { if (e.code !== 'conflict' || !absorbRemote(e.current)) throw e; await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); }
-    ed.orig = clone(ed.data); ed.dirty = false; ed.base += 1; ed.remote = null; renderLive(); toast('Guardado'); return true;
+    ed.orig = clone(ed.data); ed.dirty = false; ed.base += 1; ed.remote = null; renderLive(); toast('Guardado'); if (askRemito) offerRemito(); return true;
   } catch (e) {
     if (e.code === 'conflict') { if (!ed.remote) absorbRemote(e.current); toast(`${e.current.updatedByName} guardó antes que vos: revisá los campos marcados`); }
     else toast(errMsg(e));
     return false;
   } finally { ed.saving = false; setBarBusy(false); }
+}
+async function offerRemito() {
+  const ed = S.ed; if (!ed) return; const linked = (ed.data.items || []).filter(it => it.productoId).length;
+  const yaHay = ed.id && S.lists.remitos.some(r => r.cotId === ed.id && !r.deleted);
+  if (await confirmBox('Cotización aceptada', (yaHay ? 'Esta cotización ya tiene un remito. ' : '') + '¿Generar el remito ahora?' + (linked ? (linked === 1 ? ' El producto de stock se descuenta al generarlo.' : ` Los ${linked} productos de stock se descuentan al generarlo.`) : ''), 'Generar remito')) setTimeout(() => act('rem'), 450);
 }
 function setBarBusy(b) { document.querySelectorAll('#ebar .btn').forEach(x => { if (b) x.dataset.was = x.disabled ? '1' : ''; x.disabled = b ? true : x.dataset.was === '1'; }); }
 
@@ -614,6 +733,325 @@ async function act(a) {
   }
 }
 
+/* ---------- Stock (Stock · Lista de precios · Compras · Ventas) ---------- */
+const STOCK_TABS = { stock: '#vStock', precios: '#vPrecios', compras: '#vCompras', ventas: '#vVentas' };
+const usd = n => HL.money(n, 'USD');
+const qtyFmt = n => HL.fmtQty(HL.round2(n));
+const prodById = id => S.products.find(p => p.id === id);
+const prodKey = p => `${p.codigo} · ${p.nombre}`;
+function prodFromInput(v) {
+  v = String(v || '').trim(); if (!v) return null;
+  const cod = v.split(' · ')[0].trim().toLowerCase();
+  return S.products.find(p => String(p.codigo).toLowerCase() === cod) || S.products.find(p => p.nombre.toLowerCase() === v.toLowerCase())
+    || S.products.find(p => prodKey(p).toLowerCase() === v.toLowerCase()) || null;
+}
+const visible = sel => !$(sel).classList.contains('hide');
+const movDate = m => m.fecha ? HL.fmtDate(m.fecha) : (m.fechaTxt || new Date(m.at).toLocaleDateString('es-AR'));
+const movSort = (a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (b.at || 0) - (a.at || 0);
+
+function onProducts(ps) {
+  S.products = ps;
+  $('#prodList').innerHTML = ps.filter(p => p.activo !== false).map(p => `<option value="${esc(prodKey(p))}">${esc((p.equiv ? p.equiv + ' · ' : '') + 'stock ' + qtyFmt(p.stock))}</option>`).join('');
+  refreshStockViews();
+}
+function onMovs(ms) {
+  S.movs = ms;
+  const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('#provList').innerHTML = uniq(ms.map(m => m.proveedor)).map(x => `<option value="${esc(x)}">`).join('');
+  $('#cliList').innerHTML = uniq([...ms.map(m => m.cliente), ...S.lists.cotizaciones.map(d => d.cliente && d.cliente.razon)]).map(x => `<option value="${esc(x)}">`).join('');
+  refreshStockViews();
+}
+function refreshStockViews() {
+  if (visible('#vStock')) renderStock();
+  if (visible('#vPrecios') && !document.activeElement.closest('#lpBody')) renderPrecios();
+  if (visible('#vCompras')) renderMovTable('compra');
+  if (visible('#vVentas')) renderMovTable('venta');
+  if (visible('#vProd') && S.pe) renderProduct(true);
+}
+function openStockTab(tab) {
+  if (tab === 'stock') renderStock();
+  if (tab === 'precios') renderPrecios();
+  if (tab === 'compras') { if (!$('#cFec').value) $('#cFec').value = HL.todayISO(); renderMovTable('compra'); }
+  if (tab === 'ventas') { if (!$('#vFec').value) $('#vFec').value = HL.todayISO(); renderMovTable('venta'); }
+  show(STOCK_TABS[tab]);
+}
+
+/* ---- Stock ---- */
+const SCOLS = [['codigo', 'Código'], ['nombre', 'Producto'], ['comprasCant', 'Compras', 'r'], ['ventasCant', 'Ventas', 'r'], ['stock', 'Stock actual', 'r'], ['costo', 'Costo prom. (USD)', 'r'], ['valor', 'Valor stock (USD)', 'r']];
+const sval = (p, k) => k === 'valor' ? HL.num(p.stock) * HL.num(p.costo) : k === 'codigo' ? String(p.codigo) : k === 'nombre' ? p.nombre.toLowerCase() : HL.num(p[k]);
+const isLow = p => HL.num(p.stockMin) > 0 && HL.num(p.stock) <= HL.num(p.stockMin);
+function renderStock() {
+  const all = S.products.filter(p => p.activo !== false);
+  const sinStock = all.filter(p => HL.num(p.stock) <= 0), bajos = all.filter(p => HL.num(p.stock) > 0 && isLow(p));
+  const valor = all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0);
+  $('#stTiles').innerHTML = `<div class="tile"><small>Productos</small><b>${all.length}</b><span>${S.movs.filter(m => !m.anulado).length} movimientos registrados</span></div>
+    <div class="tile"><small>Unidades en stock</small><b>${esc(qtyFmt(all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)), 0)))}</b><span>sumando todos los productos</span></div>
+    <div class="tile"><small>Valor del stock (a costo)</small><b>${esc(usd(valor))}</b><span>stock × costo promedio</span></div>
+    <button class="tile ${sinStock.length ? 'warn' : ''}" data-sf="sin"><small>Sin stock / bajo mínimo</small><b>${sinStock.length} / ${bajos.length}</b><span>clic para ver cuáles</span></button>`;
+  const chips = [['todos', 'Todos'], ['con', 'Con stock'], ['sin', 'Sin stock'], ['bajo', 'Bajo mínimo'], ['inactivos', 'Archivados']];
+  $('#sChips').innerHTML = chips.map(([k, l]) => `<button type="button" class="${S.sFilter === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('');
+  const q = S.sq.trim().toLowerCase();
+  let rows = (S.sFilter === 'inactivos' ? S.products.filter(p => p.activo === false) : all).filter(p => {
+    if (S.sFilter === 'con') return HL.num(p.stock) > 0; if (S.sFilter === 'sin') return HL.num(p.stock) <= 0; if (S.sFilter === 'bajo') return isLow(p);
+    return true;
+  }).filter(p => !q || [p.codigo, p.nombre, p.equiv, p.notas].some(x => String(x || '').toLowerCase().includes(q)));
+  const { k, dir } = S.ssort; rows = rows.slice().sort((a, b) => { const x = sval(a, k), y = sval(b, k); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  $('#sHead').innerHTML = '<tr>' + SCOLS.map(([key, l, c]) => `<th data-ss="${key}" class="${c || ''}">${l}${k === key ? `<span class="ar">${dir < 0 ? '▼' : '▲'}</span>` : ''}</th>`).join('') + '</tr>';
+  $('#sBody').innerHTML = rows.map(p => {
+    const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'low' : '';
+    return `<tr class="link" tabindex="0" data-pid="${esc(p.id)}"><td class="n">${esc(p.codigo)}</td><td title="${esc(p.nombre)}">${esc(p.nombre)}${p.equiv ? `<span class="muted"> · ${esc(p.equiv)}</span>` : ''}</td>
+      <td class="r">${esc(qtyFmt(p.comprasCant))}</td><td class="r">${esc(qtyFmt(p.ventasCant))}</td><td class="r ${cls}"><b>${esc(qtyFmt(st))}</b>${isLow(p) && st > 0 ? ' ⚠' : ''}</td>
+      <td class="r">${esc(usd(p.costo))}</td><td class="r">${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</td></tr>`;
+  }).join('');
+  $('#sFoot').innerHTML = rows.length ? `<tr><td></td><td>TOTAL (${rows.length} productos)</td><td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.comprasCant), 0)))}</td><td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.ventasCant), 0)))}</td>
+    <td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</td><td></td><td class="r">${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</td></tr>` : '';
+  $('#sEmpty').classList.toggle('hide', !!rows.length);
+  $('#sEmpty').innerHTML = S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con "Producto nuevo" o importá tu planilla desde Ajustes.';
+}
+$('#vStock').addEventListener('click', e => {
+  const f = e.target.closest('[data-sf]'); if (f) { S.sFilter = f.dataset.sf; renderStock(); return; }
+  const th = e.target.closest('[data-ss]'); if (th) { const k = th.dataset.ss; S.ssort = { k, dir: S.ssort.k === k ? -S.ssort.dir : (k === 'codigo' || k === 'nombre' ? 1 : -1) }; renderStock(); return; }
+  const r = e.target.closest('[data-pid]'); if (r) r.focus();
+});
+$('#sBody').addEventListener('dblclick', e => { const r = e.target.closest('[data-pid]'); if (r) openProduct(r.dataset.pid); });
+$('#sBody').addEventListener('keydown', e => {
+  const r = e.target.closest('[data-pid]'); if (!r) return;
+  if (e.key === 'Enter') { e.preventDefault(); openProduct(r.dataset.pid); }
+  if (e.key === 'ArrowDown' && r.nextElementSibling) { e.preventDefault(); r.nextElementSibling.focus(); }
+  if (e.key === 'ArrowUp' && r.previousElementSibling) { e.preventDefault(); r.previousElementSibling.focus(); }
+});
+$('#sq').addEventListener('input', e => { S.sq = e.target.value; renderStock(); });
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) { openTab(g.dataset.go); if (g.dataset.pid) { const p = prodById(g.dataset.pid); $(g.dataset.go === 'compras' ? '#cProd' : '#vtProd').value = p ? prodKey(p) : ''; syncVentaHint(); } setTimeout(() => $(g.dataset.go === 'compras' ? '#cCant' : '#vCant').focus(), 30); return; }
+  const n = e.target.closest('[data-newprod]'); if (n) newProductDialog(n.dataset.newprod === 'compra');
+});
+
+/* ---- Lista de precios ---- */
+function renderPrecios() {
+  const q = String($('#lpq').value || '').trim().toLowerCase(), f = S.lpFilter || 'todos';
+  $('#lpChips').innerHTML = [['todos', 'Todos'], ['con', 'Con precio'], ['sin', 'Sin precio']].map(([k, l]) => `<button type="button" class="${f === k ? 'on' : ''}" data-lpf="${k}">${l}</button>`).join('');
+  const rows = S.products.filter(p => p.activo !== false).filter(p => f === 'con' ? HL.num(p.precio) > 0 : f === 'sin' ? !(HL.num(p.precio) > 0) : true)
+    .filter(p => !q || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(q)))
+    .sort((a, b) => (HL.num(b.precio) > 0) - (HL.num(a.precio) > 0) || String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true }));
+  $('#lpBody').innerHTML = rows.map(p => {
+    const pr = HL.num(p.precio), c = HL.num(p.costo), m = HL.margin(c, pr);
+    return `<tr data-pid="${esc(p.id)}"><td class="n">${esc(p.codigo)}</td><td title="${esc(p.nombre)}">${esc(p.nombre)}</td>
+      <td><input class="inl t" data-lp="equiv" value="${esc(p.equiv || '')}" placeholder="—" aria-label="Equivalencia de ${esc(p.nombre)}"></td>
+      <td class="r">${esc(usd(c))}</td><td class="r"><input class="inl" data-lp="precio" inputmode="decimal" value="${pr > 0 ? esc(String(pr).replace('.', ',')) : ''}" placeholder="sin precio" aria-label="Precio de venta de ${esc(p.nombre)}"></td>
+      <td class="muted">${esc(p.precioFecha || '—')}</td><td class="r">${pr > 0 ? esc(usd(pr - c)) : '—'}</td><td class="r ${m != null && m < 0 ? 'low' : ''}">${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="muted">Sin productos.</td></tr>';
+}
+$('#lpq').addEventListener('input', renderPrecios);
+$('#vPrecios').addEventListener('click', e => { const f = e.target.closest('[data-lpf]'); if (f) { S.lpFilter = f.dataset.lpf; renderPrecios(); } });
+$('#lpBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
+$('#lpBody').addEventListener('change', async e => {
+  const inpt = e.target.closest('[data-lp]'); if (!inpt) return; const p = prodById(inpt.closest('[data-pid]').dataset.pid); if (!p) return;
+  const k = inpt.dataset.lp, patch = {};
+  if (k === 'precio') { const v = HL.num(inpt.value); if (v < 0) { toast('El precio no puede ser negativo'); return; } patch.precio = v; patch.precioFecha = new Date().toLocaleDateString('es-AR'); }
+  else patch.equiv = inpt.value.trim();
+  try { await S.store.updateProduct(p.id, patch, null); toast(`Precio de ${p.nombre} actualizado`); } catch (err) { toast(errMsg(err)); }
+  renderPrecios();
+});
+
+/* ---- Compras / Ventas ---- */
+function renderMovTable(tipo) {
+  const isC = tipo === 'compra', q = String($(isC ? '#cq' : '#vq').value || '').trim().toLowerCase();
+  const rows = S.movs.filter(m => m.tipo === tipo).filter(m => !q || [m.nombre, m.codigo, m.proveedor, m.factura, m.cliente, m.nota, m.refLabel].some(x => String(x || '').toLowerCase().includes(q))).sort(movSort);
+  const who = m => `<td class="muted">${esc(m.importado ? 'planilla' : m.byName || '')}</td>`;
+  const x = m => `<td>${m.anulado ? `<span class="muted" title="Anulado por ${esc(m.anuladoByName || '')}">anulado</span>` : m.ref ? '' : `<button class="xb" data-void="${esc(m.id)}" title="Anular (cargado por error)" aria-label="Anular">✕</button>`}</td>`;
+  const tot = m => m.precioUnit == null ? null : HL.num(m.cantidad) * HL.num(m.precioUnit);
+  $(isC ? '#cBody' : '#vBody').innerHTML = rows.map(m => `<tr class="${m.anulado ? 'anul' : ''}"><td>${esc(movDate(m))}</td><td title="${esc(m.nombre)}"><span class="n">${esc(m.codigo)}</span> ${esc(m.nombre)}</td>
+    <td class="r ${HL.num(m.cantidad) < 0 ? 'mv-in' : ''}">${esc(qtyFmt(m.cantidad))}</td><td class="r">${m.precioUnit == null ? '<span class="muted">a confirmar</span>' : esc(usd(m.precioUnit))}</td><td class="r">${tot(m) == null ? '—' : esc(usd(tot(m)))}</td>
+    ${isC ? `<td title="${esc(m.proveedor)}">${esc(m.proveedor)}</td><td>${esc(m.factura)}</td>` : `<td title="${esc(m.cliente)}">${esc(m.cliente)}</td>`}
+    <td class="nota" title="${esc(m.nota)}">${m.ref ? `<span class="reflink" data-rem="${esc(m.ref)}">${esc(m.refLabel || 'Remito')}</span> ` : ''}${esc(m.ref && m.nota === m.refLabel ? '' : m.nota)}</td>${who(m)}${x(m)}</tr>`).join('')
+    || `<tr><td colspan="${isC ? 10 : 9}" class="muted">Sin ${isC ? 'compras' : 'ventas'} registradas.</td></tr>`;
+  const ok = rows.filter(m => !m.anulado);
+  $(isC ? '#cFoot' : '#vFoot').innerHTML = ok.length ? `<tr><td></td><td>TOTAL (${ok.length} ${isC ? 'compras' : 'ventas'})</td><td class="r">${esc(qtyFmt(ok.reduce((a, m) => a + HL.num(m.cantidad), 0)))}</td><td></td>
+    <td class="r">${esc(usd(ok.reduce((a, m) => a + (tot(m) || 0), 0)))}</td><td colspan="${isC ? 5 : 4}"></td></tr>` : '';
+}
+$('#cq').addEventListener('input', () => renderMovTable('compra')); $('#vq').addEventListener('input', () => renderMovTable('venta'));
+async function voidMov(id) {
+  const m = S.movs.find(x => x.id === id); if (!m) return;
+  if (!(await confirmBox('¿Anular este movimiento?', `${m.tipo === 'compra' ? 'Compra' : 'Venta'} de ${qtyFmt(m.cantidad)} × ${m.nombre}. El stock se corrige y el registro queda tachado.`, 'Anular'))) return;
+  try { await S.store.voidMovement(id); toast('Movimiento anulado'); } catch (e) { toast(errMsg(e)); }
+}
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-void]'); if (v) { voidMov(v.dataset.void); return; }
+  const r = e.target.closest('[data-rem]'); if (r) { const d = S.lists.remitos.find(x => x.id === r.dataset.rem); if (d) openEditor('remitos', d.id); else toast('Ese remito ya no está'); }
+});
+const calcTot = (a, b, out) => { const c = HL.num($(a).value), p = $(b).value.trim() === '' ? null : HL.num($(b).value); $(out).value = p == null || !c ? '' : usd(c * p); };
+$('#fCompra').addEventListener('input', e => { calcTot('#cCant', '#cPU', '#cTot'); if (e.target.id === 'cProd') { const p = prodFromInput(e.target.value); $('#cHint').textContent = p ? `Stock actual: ${qtyFmt(p.stock)} · costo promedio ${usd(p.costo)}` : ''; } });
+function syncVentaHint() {
+  const p = prodFromInput($('#vtProd').value);
+  $('#vHint').innerHTML = p ? `Disponible: <b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b> · lista ${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'} · costo ${esc(usd(p.costo))}` : '';
+  if (p && !$('#vPU').value && HL.num(p.precio) > 0) $('#vPU').value = String(p.precio).replace('.', ',');
+  calcTot('#vCant', '#vPU', '#vTot');
+}
+$('#fVenta').addEventListener('input', e => { if (e.target.id === 'vtProd') $('#vPU').value = ''; syncVentaHint(); });
+$('#fCompra').addEventListener('submit', async e => {
+  e.preventDefault(); const p = prodFromInput($('#cProd').value), cant = HL.num($('#cCant').value);
+  if (!p) { toast('Elegí un producto de la lista (o creá uno nuevo)'); $('#cProd').focus(); return; }
+  if (!(cant > 0)) { toast('La cantidad tiene que ser mayor a 0'); $('#cCant').focus(); return; }
+  const btn = e.target.querySelector('.btn.acc'); btn.disabled = true;
+  try {
+    await S.store.addMovement(p.id, { tipo: 'compra', fecha: $('#cFec').value || HL.todayISO(), cantidad: cant, precioUnit: HL.num($('#cPU').value), proveedor: $('#cProv').value.trim(), factura: $('#cFac').value.trim(), nota: $('#cNota').value.trim() });
+    toast(`Compra registrada: +${qtyFmt(cant)} ${p.nombre}`);
+    ['#cProd', '#cCant', '#cPU', '#cTot', '#cNota'].forEach(s => { $(s).value = ''; }); $('#cHint').textContent = ''; $('#cProd').focus();
+  } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; }
+});
+$('#fVenta').addEventListener('submit', async e => {
+  e.preventDefault(); const p = prodFromInput($('#vtProd').value), cant = HL.num($('#vCant').value);
+  if (!p) { toast('Elegí un producto de la lista'); $('#vtProd').focus(); return; }
+  if (!(cant > 0)) { toast('La cantidad tiene que ser mayor a 0'); $('#vCant').focus(); return; }
+  if (cant > HL.num(p.stock) && !(await confirmBox('Stock insuficiente', `Hay ${qtyFmt(p.stock)} de ${p.nombre} y estás vendiendo ${qtyFmt(cant)}. El stock va a quedar negativo.`, 'Registrar igual'))) return;
+  const btn = e.target.querySelector('.btn.acc'); btn.disabled = true;
+  try {
+    await S.store.addMovement(p.id, { tipo: 'venta', fecha: $('#vFec').value || HL.todayISO(), cantidad: cant, precioUnit: $('#vPU').value.trim() === '' ? null : HL.num($('#vPU').value), cliente: $('#vCli').value.trim(), nota: $('#vNota').value.trim() });
+    toast(`Venta registrada: −${qtyFmt(cant)} ${p.nombre}`);
+    ['#vtProd', '#vCant', '#vPU', '#vTot', '#vNota'].forEach(s => { $(s).value = ''; }); $('#vHint').textContent = ''; $('#vtProd').focus();
+  } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; }
+});
+
+/* ---- Producto nuevo ---- */
+function newProductDialog(fromCompra) {
+  modal(`<h3>Producto nuevo</h3><p>El código se asigna solo si lo dejás vacío. El stock entra con las compras.</p>
+    <div class="f2"><label>Código<input id="npCod" placeholder="Automático"></label><label>Unidad<input id="npUni" value="unidades" list="unidades"></label>
+      <label class="span2">Nombre *<input id="npNom" placeholder="Ej: D28 Single Nozzle 1.5"></label>
+      <label class="span2">Equivalencia / nombre comercial<input id="npEq" placeholder="Ej: Boquilla M11 1,5 Simple"></label>
+      <label>Precio de venta (USD/u)<input id="npPre" inputmode="decimal" placeholder="Opcional"></label><label>Stock mínimo (alerta)<input id="npMin" inputmode="decimal" placeholder="0"></label></div>
+    <div class="err" id="npErr"></div>`,
+    `<button class="btn acc" data-ok>Crear producto</button><button class="btn" data-no>Cancelar</button>`, (d, close) => {
+      d.style.width = 'min(560px,100%)'; setTimeout(() => d.querySelector('#npNom').focus(), 20);
+      d.querySelector('[data-no]').onclick = close;
+      d.querySelector('[data-ok]').onclick = async () => {
+        const nombre = d.querySelector('#npNom').value.trim(), codigo = d.querySelector('#npCod').value.trim();
+        if (!nombre) { d.querySelector('#npErr').textContent = 'Falta el nombre'; return; }
+        if (S.products.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) { d.querySelector('#npErr').textContent = 'Ya existe un producto con ese nombre'; return; }
+        if (codigo && S.products.some(p => String(p.codigo).toLowerCase() === codigo.toLowerCase())) { d.querySelector('#npErr').textContent = 'Ese código ya está usado'; return; }
+        const pre = HL.num(d.querySelector('#npPre').value);
+        try {
+          const r = await S.store.createProduct({ codigo, nombre, equiv: d.querySelector('#npEq').value.trim(), unidad: d.querySelector('#npUni').value.trim() || 'unidades', moneda: 'USD', precio: pre,
+            precioFecha: pre > 0 ? new Date().toLocaleDateString('es-AR') : '', stockMin: HL.num(d.querySelector('#npMin').value), notas: '' });
+          close(); toast(`Producto ${r.codigo} creado`);
+          if (fromCompra || visible('#vCompras')) { $('#cProd').value = `${r.codigo} · ${nombre}`; $('#cCant').focus(); }
+        } catch (e) { d.querySelector('#npErr').textContent = errMsg(e); }
+      };
+    });
+}
+
+/* ---- Ficha de producto ---- */
+function openProduct(id) { S.pe = { id, dirty: false }; renderProduct(); show('#vProd'); }
+function prodBack() { S.pe = null; openTab('stock'); }
+$('#pBack').addEventListener('click', prodBack);
+function renderProduct(live) {
+  const p = prodById(S.pe.id); if (!p) { toast('Ese producto ya no existe'); prodBack(); return; }
+  if (live && S.pe.dirty) { const ok = $('#pStockBox'); if (ok) ok.innerHTML = stockBox(p); renderProdMovs(p); return; }
+  $('#pCur').textContent = `${p.codigo} · ${p.nombre}`;
+  const v = (k, d = '') => esc(p[k] ?? d);
+  $('#pEd').innerHTML = `<div class="ebar"><button class="btn acc" id="pSave" title="Ctrl+S">${ic.save}Guardar</button>
+      <button class="btn sub2" data-go="compras" data-pid="${esc(p.id)}">+ Registrar compra</button><button class="btn sub2" data-go="ventas" data-pid="${esc(p.id)}">− Registrar venta</button>
+      <button class="btn sub2" id="pCount">Ajuste por conteo físico</button><span class="sp"></span>
+      <button class="btn sub2 ${p.activo === false ? '' : 'dang'}" id="pArch">${p.activo === false ? 'Reactivar' : 'Archivar'}</button></div>
+    <div class="pgrid"><div class="card"><h2>Datos del producto</h2><div class="f3">
+      <label>Código<input data-pp="codigo" value="${v('codigo')}"></label><label class="span2">Nombre *<input data-pp="nombre" value="${v('nombre')}"></label>
+      <label class="span2">Equivalencia / nombre comercial<input data-pp="equiv" value="${v('equiv')}"></label><label>Unidad<input data-pp="unidad" value="${v('unidad', 'unidades')}" list="unidades"></label>
+      <label>Precio de venta (USD/u)<input data-pp="precio" inputmode="decimal" value="${HL.num(p.precio) > 0 ? esc(String(p.precio).replace('.', ',')) : ''}" placeholder="sin precio"></label>
+      <label>Stock mínimo (alerta)<input data-pp="stockMin" inputmode="decimal" value="${v('stockMin', 0)}"></label><label>Costo promedio (USD)<input readonly tabindex="-1" value="${esc(usd(p.costo))}"></label>
+      <label class="span3">Notas<input data-pp="notas" value="${v('notas')}"></label></div></div>
+      <div class="card" id="pStockBox">${stockBox(p)}</div></div>
+    <h2 class="sect">Movimientos de este producto</h2>
+    <div class="tcard"><div class="tscroll" style="max-height:420px"><table class="stbl"><thead><tr><th>Fecha</th><th>Tipo</th><th class="r">Cantidad</th><th class="r">P. unit. (USD)</th><th>Proveedor / cliente</th><th>Nota / origen</th><th class="r">Stock después</th><th>Cargó</th></tr></thead><tbody id="pMovs"></tbody></table></div></div>`;
+  renderProdMovs(p);
+  $('#pEd').oninput = e => { if (e.target.dataset.pp) S.pe.dirty = true; };
+  $('#pSave').onclick = saveProduct;
+  $('#pArch').onclick = async () => { try { await S.store.updateProduct(p.id, { activo: p.activo === false }, null); toast(p.activo === false ? 'Producto reactivado' : 'Producto archivado: no aparece en las listas'); S.pe.dirty = false; renderProduct(); } catch (e) { toast(errMsg(e)); } };
+  $('#pCount').onclick = () => countDialog(p);
+}
+function stockBox(p) {
+  const st = HL.num(p.stock), m = HL.margin(p.costo, p.precio);
+  return `<h2>Stock</h2><div class="big ${st <= 0 ? 'low' : ''}">${esc(qtyFmt(st))} <span style="font-size:16px" class="muted">${esc(p.unidad || 'unidades')}</span></div>
+    <div class="kv" style="margin-top:12px"><div><span>Compras totales</span><b>${esc(qtyFmt(p.comprasCant))}</b></div><div><span>Ventas totales</span><b>${esc(qtyFmt(p.ventasCant))}</b></div>
+    ${HL.num(p.ajustesCant) ? `<div><span>Ajustes por conteo</span><b>${esc(qtyFmt(p.ajustesCant))}</b></div>` : ''}
+    <div><span>Valor del stock</span><b>${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</b></div><div><span>Margen s/ costo</span><b>${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</b></div></div>
+    ${isLow(p) ? `<p class="low" style="margin-top:10px">Por debajo del mínimo (${esc(qtyFmt(p.stockMin))})</p>` : ''}`;
+}
+function renderProdMovs(p) {
+  const rows = S.movs.filter(m => m.productoId === p.id).sort(movSort);
+  const tl = { compra: 'Compra', venta: 'Venta', ajuste: 'Ajuste' };
+  $('#pMovs').innerHTML = rows.map(m => { const sg = m.tipo === 'venta' ? -HL.num(m.cantidad) : HL.num(m.cantidad);
+    return `<tr class="${m.anulado ? 'anul' : ''}"><td>${esc(movDate(m))}</td><td>${tl[m.tipo] || m.tipo}</td><td class="r ${sg < 0 ? 'mv-out' : 'mv-in'}">${sg > 0 ? '+' : ''}${esc(qtyFmt(sg))}</td>
+      <td class="r">${m.precioUnit == null ? '—' : esc(usd(m.precioUnit))}</td><td title="${esc(m.proveedor || m.cliente)}">${esc(m.proveedor || m.cliente || '')}</td>
+      <td class="nota" title="${esc(m.nota)}">${m.ref ? `<span class="reflink" data-rem="${esc(m.ref)}">${esc(m.refLabel)}</span> ` : ''}${esc(m.ref && m.nota === m.refLabel ? '' : m.nota)}</td>
+      <td class="r">${m.stockDespues == null ? '' : esc(qtyFmt(m.stockDespues))}</td><td class="muted">${esc(m.importado ? 'planilla' : m.byName || '')}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">Sin movimientos.</td></tr>';
+}
+async function saveProduct() {
+  const p = S.pe && prodById(S.pe.id); if (!p) return;
+  const o = {}; document.querySelectorAll('#pEd [data-pp]').forEach(i => { o[i.dataset.pp] = i.value.trim(); });
+  if (!o.nombre) { toast('Falta el nombre'); return; }
+  if (S.products.some(x => x.id !== p.id && String(x.codigo).toLowerCase() === o.codigo.toLowerCase())) { toast('Ese código ya está usado por otro producto'); return; }
+  o.precio = HL.num(o.precio); o.stockMin = HL.num(o.stockMin);
+  if (o.precio !== HL.num(p.precio)) o.precioFecha = new Date().toLocaleDateString('es-AR');
+  try { await S.store.updateProduct(p.id, o, null); S.pe.dirty = false; toast('Producto guardado'); renderProduct(); } catch (e) { toast(errMsg(e)); }
+}
+function countDialog(p) {
+  modal(`<h3>Ajuste por conteo físico</h3><p>${esc(p.nombre)}: el sistema dice <b>${esc(qtyFmt(p.stock))}</b>. Escribí cuántos contaste y se registra la diferencia como ajuste.</p>
+    <div class="f2"><label>Cantidad contada<input id="ctN" inputmode="decimal"></label><label>Diferencia<input id="ctD" readonly tabindex="-1"></label>
+    <label class="span2">Nota<input id="ctNota" placeholder="Ej: se contaron 28 paquetes reales"></label></div>`,
+    `<button class="btn acc" data-ok>Registrar ajuste</button><button class="btn" data-no>Cancelar</button>`, (d, close) => {
+      const n = d.querySelector('#ctN'); setTimeout(() => n.focus(), 20);
+      n.oninput = () => { const dif = HL.round2(HL.num(n.value) - HL.num(p.stock)); d.querySelector('#ctD').value = n.value.trim() ? (dif > 0 ? '+' : '') + qtyFmt(dif) : ''; };
+      d.querySelector('[data-no]').onclick = close;
+      d.querySelector('[data-ok]').onclick = async () => {
+        if (n.value.trim() === '') { n.focus(); return; }
+        const dif = HL.round2(HL.num(n.value) - HL.num(p.stock)); if (!dif) { close(); toast('Coincide: no hace falta ajustar'); return; }
+        try { await S.store.addMovement(p.id, { tipo: 'ajuste', cantidad: dif, precioUnit: null, nota: d.querySelector('#ctNota').value.trim() || `Conteo físico: ${qtyFmt(n.value)} (sistema ${qtyFmt(p.stock)})` }); close(); toast('Ajuste registrado'); }
+        catch (e) { toast(errMsg(e)); }
+      };
+    });
+}
+
+/* ---- Cotización / remito: agregar desde stock ---- */
+let tcMem = 0; try { tcMem = HL.num(localStorage.getItem('ferrox-tc')); } catch (e) {}
+function stockPicker() {
+  if (!S.ed) return; const isCot = S.ed.col === 'cotizaciones', mon = S.ed.data.moneda || 'ARS';
+  if (!S.products.length) { toast('Todavía no hay productos en stock'); return; }
+  modal(`<h3>Agregar desde stock</h3>
+    <div class="row2"><div class="search" style="flex:1;width:auto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><input id="pkQ" type="search" placeholder="Buscar producto…" aria-label="Buscar producto"></div>
+    ${isCot && mon === 'ARS' ? `<label style="display:flex;align-items:center;gap:6px;white-space:nowrap">US$ 1 = $<input id="pkTC" inputmode="decimal" style="width:110px" value="${tcMem ? esc(String(tcMem).replace('.', ',')) : ''}" placeholder="tipo de cambio"></label>` : ''}</div>
+    ${isCot && mon === 'ARS' ? '<p class="hintline">La lista de precios está en dólares: con el tipo de cambio se pasa a pesos al agregarlo.</p>' : ''}
+    <div class="pick" id="pkList"></div>`, `<button class="btn" data-no>Cerrar</button>`, (d, close) => {
+    d.style.width = 'min(780px,100%)';
+    const q = d.querySelector('#pkQ'); setTimeout(() => q.focus(), 20);
+    const draw = () => { const s = q.value.trim().toLowerCase();
+      d.querySelector('#pkList').innerHTML = S.products.filter(p => p.activo !== false && (!s || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(s)))).map(p =>
+        `<button type="button" data-pk="${esc(p.id)}"><span class="n">${esc(p.codigo)}</span><span><b>${esc(p.nombre)}</b><small>${esc(p.equiv || '')}</small></span>
+          <span class="r ${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}<small>en stock</small></span><span class="r">${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : '—'}<small>${HL.num(p.precio) > 0 ? 'lista' : 'sin precio'}</small></span></button>`).join('') || '<p style="padding:12px">Sin resultados.</p>'; };
+    q.oninput = draw; draw();
+    q.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'Enter') { const f = d.querySelector('[data-pk]'); if (f) { e.preventDefault(); e.key === 'Enter' ? f.click() : f.focus(); } } };
+    d.querySelector('#pkList').onkeydown = e => { const b = e.target.closest('[data-pk]'); if (!b) return; if (e.key === 'ArrowDown' && b.nextElementSibling) { e.preventDefault(); b.nextElementSibling.focus(); } if (e.key === 'ArrowUp') { e.preventDefault(); (b.previousElementSibling || q).focus(); } };
+    d.querySelector('[data-no]').onclick = close;
+    d.querySelector('#pkList').onclick = e => {
+      const b = e.target.closest('[data-pk]'); if (!b) return; const p = prodById(b.dataset.pk);
+      let fx = 1;
+      if (isCot && mon === 'ARS') { fx = HL.num(d.querySelector('#pkTC').value); if (!(fx > 0)) { toast('Poné el tipo de cambio para pasar el precio a pesos'); d.querySelector('#pkTC').focus(); return; } tcMem = fx; try { localStorage.setItem('ferrox-tc', String(fx)); } catch (e2) {} }
+      addStockItem(p, fx); toast(`${p.nombre} agregado`); b.style.background = 'var(--accsoft)';
+    };
+  });
+}
+function addStockItem(p, fx) {
+  const d = S.ed.data, isCot = S.ed.col === 'cotizaciones';
+  const blank = it => isCot ? !String(it.desc || '').trim() && !HL.num(it.precio) : !String(it.desc || '').trim() && !String(it.cant || '').trim();
+  const ex = d.items.find(it => it.productoId === p.id);
+  if (ex) { if (isCot) ex.cantidad = HL.num(ex.cantidad) + 1; else { ex.qty = HL.num(ex.qty) + 1; ex.cant = `${qtyFmt(ex.qty)} ${ex.unidad || ''}`.trim(); } }
+  else {
+    const it = isCot ? { desc: p.nombre, material: p.equiv || '', unidad: p.unidad || 'unidades', cantidad: 1, precio: HL.round2(HL.num(p.precio) * fx), productoId: p.id, costo: HL.round2(HL.num(p.costo) * fx) }
+      : { item: '', desc: p.nombre + (p.equiv ? ' — ' + p.equiv : ''), qty: 1, unidad: p.unidad || 'unidades', cant: `1 ${p.unidad || 'unidades'}`, productoId: p.id };
+    if (d.items.length && blank(d.items[d.items.length - 1])) d.items.pop();
+    d.items.push(it); if (!isCot) d.items.forEach((x, i) => { if (!x.item || /^\d+$/.test(x.item)) x.item = String(i + 1); });
+  }
+  S.ed.dirty = true; renderItems(); if (isCot) renderTotals();
+}
+
 /* ---------- PDF ---------- */
 let dlCap; async function claudeDownloads() { if (dlCap !== undefined) return dlCap; try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; } return dlCap; }
 function deliverPDF({ doc, filename }) {
@@ -642,6 +1080,10 @@ function renderSettings() {
       <label class="span2">Remito (emisor)<textarea id="sEmi">${esc(c.emisor)}</textarea></label>
       <label class="span2">Cotización<textarea id="sPie">${esc(c.pieCot)}</textarea></label></div>
       <div class="row2" style="margin-top:12px"><button class="btn acc" id="sSave">Guardar ajustes</button><span class="ok" id="sOk"></span></div></div>
+    <div class="card"><h2>Stock</h2>${S.products.length
+      ? `<p>Hay <b>${S.products.length}</b> productos cargados. Las compras, ventas y precios se manejan desde sus pestañas.</p>`
+      : '<p>Importá tu planilla de control de stock (.xlsx con las hojas Stock, Lista de Precios, Compras y Ventas). Se carga una sola vez para empezar.</p>'}
+      <div class="row2" style="margin-top:10px"><input type="file" id="xImp" accept=".xlsx,.xlsm,.xls" hidden><button class="btn ${S.products.length ? '' : 'acc'}" id="xBtn" ${S.products.length ? 'disabled' : ''}>Importar planilla de stock…</button><span class="hintline" id="xMsg"></span></div></div>
     ${window.ferroxDesktop && window.ferroxDesktop.getSettings ? '<div class="card" id="fileCard"><h2>Archivos en esta computadora</h2><p>Cargando…</p></div>' : ''}
     <div class="card"><h2>Mi cuenta</h2><p>Sesión iniciada como <b>${esc(S.me.name)}</b>${demo ? ' (simulación)' : ''}.</p>
       ${demo ? '<button class="btn" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="f3"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label><label>&nbsp;<button class="btn" id="pBtn">Cambiar contraseña</button></label></div>`}
@@ -657,6 +1099,23 @@ function renderSettings() {
     try { await S.store.saveConfig({ nextCot: nc, nextRem: nr, iva, emisor: $('#sEmi').value, pieCot: $('#sPie').value }); S.setDirty = false; $('#sOk').textContent = 'Guardado para los 3 usuarios.'; } catch (e) { toast(errMsg(e)); }
   };
   $('#sOut').onclick = () => S.store.logout();
+  $('#xBtn').onclick = () => $('#xImp').click();
+  $('#xImp').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const msg = $('#xMsg');
+    try {
+      msg.textContent = 'Leyendo planilla…';
+      if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), sheets = {};
+      wb.SheetNames.forEach(n => { sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }); });
+      const book = HL.parseStockBook(sheets);
+      if (!book.productos.length) { msg.textContent = 'No encontré productos: ¿es la planilla de stock?'; return; }
+      const tot = book.productos.reduce((a, p) => a + p.stock, 0), val = book.productos.reduce((a, p) => a + Math.max(0, p.stock) * p.costo, 0);
+      if (!(await confirmBox('Importar planilla', `${book.productos.length} productos, ${book.compras.length} compras y ${book.ventas.length} ventas. Stock total ${qtyFmt(tot)} unidades (valor ${usd(val)}). ¿Importar?`, 'Importar'))) { msg.textContent = ''; return; }
+      msg.textContent = 'Importando…';
+      const n = await S.store.importStock(book, (a, b) => { msg.textContent = `Importando… ${Math.round(a / b * 100)} %`; });
+      msg.textContent = ''; toast(`${n} productos importados`); openTab('stock');
+    } catch (err) { msg.textContent = errMsg(err); }
+  };
   if (demo) $('#sReset').onclick = async () => { if (await confirmBox('¿Restablecer?', 'Se borran los datos de prueba de la simulación.', 'Restablecer')) { S.store.resetDemo(); S.seen = {}; toast('Datos de ejemplo restablecidos'); } };
   else $('#pBtn').onclick = async () => {
     const n = $('#pNew').value; $('#pErr').textContent = '';
@@ -697,13 +1156,13 @@ if (CFG.windowsSim && !window.ferroxDesktop) {
 addEventListener('keydown', e => {
   if (!S.me) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-  if (e.key === 'Escape') { if ($('#modal').innerHTML) { $('#modal').innerHTML = ''; return; } if (S.ed && !$('#vEdit').classList.contains('hide')) { act('back'); } return; }
+  if (e.key === 'Escape') { if ($('#modal').innerHTML) { $('#modal').innerHTML = ''; return; } if (S.ed && !$('#vEdit').classList.contains('hide')) { act('back'); } else if (S.pe && !$('#vProd').classList.contains('hide')) guardLeave(prodBack); return; }
   if ($('#modal').innerHTML) return;
-  if (ctrl && k === 's') { e.preventDefault(); if (S.ed) save(); return; }
+  if (ctrl && k === 's') { e.preventDefault(); if (S.ed) save(); else if (S.pe) saveProduct(); return; }
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
-  if (ctrl && k === 'n') { e.preventDefault(); guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
-  if (ctrl && k === 'f') { if (!$('#vList').classList.contains('hide')) { e.preventDefault(); $('#q').focus(); $('#q').select(); } return; }
-  if (e.altKey && ['1', '2', '3'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['cotizaciones', 'remitos', 'ajustes'][+e.key - 1])); }
+  if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
+  if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
+  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['cotizaciones', 'remitos', 'stock', 'precios', 'compras', 'ventas', 'ajustes'][+e.key - 1])); }
 });
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
