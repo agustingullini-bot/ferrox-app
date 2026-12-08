@@ -215,6 +215,9 @@ tr.del td{opacity:.55}
 .set p{margin:0 0 10px;color:var(--ink2)}
 .ok{color:var(--ok);font-size:13px;min-height:1.2em}
 .row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;cursor:pointer;margin-top:10px}
+.chk input{width:18px;height:18px;flex:none;accent-color:var(--accbg);margin:0}
+.path{flex:1;min-width:220px;font-family:Consolas,"Cascadia Mono",monospace;font-size:13px}
 </style>
 <section id="vSet" class="page hide"><h1 style="margin-bottom:16px">Ajustes</h1><div class="set" id="set"></div></section>
 
@@ -615,7 +618,7 @@ async function act(a) {
 let dlCap; async function claudeDownloads() { if (dlCap !== undefined) return dlCap; try { dlCap = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dlCap = null; } return dlCap; }
 function deliverPDF({ doc, filename }) {
   const blob = doc.output('blob');
-  if (window.ferroxDesktop && window.ferroxDesktop.savePdf) { window.ferroxDesktop.savePdf(filename, doc.output('datauristring').split(',')[1]).then(r => r && toast('PDF guardado: ' + r)).catch(() => toast('No se pudo guardar el PDF')); return; }
+  if (window.ferroxDesktop && window.ferroxDesktop.savePdf) { window.ferroxDesktop.savePdf(filename, doc.output('datauristring').split(',')[1]).then(r => r && toast('PDF guardado en ' + r)).catch(() => toast('No se pudo guardar el PDF')); return; }
   let file = null; try { file = new File([blob], filename, { type: 'application/pdf' }); } catch (e) {}
   const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
   modal(`<h3>PDF listo</h3><p>${esc(filename)}</p><div class="err" data-e></div>`,
@@ -639,10 +642,12 @@ function renderSettings() {
       <label class="span2">Remito (emisor)<textarea id="sEmi">${esc(c.emisor)}</textarea></label>
       <label class="span2">Cotización<textarea id="sPie">${esc(c.pieCot)}</textarea></label></div>
       <div class="row2" style="margin-top:12px"><button class="btn acc" id="sSave">Guardar ajustes</button><span class="ok" id="sOk"></span></div></div>
+    ${window.ferroxDesktop && window.ferroxDesktop.getSettings ? '<div class="card" id="fileCard"><h2>Archivos en esta computadora</h2><p>Cargando…</p></div>' : ''}
     <div class="card"><h2>Mi cuenta</h2><p>Sesión iniciada como <b>${esc(S.me.name)}</b>${demo ? ' (simulación)' : ''}.</p>
       ${demo ? '<button class="btn" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="f3"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label><label>&nbsp;<button class="btn" id="pBtn">Cambiar contraseña</button></label></div>`}
       <div class="err" id="pErr"></div><button class="btn dang" id="sOut">Cerrar sesión</button></div>`;
-  $('#set').oninput = () => { S.setDirty = true; };
+  $('#set').oninput = e => { if (!e.target.closest('#fileCard')) S.setDirty = true; };
+  if ($('#fileCard')) renderFileCard();
   $('#sSave').onclick = async () => {
     const nc = parseInt($('#sCot').value, 10), nr = parseInt($('#sRem').value, 10), iva = HL.num($('#sIva').value);
     if (!(nc > 0) || !(nr > 0)) { toast('Los números tienen que ser enteros mayores a 0'); return; }
@@ -659,6 +664,33 @@ function renderSettings() {
     try { await S.store.changePassword($('#pOld').value, n); $('#pOld').value = $('#pNew').value = ''; toast('Contraseña cambiada'); }
     catch (e) { $('#pErr').textContent = /wrong|invalid/.test(e.code || '') ? 'La contraseña actual no es correcta.' : errMsg(e); }
   };
+}
+
+// Carpeta de guardado de PDF (solo app de Windows; cada PC guarda la suya)
+async function renderFileCard() {
+  const card = $('#fileCard'); if (!card) return;
+  const fd = window.ferroxDesktop; let st;
+  try { st = await fd.getSettings(); } catch (e) { card.innerHTML = '<h2>Archivos en esta computadora</h2><p>No se pudo leer la configuración.</p>'; return; }
+  card.innerHTML = `<h2>Archivos en esta computadora</h2><p>Carpeta donde se guardan los PDF de cotizaciones y remitos. Cada computadora tiene la suya.</p>
+    <div class="row2"><input class="path" id="fFolder" readonly value="${esc(st.folder || '')}" placeholder="Sin carpeta elegida: pregunta dónde guardar cada vez" aria-label="Carpeta de guardado">
+      <button class="btn acc" id="fPick">Elegir carpeta…</button><button class="btn" id="fOpen" ${st.folder ? '' : 'disabled'}>Abrir carpeta</button>${st.folder ? '<button class="btn sub2" id="fClear">Quitar</button>' : ''}</div>
+    <label class="chk"><input type="checkbox" id="fAsk" ${st.ask ? 'checked' : ''}>Preguntar dónde guardar cada vez (ignora la carpeta elegida)</label>
+    <label class="chk"><input type="checkbox" id="fSub" ${st.subfolders !== false ? 'checked' : ''}>Separar en subcarpetas "Cotizaciones" y "Remitos"</label>
+    <label class="chk"><input type="checkbox" id="fOpenAfter" ${st.openAfter !== false ? 'checked' : ''}>Abrir el PDF después de guardarlo</label>
+    ${st.sim ? '<p class="muted" style="margin-top:10px">Simulación: en la app instalada, "Elegir carpeta…" abre el explorador de Windows.</p>' : ''}`;
+  const set = async patch => { try { await fd.setSettings(patch); } catch (e) { toast('No se pudo guardar la configuración'); } renderFileCard(); };
+  $('#fPick').onclick = async () => { const f = await fd.chooseFolder(); if (f) { await set({ folder: f, ask: false }); toast('Los PDF se van a guardar en ' + f); } };
+  $('#fOpen').onclick = () => fd.openFolder();
+  if ($('#fClear')) $('#fClear').onclick = () => set({ folder: '' });
+  $('#fAsk').onchange = e => set({ ask: e.target.checked });
+  $('#fSub').onchange = e => set({ subfolders: e.target.checked });
+  $('#fOpenAfter').onchange = e => set({ openAfter: e.target.checked });
+}
+// En la simulación del chat no hay Windows: configuración de muestra en memoria
+if (CFG.windowsSim && !window.ferroxDesktop) {
+  const st = { folder: '', ask: false, subfolders: true, openAfter: true, sim: true };
+  window.ferroxDesktop = { getSettings: async () => Object.assign({}, st), setSettings: async p => Object.assign(st, p),
+    chooseFolder: async () => 'C:\\Users\\agust\\Documents\\Ferrox', openFolder: () => toast('Simulación: acá se abriría la carpeta en el Explorador') };
 }
 
 /* ---------- Teclado ---------- */
