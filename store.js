@@ -202,7 +202,8 @@
             at: FV.serverTimestamp(), by: me.uid, byName: me.name };
           ops.push(b => b.set(movCol.doc(), doc)); };
         [...book.compras.map(m => ['compra', m]), ...book.ventas.map(m => ['venta', m])].sort((a, b) => String(a[1].fecha).localeCompare(String(b[1].fecha))).forEach(([t, m]) => mv(t, m));
-        ops.push(b => b.set(cfgRef, { nextProd: book.productos.length + 1 }, { merge: true }));
+        const cs = await cfgRef.get(), conf = Object.assign({}, DEFAULT_CONFIG, cs.exists ? cs.data() : {});
+        ops.unshift(b => b.set(cfgRef, { nextCot: Number(conf.nextCot) || 1, nextRem: Number(conf.nextRem) || 1, nextProd: book.productos.length + 1 }, { merge: true }));
         for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); onProgress && onProgress(Math.min(ops.length, i + 400), ops.length); }
         return book.productos.length;
       },
