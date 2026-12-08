@@ -27,8 +27,7 @@ jobs:
           python-version: '3.12'
       - name: Icono Ferrox
         run: |
-          python -m pip install --quiet pillow
-          python -c "import os; from PIL import Image; os.makedirs('windows/build', exist_ok=True); Image.open('icon-512.png').convert('RGBA').resize((256,256), Image.LANCZOS).save('windows/build/icon.png')"
+          python -c "import os, base64; os.makedirs('windows/build', exist_ok=True); open('windows/build/icon.ico', 'wb').write(base64.b64decode(open('windows/icon.ico.b64').read()))"
       - name: Compilar instalador
         working-directory: windows
         run: |
