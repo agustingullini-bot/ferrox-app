@@ -1,6 +1,6 @@
 {
   "name": "ferrox-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ferrox - Cotizaciones y remitos",
   "author": "Ferrox SRL",
   "main": "main.js",
@@ -25,7 +25,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Ferrox",
-      "uninstallDisplayName": "Ferrox - Cotizaciones y remitos"
+      "uninstallDisplayName": "Ferrox - Cotizaciones y remitos",
+      "installerLanguages": ["es_ES"],
+      "language": "3082",
+      "displayLanguageSelector": false
     }
   }
 }
