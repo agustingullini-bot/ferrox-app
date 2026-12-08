@@ -1,6 +1,6 @@
 {
   "name": "ferrox-app",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Ferrox - Cotizaciones y remitos",
   "author": "Ferrox SRL",
   "main": "main.js",
@@ -15,7 +15,7 @@
   "build": {
     "appId": "com.ferrox.app",
     "productName": "Ferrox",
-    "icon": "build/icon.png",
+    "icon": "build/icon.ico",
     "files": ["main.js", "preload.js"],
     "win": { "target": "nsis", "artifactName": "Ferrox-Setup.exe" },
     "nsis": {
