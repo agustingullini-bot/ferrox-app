@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Si llegan varios cambios seguidos, compila solo el último
+concurrency:
+  group: instalador-windows
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
