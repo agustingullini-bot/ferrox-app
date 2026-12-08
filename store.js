@@ -31,6 +31,35 @@
     const cfgRef = db.collection('config').doc('general');
     const strip = data => { const o = Object.assign({}, data); ['id', 'numero', 'version', 'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'updatedBy', 'updatedByName', '_pending'].forEach(k => delete o[k]); return o; };
     const stamp = () => ({ updatedAt: FV.serverTimestamp(), updatedBy: me.uid, updatedByName: me.name });
+    /* ---- Stock: productos + movimientos (compras / ventas / ajustes) ---- */
+    const prodCol = db.collection('productos'), movCol = db.collection('movimientos');
+    const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
+    // Efecto de un movimiento sobre el producto (signo +1 = aplicar, -1 = revertir)
+    const effect = (p, m, sign) => {
+      const o = { comprasCant: HL.num(p.comprasCant), comprasTotal: HL.num(p.comprasTotal), ventasCant: HL.num(p.ventasCant), ajustesCant: HL.num(p.ajustesCant) };
+      const c = HL.num(m.cantidad) * sign;
+      if (m.tipo === 'compra') { o.comprasCant = HL.round2(o.comprasCant + c); o.comprasTotal = HL.round2(o.comprasTotal + c * HL.num(m.precioUnit)); }
+      else if (m.tipo === 'venta') o.ventasCant = HL.round2(o.ventasCant + c);
+      else o.ajustesCant = HL.round2(o.ajustesCant + c);
+      o.stock = HL.round2(o.comprasCant - o.ventasCant + o.ajustesCant);
+      o.costo = o.comprasCant > 0 ? HL.avgCost(o) : HL.num(p.costo);
+      return o;
+    };
+    const movDoc = (pid, p, m, after) => Object.assign({ productoId: pid, codigo: p.codigo || '', nombre: p.nombre || '', unidad: p.unidad || '', fecha: m.fecha || HL.todayISO(),
+      tipo: m.tipo, cantidad: HL.round2(m.cantidad), precioUnit: m.precioUnit == null || m.precioUnit === '' ? null : HL.num(m.precioUnit),
+      proveedor: m.proveedor || '', factura: m.factura || '', cliente: m.cliente || '', nota: m.nota || '', ref: m.ref || '', refLabel: m.refLabel || '',
+      stockDespues: after.stock, anulado: false, at: FV.serverTimestamp(), by: me.uid, byName: me.name });
+    // Remitos: cada producto que sale genera una venta (o devolución si se corrige/anula el remito)
+    const readProducts = (tx, deltas) => Promise.all(Object.keys(deltas).map(pid => tx.get(prodCol.doc(pid))));
+    const applyRemito = (tx, snaps, deltas, rem, refId, refLabel, motivo) => snaps.forEach(ps => {
+      if (!ps.exists) return;
+      const p = ps.data(), it = (rem.items || []).find(x => x.productoId === ps.id) || {};
+      const m = { tipo: 'venta', cantidad: -deltas[ps.id], precioUnit: it.precio != null && it.moneda === (p.moneda || 'USD') ? it.precio : null,
+        cliente: (rem.cliente && rem.cliente.razon) || '', fecha: rem.fecha, nota: motivo, ref: refId, refLabel };
+      const after = effect(p, m, 1);
+      tx.update(ps.ref, Object.assign(after, { version: (p.version || 0) + 1 }, stamp()));
+      tx.set(movCol.doc(), movDoc(ps.id, p, m, after));
+    });
 
     return {
       mode: 'firebase',
@@ -70,10 +99,13 @@
       async create(col, data) {
         const ref = db.collection(col).doc();
         const key = COLS[col];
+        const deltas = col === 'remitos' ? HL.stockDeltas(null, data) : {};
         const numero = await db.runTransaction(async tx => {
           const c = await tx.get(cfgRef);
+          const psnaps = await readProducts(tx, deltas);
           const conf = Object.assign({}, DEFAULT_CONFIG, c.exists ? c.data() : {});
           const n = Number(conf[key]) || 1;
+          applyRemito(tx, psnaps, deltas, data, ref.id, 'Remito ' + HL.remLabel(n), 'Remito ' + HL.remLabel(n));
           tx.set(cfgRef, { nextCot: Number(conf.nextCot) || 1, nextRem: Number(conf.nextRem) || 1, [key]: n + 1 }, { merge: true });
           tx.set(ref, Object.assign(strip(data), {
             numero: n, version: 1, deleted: false,
@@ -91,6 +123,11 @@
           if (!s.exists) throw Object.assign(new Error('missing'), { code: 'missing' });
           const cur = s.data();
           if ((cur.version || 0) !== baseVersion) throw conflictError(fromSnap(s));
+          if (col === 'remitos') {
+            const next = Object.assign({}, cur, strip(data)), deltas = HL.stockDeltas(cur, next);
+            const psnaps = await readProducts(tx, deltas), lbl = 'Remito ' + HL.remLabel(cur.numero);
+            applyRemito(tx, psnaps, deltas, next.deleted ? cur : next, id, lbl, (next.deleted && !cur.deleted ? 'Devolución: remito anulado' : !next.deleted && cur.deleted ? 'Remito restaurado' : 'Remito corregido') + ' ' + HL.remLabel(cur.numero));
+          }
           tx.update(ref, Object.assign(strip(data), { version: baseVersion + 1 }, stamp()));
           tx.set(ref.collection('historial').doc(), { at: FV.serverTimestamp(), by: me.uid, byName: me.name, accion: accion || 'Modificó' });
         });
@@ -98,6 +135,76 @@
       async history(col, id) {
         const qs = await db.collection(col).doc(id).collection('historial').orderBy('at', 'desc').limit(30).get();
         return qs.docs.map(d => { const x = d.data({ serverTimestamps: 'estimate' }); return { at: ms(x.at), byName: x.byName, accion: x.accion }; });
+      },
+      watchProducts(cb, onErr) {
+        return prodCol.onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(fromSnap).sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true }))), onErr);
+      },
+      watchMovs(cb, onErr) {
+        return movCol.orderBy('at', 'desc').limit(2000).onSnapshot(qs => cb(qs.docs.map(movFrom)), onErr);
+      },
+      // Producto nuevo (opcional: con su primera compra)
+      async createProduct(data, compra) {
+        const ref = prodCol.doc();
+        return db.runTransaction(async tx => {
+          const c = await tx.get(cfgRef);
+          const conf = Object.assign({ nextProd: 1 }, DEFAULT_CONFIG, c.exists ? c.data() : {});
+          const n = Number(conf.nextProd) || 1, codigo = String(data.codigo || '').trim() || HL.prodLabel(n);
+          tx.set(cfgRef, { nextCot: Number(conf.nextCot) || 1, nextRem: Number(conf.nextRem) || 1, nextProd: n + 1 }, { merge: true });
+          let p = Object.assign(strip(data), { codigo, moneda: data.moneda || 'USD', costo: HL.num(data.costo), precio: HL.num(data.precio), stock: 0, comprasCant: 0, comprasTotal: 0, ventasCant: 0, ajustesCant: 0, activo: true });
+          if (compra && HL.num(compra.cantidad)) { const m = Object.assign({ tipo: 'compra' }, compra), after = effect(p, m, 1); tx.set(movCol.doc(), movDoc(ref.id, p, m, after)); p = Object.assign(p, after); }
+          tx.set(ref, Object.assign(p, { version: 1, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()));
+          return { id: ref.id, codigo };
+        });
+      },
+      async updateProduct(id, data, baseVersion) {
+        const ref = prodCol.doc(id);
+        await db.runTransaction(async tx => {
+          const s = await tx.get(ref);
+          if (!s.exists) throw Object.assign(new Error('missing'), { code: 'missing' });
+          if (baseVersion != null && (s.data().version || 0) !== baseVersion) throw conflictError(fromSnap(s));
+          const o = strip(data); ['stock', 'comprasCant', 'comprasTotal', 'ventasCant', 'ajustesCant', 'costo'].forEach(k => delete o[k]); // solo cambian con movimientos
+          tx.update(ref, Object.assign(o, { version: (s.data().version || 0) + 1 }, stamp()));
+        });
+      },
+      // m = { tipo: 'compra'|'venta'|'ajuste', fecha, cantidad, precioUnit, proveedor, factura, cliente, nota }
+      async addMovement(pid, m) {
+        const ref = prodCol.doc(pid);
+        await db.runTransaction(async tx => {
+          const s = await tx.get(ref);
+          if (!s.exists) throw Object.assign(new Error('missing'), { code: 'missing' });
+          const p = s.data(), after = effect(p, m, 1);
+          tx.update(ref, Object.assign(after, { version: (p.version || 0) + 1 }, stamp()));
+          tx.set(movCol.doc(), movDoc(pid, p, m, after));
+        });
+      },
+      // Anular una compra/venta cargada por error: revierte su efecto y queda tachada
+      async voidMovement(movId) {
+        const mref = movCol.doc(movId);
+        await db.runTransaction(async tx => {
+          const ms_ = await tx.get(mref); if (!ms_.exists) throw Object.assign(new Error('missing'), { code: 'missing' });
+          const m = ms_.data(); if (m.anulado) return;
+          if (m.ref) throw new Error('Este movimiento viene de un remito: corregí o eliminá el remito');
+          const ps = await tx.get(prodCol.doc(m.productoId)), p = ps.data(), after = effect(p, m, -1);
+          tx.update(ps.ref, Object.assign(after, { version: (p.version || 0) + 1 }, stamp()));
+          tx.update(mref, { anulado: true, anuladoBy: me.uid, anuladoByName: me.name, anuladoAt: FV.serverTimestamp() });
+        });
+      },
+      // Importación inicial de la planilla (HL.parseStockBook). Solo si no hay productos cargados.
+      async importStock(book, onProgress) {
+        if (!(await prodCol.limit(1).get()).empty) throw new Error('Ya hay productos cargados: la importación es solo para empezar.');
+        const ops = [], ids = {};
+        book.productos.forEach((p, i) => { const r = prodCol.doc(); ids[p.nombre] = { ref: r, p: Object.assign({ codigo: HL.prodLabel(i + 1) }, p) };
+          ops.push(b => b.set(r, Object.assign({}, ids[p.nombre].p, { activo: true, version: 1, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()))); });
+        const run = {};
+        const mv = (tipo, m) => { const x = ids[m.nombre]; const k = m.nombre; run[k] = HL.round2((run[k] || 0) + (tipo === 'compra' ? m.cantidad : -m.cantidad));
+          const doc = { productoId: x.ref.id, codigo: x.p.codigo, nombre: m.nombre, unidad: x.p.unidad, fecha: m.fecha, fechaTxt: m.fechaTxt, tipo, cantidad: m.cantidad, precioUnit: m.precioUnit,
+            proveedor: m.proveedor || '', factura: m.factura || '', cliente: m.cliente || '', nota: m.nota || '', ref: '', refLabel: '', stockDespues: run[k], anulado: false, importado: true,
+            at: FV.serverTimestamp(), by: me.uid, byName: me.name };
+          ops.push(b => b.set(movCol.doc(), doc)); };
+        [...book.compras.map(m => ['compra', m]), ...book.ventas.map(m => ['venta', m])].sort((a, b) => String(a[1].fecha).localeCompare(String(b[1].fecha))).forEach(([t, m]) => mv(t, m));
+        ops.push(b => b.set(cfgRef, { nextProd: book.productos.length + 1 }, { merge: true }));
+        for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); onProgress && onProgress(Math.min(ops.length, i + 400), ops.length); }
+        return book.productos.length;
       },
       onConnection(cb) {
         const f = () => cb(navigator.onLine);
@@ -109,7 +216,7 @@
 
   /* ---------------- Demo ---------------- */
   function DemoStore() {
-    const KEY = 'hornero-demo-v1';
+    const KEY = 'hornero-demo-v2';
     const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo' };
     let mem = null, me = null;
     const listeners = new Set();
@@ -142,10 +249,41 @@
       const r1 = Object.assign({ id: 'r1', numero: 13, fecha: HL.todayISO(new Date(t - 86400000)), transporte: 'Propio', cotRef: 'COT-312', cotId: 'd1',
         cliente: { razon: 'Metalúrgica Ejemplo SA', cuit: '30-00000000-0', localidad: 'San Martín', direccion: 'Av. Ejemplo 123' },
         items: [{ item: '1', desc: 'Corte láser de chapa según plano — Chapa SAE 1010 2 mm', cant: '50 piezas' }] }, mk('agustin', 60 * 24));
-      return { config: Object.assign({}, DEFAULT_CONFIG), cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
+      const st = root.FERROX_STOCK_SEED ? demoImport(root.FERROX_STOCK_SEED, t) : { productos: {}, movimientos: [], n: 0 };
+      return { config: Object.assign({ nextProd: st.n + 1 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
         d1: [{ at: c1.createdAt, byName: 'Usuario2', accion: 'Creó' }], d2: [{ at: c2.createdAt, byName: 'Usuario3', accion: 'Creó' }], r1: [{ at: r1.createdAt, byName: 'Agustin', accion: 'Creó' }] } };
     }
     const sub = f => { listeners.add(f); f(); return () => listeners.delete(f); };
+    function demoImport(book, t) {
+      const productos = {}, movimientos = [], ids = {}, run = {};
+      book.productos.forEach((p, i) => { const id = 'p' + (i + 1); ids[p.nombre] = id;
+        productos[id] = Object.assign({ id, codigo: HL.prodLabel(i + 1) }, p, { activo: true, version: 1, createdAt: t, createdBy: 'agustin', createdByName: 'Agustin', updatedAt: t, updatedBy: 'agustin', updatedByName: 'Agustin' }); });
+      [...book.compras.map(m => ['compra', m]), ...book.ventas.map(m => ['venta', m])].sort((a, b) => String(a[1].fecha).localeCompare(String(b[1].fecha))).forEach(([tipo, m], i) => {
+        const id = ids[m.nombre], p = productos[id]; run[id] = HL.round2((run[id] || 0) + (tipo === 'compra' ? m.cantidad : -m.cantidad));
+        movimientos.unshift({ id: 'm' + i, productoId: id, codigo: p.codigo, nombre: m.nombre, unidad: p.unidad, fecha: m.fecha, fechaTxt: m.fechaTxt, tipo, cantidad: m.cantidad, precioUnit: m.precioUnit,
+          proveedor: m.proveedor || '', factura: m.factura || '', cliente: m.cliente || '', nota: m.nota || '', ref: '', refLabel: '', stockDespues: run[id], anulado: false, importado: true, at: t - 86400000 + i, by: 'agustin', byName: 'Agustin' });
+      });
+      return { productos, movimientos, n: book.productos.length };
+    }
+    const ensureStock = m => { m.productos = m.productos || {}; m.movimientos = m.movimientos || []; return m; };
+    const effect = (p, mv, sign) => {
+      const o = { comprasCant: HL.num(p.comprasCant), comprasTotal: HL.num(p.comprasTotal), ventasCant: HL.num(p.ventasCant), ajustesCant: HL.num(p.ajustesCant) };
+      const c = HL.num(mv.cantidad) * sign;
+      if (mv.tipo === 'compra') { o.comprasCant = HL.round2(o.comprasCant + c); o.comprasTotal = HL.round2(o.comprasTotal + c * HL.num(mv.precioUnit)); }
+      else if (mv.tipo === 'venta') o.ventasCant = HL.round2(o.ventasCant + c); else o.ajustesCant = HL.round2(o.ajustesCant + c);
+      o.stock = HL.round2(o.comprasCant - o.ventasCant + o.ajustesCant); o.costo = o.comprasCant > 0 ? HL.avgCost(o) : HL.num(p.costo); return o;
+    };
+    const addMov = (m, pid, mv) => {
+      const p = m.productos[pid]; if (!p) return; const after = effect(p, mv, 1);
+      Object.assign(p, after, { version: (p.version || 0) + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name });
+      m.movimientos.unshift({ id: uid(), productoId: pid, codigo: p.codigo, nombre: p.nombre, unidad: p.unidad, fecha: mv.fecha || HL.todayISO(), tipo: mv.tipo, cantidad: HL.round2(mv.cantidad),
+        precioUnit: mv.precioUnit == null || mv.precioUnit === '' ? null : HL.num(mv.precioUnit), proveedor: mv.proveedor || '', factura: mv.factura || '', cliente: mv.cliente || '', nota: mv.nota || '',
+        ref: mv.ref || '', refLabel: mv.refLabel || '', stockDespues: after.stock, anulado: false, at: Date.now(), by: me.uid, byName: me.name });
+    };
+    const applyRemito = (m, deltas, rem, refId, refLabel, motivo) => Object.entries(deltas).forEach(([pid, dlt]) => {
+      const p = m.productos[pid]; if (!p) return; const it = (rem.items || []).find(x => x.productoId === pid) || {};
+      addMov(m, pid, { tipo: 'venta', cantidad: -dlt, precioUnit: it.precio != null && it.moneda === (p.moneda || 'USD') ? it.precio : null, cliente: (rem.cliente && rem.cliente.razon) || '', fecha: rem.fecha, nota: motivo, ref: refId, refLabel });
+    });
     const hist = (id, accion) => { const h = load().historial; (h[id] = h[id] || []).unshift({ at: Date.now(), byName: me.name, accion }); };
     let authCb = null;
     return {
@@ -174,6 +312,7 @@
         const m = load(); const key = COLS[col];
         const numero = Number(m.config[key]) || 1; m.config[key] = numero + 1;
         const id = uid(); const t = Date.now();
+        if (col === 'remitos') applyRemito(ensureStock(m), HL.stockDeltas(null, data), data, id, 'Remito ' + HL.remLabel(numero), 'Remito ' + HL.remLabel(numero));
         m[col][id] = Object.assign(clone(data), { id, numero, version: 1, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
         hist(id, 'Creó'); persist();
         return { id, numero };
@@ -183,11 +322,43 @@
         if (!cur) throw Object.assign(new Error('missing'), { code: 'missing' });
         if (cur.version !== baseVersion) throw conflictError(clone(cur));
         const keep = { id, numero: cur.numero, createdAt: cur.createdAt, createdBy: cur.createdBy, createdByName: cur.createdByName };
+        if (col === 'remitos') {
+          const next = Object.assign({}, cur, data), lbl = 'Remito ' + HL.remLabel(cur.numero);
+          applyRemito(ensureStock(m), HL.stockDeltas(cur, next), next.deleted ? cur : next, id, lbl, (next.deleted && !cur.deleted ? 'Devolución: remito anulado' : !next.deleted && cur.deleted ? 'Remito restaurado' : 'Remito corregido') + ' ' + HL.remLabel(cur.numero));
+        }
         m[col][id] = Object.assign(clone(data), keep, { version: baseVersion + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name });
         hist(id, accion || 'Modificó'); persist();
       },
       async history(col, id) { return clone(load().historial[id] || []); },
       onConnection(cb) { cb(true); },
+      watchProducts(cb) { return sub(() => cb(Object.values(ensureStock(load()).productos).map(clone).sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true })))); },
+      watchMovs(cb) { return sub(() => cb(clone(ensureStock(load()).movimientos))); },
+      async createProduct(data, compra) {
+        const m = ensureStock(load()); const n = Number(m.config.nextProd) || 1; m.config.nextProd = n + 1;
+        const id = uid(), t = Date.now(), codigo = String(data.codigo || '').trim() || HL.prodLabel(n);
+        m.productos[id] = Object.assign(clone(data), { id, codigo, moneda: data.moneda || 'USD', costo: HL.num(data.costo), precio: HL.num(data.precio), stock: 0, comprasCant: 0, comprasTotal: 0, ventasCant: 0, ajustesCant: 0,
+          activo: true, version: 1, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
+        if (compra && HL.num(compra.cantidad)) addMov(m, id, Object.assign({ tipo: 'compra' }, compra));
+        persist(); return { id, codigo };
+      },
+      async updateProduct(id, data, baseVersion) {
+        const m = ensureStock(load()), cur = m.productos[id];
+        if (!cur) throw Object.assign(new Error('missing'), { code: 'missing' });
+        if (baseVersion != null && cur.version !== baseVersion) throw conflictError(clone(cur));
+        const o = clone(data); ['stock', 'comprasCant', 'comprasTotal', 'ventasCant', 'ajustesCant', 'costo', 'id', 'version', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
+        Object.assign(cur, o, { version: cur.version + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+      },
+      async addMovement(pid, mv) { const m = ensureStock(load()); if (!m.productos[pid]) throw Object.assign(new Error('missing'), { code: 'missing' }); addMov(m, pid, mv); persist(); },
+      async voidMovement(movId) {
+        const m = ensureStock(load()), mv = m.movimientos.find(x => x.id === movId); if (!mv || mv.anulado) return;
+        if (mv.ref) throw new Error('Este movimiento viene de un remito: corregí o eliminá el remito');
+        const p = m.productos[mv.productoId]; Object.assign(p, effect(p, mv, -1), { version: p.version + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name });
+        Object.assign(mv, { anulado: true, anuladoBy: me.uid, anuladoByName: me.name, anuladoAt: Date.now() }); persist();
+      },
+      async importStock(book) {
+        const m = ensureStock(load()); if (Object.keys(m.productos).length) throw new Error('Ya hay productos cargados: la importación es solo para empezar.');
+        const st = demoImport(book, Date.now()); m.productos = st.productos; m.movimientos = st.movimientos; m.config.nextProd = st.n + 1; persist(); return st.n;
+      },
       resetDemo() { mem = seed(); persist(); },
       get me() { return me; }
     };
