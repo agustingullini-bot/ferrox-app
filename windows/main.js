@@ -42,15 +42,56 @@ function createWindow() {
   win.on('closed', () => { win = null; });
 }
 
-// Guardar PDF con el cuadro "Guardar como" de Windows y abrirlo
+// ---- Configuración de esta PC (carpeta de guardado) ----
+const SETTINGS = () => path.join(app.getPath('userData'), 'ajustes.json');
+const DEFAULTS = { folder: '', ask: false, subfolders: true, openAfter: true };
+function readSettings() { try { return Object.assign({}, DEFAULTS, JSON.parse(fs.readFileSync(SETTINGS(), 'utf8'))); } catch (e) { return Object.assign({}, DEFAULTS); } }
+function writeSettings(st) { fs.mkdirSync(path.dirname(SETTINGS()), { recursive: true }); fs.writeFileSync(SETTINGS(), JSON.stringify(st, null, 2)); }
+const fromApp = event => win && isOurs(event.senderFrame.url);
+
+ipcMain.handle('get-settings', event => fromApp(event) ? readSettings() : null);
+ipcMain.handle('set-settings', (event, patch) => {
+  if (!fromApp(event) || !patch || typeof patch !== 'object') return null;
+  const st = readSettings();
+  if (typeof patch.folder === 'string' && (patch.folder === '' || fs.existsSync(patch.folder))) st.folder = patch.folder;
+  ['ask', 'subfolders', 'openAfter'].forEach(k => { if (typeof patch[k] === 'boolean') st[k] = patch[k]; });
+  writeSettings(st); return st;
+});
+ipcMain.handle('choose-folder', async event => {
+  if (!fromApp(event)) return null;
+  const cur = readSettings().folder;
+  const r = await dialog.showOpenDialog(win, { title: 'Elegí la carpeta para guardar los PDF', defaultPath: cur || app.getPath('documents'), properties: ['openDirectory', 'createDirectory', 'promptToCreate'] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+ipcMain.handle('open-folder', event => { if (!fromApp(event)) return; const f = readSettings().folder; if (f) shell.openPath(f); });
+
+// Nombre libre en la carpeta: "COT-314_Cliente.pdf", "COT-314_Cliente (2).pdf"...
+function freeName(dir, file) {
+  const ext = path.extname(file), base = file.slice(0, -ext.length || undefined);
+  let p = path.join(dir, file), n = 2;
+  while (fs.existsSync(p)) p = path.join(dir, `${base} (${n++})${ext}`);
+  return p;
+}
+
+// Guardar PDF: en la carpeta elegida, o con el cuadro "Guardar como" de Windows
 ipcMain.handle('save-pdf', async (event, name, b64) => {
-  if (!win || !isOurs(event.senderFrame.url)) return null;
-  const safe = String(name || 'documento.pdf').replace(/[\\/:*?"<>|]/g, '_').slice(0, 150);
-  const r = await dialog.showSaveDialog(win, { title: 'Guardar PDF', defaultPath: path.join(app.getPath('documents'), safe.endsWith('.pdf') ? safe : safe + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
-  if (r.canceled || !r.filePath) return null;
-  fs.writeFileSync(r.filePath, Buffer.from(String(b64), 'base64'));
-  shell.openPath(r.filePath);
-  return r.filePath;
+  if (!fromApp(event)) return null;
+  let safe = String(name || 'documento.pdf').replace(/[\\/:*?"<>|]/g, '_').slice(0, 150);
+  if (!safe.toLowerCase().endsWith('.pdf')) safe += '.pdf';
+  const st = readSettings();
+  let target = null;
+  if (st.folder && !st.ask && fs.existsSync(st.folder)) {
+    const dir = st.subfolders ? path.join(st.folder, /^COT-/i.test(safe) ? 'Cotizaciones' : 'Remitos') : st.folder;
+    fs.mkdirSync(dir, { recursive: true });
+    target = freeName(dir, safe);
+  } else {
+    const r = await dialog.showSaveDialog(win, { title: 'Guardar PDF', defaultPath: path.join(st.folder && fs.existsSync(st.folder) ? st.folder : app.getPath('documents'), safe), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return null;
+    target = r.filePath;
+  }
+  fs.writeFileSync(target, Buffer.from(String(b64), 'base64'));
+  if (st.openAfter) shell.openPath(target);
+  return target;
 });
 
 app.whenReady().then(createWindow);
