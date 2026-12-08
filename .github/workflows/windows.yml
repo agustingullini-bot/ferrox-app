@@ -1,0 +1,39 @@
+name: Instalador Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Icono Ferrox
+        run: |
+          python -m pip install --quiet pillow
+          python -c "import os; from PIL import Image; os.makedirs('windows/build', exist_ok=True); Image.open('icon-512.png').convert('RGBA').resize((256,256), Image.LANCZOS).save('windows/build/icon.png')"
+      - name: Compilar instalador
+        working-directory: windows
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --publish never
+      - name: Publicar descarga
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows
+          name: App Ferrox para Windows
+          body: Instalador de la app de cotizaciones y remitos de Ferrox para Windows 10/11. Descargá Ferrox-Setup.exe y ejecutalo.
+          files: windows/dist/Ferrox-Setup.exe
+          make_latest: false
