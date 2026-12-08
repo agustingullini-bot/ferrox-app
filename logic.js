@@ -45,6 +45,79 @@
     return String(s || '').replace(/[\\/:*?"<>|]/g, '').trim().replace(/\s+/g, '_');
   }
 
+  // ---- Stock ----
+  // Cantidades vinculadas a productos de stock en un remito (anulado = no descuenta nada)
+  function linkedQty(r) {
+    const m = {};
+    if (!r || r.deleted) return m;
+    (r.items || []).forEach(it => { if (it.productoId) m[it.productoId] = round2((m[it.productoId] || 0) + num(it.qty)); });
+    return m;
+  }
+  // Cuánto sumar al stock de cada producto al pasar de "antes" a "despues" (null = no existe)
+  function stockDeltas(antes, despues) {
+    const a = linkedQty(antes), d = linkedQty(despues), out = {};
+    new Set([...Object.keys(a), ...Object.keys(d)]).forEach(pid => { const x = round2((a[pid] || 0) - (d[pid] || 0)); if (x) out[pid] = x; });
+    return out;
+  }
+  // Margen sobre costo (igual que la planilla): (venta - costo) / costo
+  function margin(costo, precio) { costo = num(costo); precio = num(precio); return costo > 0 && precio > 0 ? round2((precio - costo) / costo * 100) : null; }
+  // Costo promedio ponderado: total gastado en compras / unidades compradas
+  const avgCost = p => num(p && p.comprasCant) > 0 ? Math.round(num(p.comprasTotal) / num(p.comprasCant) * 10000) / 10000 : num(p && p.costo);
+  // "02/07/2026", "08/08/2026 (sábado noche)", Date o número de serie de Excel -> "2026-07-02"
+  function isoFrom(v) {
+    if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+    if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(v || ''));
+    return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '');
+  }
+  // Lee la planilla "Ferrox_Control_Stock": sheets = { Stock: [[...]], 'Lista de Precios': [[...]], Compras: [[...]], Ventas: [[...]] } (filas crudas)
+  function parseStockBook(sheets) {
+    const S = sheets || {}, txt = v => String(v ?? '').trim(), isNum = v => v !== '' && v != null && !isNaN(Number(v));
+    const hdr = (rows, first) => { const i = (rows || []).findIndex(r => txt(r[0]).toLowerCase().startsWith(first) || txt(r[1]).toLowerCase().startsWith(first)); return i < 0 ? 0 : i + 1; };
+    const compras = (S.Compras || []).slice(hdr(S.Compras, 'fecha')).filter(r => txt(r[1]) && isNum(r[2])).map(r => ({
+      fecha: isoFrom(r[0]), fechaTxt: txt(r[0]), nombre: txt(r[1]), cantidad: num(r[2]), precioUnit: isNum(r[3]) ? Number(r[3]) : 0, proveedor: txt(r[5]), factura: txt(r[6]), nota: txt(r[7]) }));
+    const ventas = (S.Ventas || []).slice(hdr(S.Ventas, 'fecha')).filter(r => txt(r[1]) && isNum(r[2])).map(r => ({
+      fecha: isoFrom(r[0]), fechaTxt: txt(r[0]), nombre: txt(r[1]), cantidad: num(r[2]), precioUnit: isNum(r[3]) ? Number(r[3]) : null, cliente: txt(r[5]), nota: txt(r[6]) }));
+    const precios = {};
+    (S['Lista de Precios'] || []).forEach(r => { if (txt(r[0]) && isNum(r[3])) precios[txt(r[0])] = { equiv: txt(r[1]).startsWith('—') ? '' : txt(r[1]), precio: Number(r[3]), precioFecha: txt(r[4]) }; });
+    const names = [];
+    (S.Stock || []).slice(hdr(S.Stock, 'producto')).forEach(r => { const n = txt(r[0]); if (n && n.toUpperCase() !== 'TOTAL' && !names.includes(n)) names.push(n); });
+    [...compras, ...ventas].forEach(m => { if (!names.includes(m.nombre)) names.push(m.nombre); });
+    const productos = names.map(nombre => {
+      const c = compras.filter(m => m.nombre === nombre), v = ventas.filter(m => m.nombre === nombre);
+      const comprasCant = round2(c.reduce((a, m) => a + m.cantidad, 0)), comprasTotal = round2(c.reduce((a, m) => a + m.cantidad * m.precioUnit, 0));
+      const ventasCant = round2(v.reduce((a, m) => a + m.cantidad, 0)), lp = precios[nombre] || {};
+      const p = { nombre, equiv: lp.equiv || '', unidad: 'unidades', moneda: 'USD', precio: lp.precio || 0, precioFecha: lp.precioFecha || '', comprasCant, comprasTotal, ventasCant, ajustesCant: 0, stock: round2(comprasCant - ventasCant), stockMin: 0, notas: '' };
+      p.costo = avgCost(p); return p;
+    });
+    return { productos, compras, ventas };
+  }
+  // Costo de los ítems que vienen del stock en una cotización
+  function quoteCost(q) {
+    const its = ((q && q.items) || []).filter(it => it.productoId);
+    if (!its.length) return null;
+    const costo = round2(its.reduce((a, it) => a + num(it.costo) * num(it.cantidad), 0));
+    const venta = round2(its.reduce((a, it) => a + num(it.precio) * num(it.cantidad), 0));
+    return { costo, venta, ganancia: round2(venta - costo), margen: margin(costo, venta), n: its.length };
+  }
+  function validateProduct(p) {
+    const e = [];
+    if (!String(p && p.nombre || '').trim()) e.push('Falta el nombre del producto');
+    if (num(p.costo) < 0 || num(p.precio) < 0) e.push('Costo y precio no pueden ser negativos');
+    return e;
+  }
+  const prodLabel = n => 'P-' + String(n).padStart(3, '0');
+  // Faltantes antes de sacar un remito: [{nombre, hay, sale}]
+  function shortages(remito, prevRemito, productos) {
+    const deltas = stockDeltas(prevRemito, remito), out = [];
+    Object.entries(deltas).forEach(([pid, dlt]) => {
+      const p = (productos || []).find(x => x.id === pid); if (!p || dlt >= 0) return;
+      const queda = round2(num(p.stock) + dlt);
+      if (queda < 0) out.push({ nombre: p.nombre, hay: num(p.stock), sale: -dlt, unidad: p.unidad || '' });
+    });
+    return out;
+  }
+
   // Build a remito draft from a quote (cliente + ítems)
   function remitoFromQuote(q, today) {
     const c = (q && q.cliente) || {};
@@ -54,11 +127,11 @@
       transporte: '',
       cotRef: q && q.numero ? cotLabel(q.numero) : '',
       cotId: q && q.id || '',
-      items: ((q && q.items) || []).filter(it => (it.desc || '').trim() || num(it.cantidad)).map((it, i) => ({
+      items: ((q && q.items) || []).filter(it => (it.desc || '').trim() || num(it.cantidad)).map((it, i) => Object.assign({
         item: String(i + 1),
         desc: [it.desc, it.material].filter(x => String(x || '').trim()).join(' — '),
         cant: [fmtQty(it.cantidad), it.unidad].filter(x => String(x || '').trim()).join(' ')
-      }))
+      }, it.productoId ? { productoId: it.productoId, qty: num(it.cantidad), unidad: it.unidad || '', precio: num(it.precio), moneda: (q && q.moneda) || 'ARS' } : {}))
     };
   }
   function fmtQty(v) {
@@ -139,7 +212,7 @@
     'cond.pago': 'Forma de pago', 'cond.sena': 'Seña', 'cond.plazo': 'Plazo', 'cond.lugar': 'Lugar de entrega', 'cond.flete': 'Flete', fecha: 'Fecha', transporte: 'Transporte', deleted: 'Eliminada' };
   const fieldName = k => FIELD_NAMES[k] || k;
 
-  const api = { merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
+  const api = { avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;
 })(this);
