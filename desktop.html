@@ -70,6 +70,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <div class="brand"><img id="navIcon" alt=""><b>FERRO<i>X</i></b></div>
   <button class="nv" data-tab="cotizaciones" title="Cotizaciones (Alt+1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="lbl">Cotizaciones</span><kbd>Alt+1</kbd></button>
   <button class="nv" data-tab="remitos" title="Remitos (Alt+2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Remitos</span><kbd>Alt+2</kbd></button>
+  <button class="nv" data-tab="clientes" title="Clientes (Alt+L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span class="lbl">Clientes</span><kbd>Alt+L</kbd></button>
   <button class="nv" data-tab="produccion" title="Producción (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span class="lbl">Producción</span><kbd>Alt+3</kbd></button>
   <button class="nv" data-tab="stock" title="Stock (Alt+4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="lbl">Stock</span><kbd>Alt+4</kbd></button>
   <button class="nv" data-tab="precios" title="Lista de precios (Alt+5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="lbl">Lista de precios</span><kbd>Alt+5</kbd></button>
@@ -363,6 +364,10 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div id="chBox"></div>
 </section>
 <section id="vJob" class="page hide"><div id="jdBox"></div></section>
+<section id="vClientes" class="page hide">
+  <div class="hdr"><div><h1>Clientes</h1><p class="sub">Buscá un cliente para ver sus cotizaciones, remitos y fotos. Al cotizar, escribí el nombre y elegilo de la lista para precargar sus datos.</p></div></div>
+  <div id="clBox"></div>
+</section>
 <section id="vChat" class="page hide">
   <div class="hdr"><div><h1>Chat del equipo</h1><p class="sub">Hablá de cotizaciones y producción. Con <b>#</b> referenciás una cotización o un trabajo; los avisos de cotizaciones aceptadas llegan acá y al celular.</p></div></div>
   <div id="ctBox" style="--hx-chat-h:calc(100vh - 170px)"></div>
@@ -435,7 +440,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#vClientes', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -470,6 +475,7 @@ async function boot() {
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -487,6 +493,7 @@ function onList(col, docs) {
   S.seen[col] = Object.fromEntries(docs.map(d => [d.id, d.version]));
   S.lists[col] = docs;
   if (S.tab === col && !$('#vList').classList.contains('hide')) renderList(flash);
+  HT.clientesRefresh();
   if (flash.size) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
 function openTab(tab) {
@@ -497,6 +504,7 @@ function openTab(tab) {
   if (tab === 'chapas') { HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'chat') { show('#vChat'); HT.chatMount($('#ctBox')); return; }
+  if (tab === 'clientes') { show('#vClientes'); HT.clientesMount($('#clBox'), S.cliOpen || null); S.cliOpen = null; return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
@@ -716,7 +724,7 @@ function renderLive() {
 }
 $('#ed').addEventListener('input', e => {
   const p = e.target.dataset.p; if (!p || !S.ed) return;
-  setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  setPath(S.ed.data, p, e.target.value); S.ed.dirty = true; if (p === 'cliente.razon') delete S.ed.data.clienteId;
   const mq = /^items\.(\d+)\.qty$/.exec(p); if (mq) { const it = S.ed.data.items[+mq[1]]; it.qty = HL.num(e.target.value); it.cant = `${qtyFmt(it.qty)} ${it.unidad || ''}`.trim(); }
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
@@ -762,6 +770,7 @@ async function save(accion) {
   ed.saving = true; setBarBusy(true);
   try {
     if (!ed.id) {
+      if (!ed.data.deleted) { const cid = await HT.ensureClient(ed.data.cliente); if (cid && !ed.data.clienteId) ed.data.clienteId = cid; }
       const r = await S.store.create(ed.col, ed.data);
       toast(`${ed.col === 'cotizaciones' ? HL.cotLabel(r.numero) : 'Remito ' + HL.remLabel(r.numero)} generado`);
       ed.saving = false; openEditor(ed.col, r.id); if (askRemito) afterAccepted(); return true;
@@ -1169,9 +1178,19 @@ function initTaller() {
     store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
     openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); }),
+    remitos: () => S.lists.remitos, iva: () => S.config.iva, clientes: () => S.clientes || [],
+    openRemito: id => guardLeave(() => { S.tab = 'remitos'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'remitos')); openEditor('remitos', id); }),
+    newDocFor: (col, c) => guardLeave(() => { S.tab = col; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === col)); const d = col === 'cotizaciones' ? blankQuote() : blankRemito(); fillCliente(d, c, col); openEditor(col, null, d); S.ed.dirty = true; }),
     quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: false,
     onUnread: n => { const b = $('#chatBdg'); b.hidden = !n; b.textContent = n > 99 ? '99+' : n; document.title = (n ? `(${n}) ` : '') + 'Ferrox'; } });
 }
+// Carga los datos de un cliente de la base en una cotización o remito
+function fillCliente(d, c, col) { d.cliente = d.cliente || {}; (col === 'remitos' ? ['razon', 'cuit', 'direccion', 'localidad'] : ['razon', 'cuit', 'contacto', 'tel', 'email', 'direccion', 'localidad']).forEach(k => { d.cliente[k] = c[k] || ''; }); if (c.id) d.clienteId = c.id; else delete d.clienteId; }
+HT.enableClientSuggest('#ed', c => {
+  const ed = S.ed; if (!ed) return; fillCliente(ed.data, c, ed.col); ed.dirty = true;
+  document.querySelectorAll('#ed [data-p^="cliente."]').forEach(i => { i.value = ed.data.cliente[i.dataset.p.slice(8)] || ''; });
+  toast(c.id ? 'Datos del cliente cargados' : 'Datos tomados de una cotización anterior');
+});
 function jobOfQuote(id) { return S.jobs.find(j => j.cotId === id && !j.deleted); }
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase();
@@ -1373,6 +1392,7 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
   if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } if (S.tab === 'produccion') { jobDialog(null); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
   if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vTrab': '#jq', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
+  if (e.altKey && !e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); guardLeave(() => openTab('clientes')); return; }
   if (e.altKey && !e.ctrlKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); guardLeave(() => openTab('chat')); return; }
   if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['media', 'cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key])); }
 });
