@@ -283,6 +283,20 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 
 <section id="vProd" class="hide"><main><div class="ed" id="pEd"></div></main><div class="bar" id="pBar"></div></section>
 
+<style>
+.qs{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:6px;font-size:13px;font-weight:800;vertical-align:2px;line-height:1}
+.qs.ok{background:var(--ok);color:#fff}.qs.wait{color:#e7a93a;font-size:22px;font-weight:900}.qs.no{color:#ff6b62;font-size:17px}
+.it select.proc{min-height:44px}
+.pzline{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);margin-top:4px}.pzline b{color:var(--ink);width:100%}.pzline .chipx{border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--ink)}
+.sr .bx.curso{border-color:#e7a93a;color:#e7a93a;font-size:22px}.sr .bx.late{border-color:#ff6b62;color:#ff6b62;font-size:22px}
+.sr.curso{border-color:#7a5a1c}.sr.late{border-color:#6b2a2a}
+.sr small.y{color:#e7a93a}.sr small.r{color:#ff6b62}
+.job .jh .det{cursor:pointer}
+#vJobD main,#vChapas main{padding-bottom:110px}
+</style>
+<section id="vChapas" class="hide"><main><div class="subnav" data-subnav></div><div id="chBox"></div></main></section>
+<section id="vJobD" class="hide"><main><div id="jdBox"></div></main></section>
+
 <section id="vSet" class="hide"><main><div class="set" id="set"></div></main></section>
 
 <nav class="nav hide" id="nav">
@@ -304,6 +318,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <button data-tab="precios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Lista de precios</span></button>
   <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h2l2.4 11h10L21 7H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M14 8v5M11.5 10.5h5"/></svg><span>Compras</span></button>
   <button data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l4-4 3 3 6-6"/><path d="M15 8h5v5"/></svg><span>Ventas</span></button>
+  <button data-tab="chapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span>Stock de chapa</span></button>
   <small class="drw-g">GENERAL</small>
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span>Ajustes</span></button>
   <button class="drw-out" data-logout>Cerrar sesión</button>
@@ -331,13 +346,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <script src="logic.js"></script>
 <script src="store.js"></script>
 <script src="pdf.js"></script>
+<script src="taller.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', chapas: [], products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
 
 $('#hexImg').src = window.FERROX_HEX; $('#drwImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
 
@@ -358,8 +374,8 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas'].includes(view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD'].includes(view));
   $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); closeMenu();
   scrollTo(0, 0);
 }
@@ -380,6 +396,7 @@ async function boot() {
     } catch (e) { $('#boot').textContent = 'No se pudo conectar con el servidor. Revisá internet y recargá.'; return; }
   }
   S.store = HornStore.create(CFG);
+  initTaller();
   if (S.store.mode === 'demo') { $('#demoBar').classList.remove('hide'); $('#lgDemo').classList.remove('hide'); }
   S.store.onConnection(on => { S.online = on; $('#netDot').classList.toggle('off', !on); $('#netDot').title = on ? 'Conectado' : 'Sin conexión'; });
   S.store.onAuth(me => {
@@ -391,6 +408,7 @@ async function boot() {
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     $('#drwWho').textContent = me.name;
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
@@ -416,7 +434,7 @@ function onList(col, docs) {
   if (flash.size && $('#vEdit').classList.contains('hide')) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
 function markNav(tab) {
-  document.querySelectorAll('#nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab || (b.dataset.tab === 'stock' && !!STOCK_TABS[tab])));
+  document.querySelectorAll('#nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab || (b.dataset.tab === 'stock' && (!!STOCK_TABS[tab] || tab === 'chapas'))));
   const mb = $('#nav [data-menu]'); if (mb) mb.classList.toggle('on', tab === 'ajustes');
   document.querySelectorAll('#drawer [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
 }
@@ -436,6 +454,8 @@ async function guardLeave(fn) {
 function openTab(tab) {
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
+  if (tab === 'chapas') { fillSubnav('chapas'); HT.chapasMount($('#chBox')); show('#vChapas'); return; }
+  if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
   $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito';
@@ -464,7 +484,7 @@ function renderList(flash) {
     if (d.historica) by = `importada · ${esc(new Date(d.createdAt).toLocaleDateString('es-AR'))}`;
     const st = isCot ? `<span class="st"><b class="${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</b></span>` : `<span class="st">${esc(d.cotRef || '')}</span>`;
     return `<button class="item ${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}" data-id="${esc(d.id)}">
-      <span class="num">${esc(isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero))}</span>
+      <span class="num">${isCot ? qMark(d) : ''}${esc(isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero))}</span>
       <span class="cl">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</span>${right}
       <span class="meta">${by}${d.historica ? '' : ` · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>`}${d._pending ? ' · guardando…' : ''}</span>${st}
     </button>`;
@@ -576,7 +596,8 @@ function renderEditor() {
   $('#edBar').innerHTML = `<button class="btn ghost sm" data-act="back" aria-label="Volver">←</button>
     <button class="btn" data-act="save">${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn ghost" data-act="pdf">PDF</button>
-    ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}`;
+    ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}
+    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}`;
 }
 function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones';
@@ -586,7 +607,9 @@ function renderItems() {
       ${inp('Descripción del servicio', `items.${i}.desc`)}
       <div class="g2 keep">${inp('Material', `items.${i}.material`)}${inp('Unidad', `items.${i}.unidad`)}</div>
       <div class="g2 keep">${inp('Cantidad', `items.${i}.cantidad`, 'inputmode="decimal"')}${inp(`P. Unit. (${d.moneda === 'USD' ? 'US$' : '$'})`, `items.${i}.precio`, 'inputmode="decimal"')}</div>
-      <div class="sub" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</div></div>`).join('') + '<div class="row2"><button class="add" data-add style="flex:1">+ Agregar servicio</button><button class="add" data-pick style="flex:1">+ Desde stock</button></div>';
+      <label>Proceso (interno, no sale en el PDF)<select class="proc" data-p="items.${i}.proc">${HL.PROCS.map(([k, l]) => `<option value="${k}" ${(it.proc || '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <div class="sub" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</div></div>`).join('') + '<div class="pzline" id="pzLine"></div><div class="row2"><button class="add" data-add style="flex:1">+ Agregar servicio</button><button class="add" data-pick style="flex:1">+ Desde stock</button></div>';
+    renderPiezas();
   } else {
     box.innerHTML = d.items.map((it, i) => { const p = it.productoId && prodById(it.productoId);
       return `<div class="ri">${inp('Ítem', `items.${i}.item`)}${inp(it.productoId ? 'Producto (de stock)' : 'Descripción del producto', `items.${i}.desc`)}${it.productoId ? `<label>Cant. ${esc(it.unidad || '')}<input data-p="items.${i}.qty" inputmode="decimal" value="${esc(it.qty ?? '')}"></label>` : inp('Cantidad', `items.${i}.cant`)}
@@ -625,6 +648,7 @@ function renderLive() {
 $('#ed').addEventListener('input', e => {
   const p = e.target.dataset.p; if (!p || !S.ed) return;
   setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  if (/^items\.\d+\.(proc|cantidad)$/.test(p)) renderPiezas();
   const mq = /^items\.(\d+)\.qty$/.exec(p); if (mq) { const it = S.ed.data.items[+mq[1]]; it.qty = HL.num(e.target.value); it.cant = `${qtyFmt(it.qty)} ${it.unidad || ''}`.trim(); }
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
@@ -695,6 +719,12 @@ async function act(a) {
   const ed = S.ed; if (!ed) return;
   if (a === 'back') { if (ed.dirty && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar', true))) return; openTab(ed.col); return; }
   if (a === 'save') { await save(); return; }
+  if (a === 'prod') {
+    const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
+    if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } if (S.ed && S.ed.id) renderEditor(); return; }
+    if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
+    afterAccepted(Object.assign(clone(S.ed.data), { id: S.ed.id, numero: S.ed.orig && S.ed.orig.numero })); return;
+  }
   if (a === 'takeRemote') { const r = ed.remote; ed.data = clone(r); ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = false; renderEditor(); return; }
   if (a === 'keepMine') { const r = ed.remote; ed.data = ed.merged; ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = true; renderEditor(); toast('Listo: al guardar quedan tus valores en esos campos'); return; }
   if (a === 'pdf') {
@@ -801,7 +831,36 @@ function renderSettings() {
 /* ---------- Producción (seguimiento de trabajos) ---------- */
 const ENTREGAS = ['Retira en planta', 'Transporte propio', 'Expreso / transporte', 'Envío'];
 const jobOfQuote = id => S.jobs.find(j => j.cotId === id && !j.deleted);
-function onJobs(js) { S.jobs = js; if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }
+function onJobs(js) { S.jobs = js; if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); HT.jobsChanged(); const pb = $('#edBar [data-act=prod]'); if (pb && S.ed && S.ed.id) pb.textContent = jobOfQuote(S.ed.id) ? 'Ver prod.' : 'Producción'; }
+function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); markNav('produccion'); show('#vJobD'); HT.jobDetail($('#jdBox'), id); scrollTo(0, 0); }
+setInterval(() => { if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }, 60000);
+function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}">–</span>`; }
+function renderPiezas() {
+  const box = $('#pzLine'); if (!box || !S.ed || S.ed.col !== 'cotizaciones') return;
+  const t = HL.piezasText(HL.quotePieces(S.ed.data));
+  box.innerHTML = t ? `<b>Producción (interno):</b>${t.split(' · ').map(x => `<span class="chipx">${esc(x)}</span>`).join('')}` : '';
+}
+function promptBox(title, text, placeholder, okLabel, def) {
+  return new Promise(res => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><input id="pbIn" value="${esc(def || '')}" placeholder="${esc(placeholder || '')}">
+    <div class="acts"><button class="btn" data-ok>${esc(okLabel || 'Aceptar')}</button><button class="btn ghost" data-no>Cancelar</button></div>`, (d, close) => {
+      const i = d.querySelector('#pbIn');
+      d.querySelector('[data-ok]').onclick = () => { close(); res(i.value.trim()); }; d.querySelector('[data-no]').onclick = () => { close(); res(null); };
+    }));
+}
+async function saveFile(blob, filename, mime) {
+  if (window.FerroxAndroid && window.FerroxAndroid.shareFile) { const r = new FileReader(); r.onload = () => window.FerroxAndroid.shareFile(String(r.result).split(',')[1], filename, mime || 'application/octet-stream'); r.readAsDataURL(blob); return; }
+  if (window.FerroxAndroid) { toast('Para bajar el DXF desde el celular instalá la versión nueva de la app (o bajalo desde la PC)'); return; }
+  let file = null; try { file = new File([blob], filename, { type: mime || blob.type }); } catch (e) {}
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const dl = await claudeDownloads(); if (dl) { try { await dl.save({ filename, data: blob }); } catch (e) {} return; }
+  const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
+}
+function initTaller() {
+  HT.init({ modal: (html, acts, bind) => modal(html + `<div class="acts">${acts}</div>`, bind), btn: { pri: 'btn', sec: 'btn ghost' }, toast, confirm: confirmBox, prompt: promptBox,
+    store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
+    jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
+    openQuote: id => { S.tab = 'cotizaciones'; markNav('cotizaciones'); openEditor('cotizaciones', id); } });
+}
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase(), live = S.jobs.filter(j => !j.deleted);
   $('#jChips').innerHTML = [['curso', `En curso (${live.filter(j => !HL.jobProgress(j).finished).length})`], ['fin', 'Terminados'], ['todos', 'Todos'], ['arch', 'Archivados']]
@@ -812,11 +871,12 @@ function renderJobs() {
   if (!rows.length) { $('#jList').innerHTML = `<div class="empty">${S.jobs.length ? 'No hay trabajos en este filtro.' : 'Todavía no hay seguimientos. Se crean al aceptar una cotización o con “+ Seguimiento”.'}</div>`; return; }
   $('#jList').innerHTML = rows.map(j => {
     const p = HL.jobProgress(j);
-    const st = HL.STAGES.filter(([k]) => j.etapas[k] && j.etapas[k].on).map(([k, l]) => { const e = j.etapas[k];
-      return `<button class="sr ${e.done ? 'done' : ''} ${p.next && p.next.key === k ? 'next' : ''}" data-st="${esc(j.id)}|${k}"><i class="bx">${e.done ? '✓' : ''}</i><span>${esc(l)}</span>${e.done ? `<small>${esc(e.byName || '')}<br>${e.at ? esc(new Date(e.at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : ''}</small>` : ''}</button>`; }).join('');
+    const st = HL.STAGES.filter(([k]) => j.etapas[k] && j.etapas[k].on).map(([k, l]) => { const e = j.etapas[k], i = HT.stageInfo(e), nn = HL.stageNotes(e).length;
+      const sub = i.st === 'done' ? `${esc(e.byName || '')}<br>${e.at ? esc(new Date(e.at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : ''}` : i.st === 'pend' ? '' : esc(i.sub);
+      return `<button class="sr ${i.st} ${p.next && p.next.key === k && i.st === 'pend' ? 'next' : ''}" data-st="${esc(j.id)}|${k}"><i class="bx ${i.st}">${i.icon}</i><span>${esc(l)}${nn ? ` <small style="display:inline">✎ ${nn}</small>` : ''}</span>${sub ? `<small class="${i.st === 'curso' ? 'y' : i.st === 'late' ? 'r' : ''}">${sub}</small>` : ''}</button>`; }).join('');
     return `<div class="job ${p.finished ? 'fin' : ''}"><div class="jh"><div><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b>
-      <small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small></div><button class="ed2" data-jed="${esc(j.id)}">Editar</button></div>
-      <div class="pb"><i style="width:${p.pct}%"></i></div><div class="pt">${p.finished ? 'Terminado' : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`} · ${esc(j.updatedByName || '')} <span data-ago="${Number(j.updatedAt) || 0}">${esc(HL.ago(j.updatedAt))}</span>${j._pending ? ' · guardando…' : ''}</div>
+      <small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small></div><button class="ed2" data-jd="${esc(j.id)}">Detalle</button></div>
+      <div class="pb"><i style="width:${p.pct}%"></i></div><div class="pt">${p.finished ? 'Terminado' : p.curso.length ? `<span style="color:${p.curso.some(c => c.late) ? '#ff6b62' : '#e7a93a'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`} · ${esc(j.updatedByName || '')} <span data-ago="${Number(j.updatedAt) || 0}">${esc(HL.ago(j.updatedAt))}</span>${j._pending ? ' · guardando…' : ''}</div>
       <div class="stl">${st}</div></div>`;
   }).join('');
 }
@@ -824,30 +884,29 @@ $('#jChips').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#jq').addEventListener('input', renderJobs);
 $('#jFab').addEventListener('click', () => jobDialog(null));
 $('#jList').addEventListener('click', async e => {
-  const ed = e.target.closest('[data-jed]'); if (ed) { jobDialog(S.jobs.find(j => j.id === ed.dataset.jed)); return; }
-  const b = e.target.closest('[data-st]'); if (!b) return;
-  const [id, k] = b.dataset.st.split('|'), j = S.jobs.find(x => x.id === id), cur = j && j.etapas[k]; if (!cur) return;
-  if (cur.done && !(await confirmBox('¿Desmarcar etapa?', `${HL.stageLabel(k)} vuelve a quedar pendiente.`, 'Desmarcar'))) return;
-  try { await S.store.setStage(id, k, { done: !cur.done }); if (!cur.done) toast(`${HL.stageLabel(k)} ✓`); } catch (err) { toast(errMsg(err)); }
+  const dt = e.target.closest('[data-jd]'); if (dt) { openJobDetail(dt.dataset.jd); return; }
+  const b = e.target.closest('[data-st]'); if (b) { const [id, k] = b.dataset.st.split('|'), j = S.jobs.find(x => x.id === id); if (j) HT.stageDialog(j, k); return; }
+  const hd = e.target.closest('.jh'); if (hd) { const card = hd.parentElement.querySelector('[data-st]'); const id = card ? card.dataset.st.split('|')[0] : null; if (id) openJobDetail(id); }
 });
 function jobDialog(job, quote, after) {
   const isNew = !job, et = job ? job.etapas : null;
   const quotes = S.lists.cotizaciones.filter(d => !d.deleted && !d.historica && !jobOfQuote(d.id)).sort((a, b) => ((b.estado === 'Aceptada') - (a.estado === 'Aceptada')) || b.numero - a.numero).slice(0, 150);
-  const chk = k => isNew ? ['diseno', 'corte', 'entrega'].includes(k) : !!(et[k] && et[k].on);
+  const pre = quote ? HL.stagesFromQuote(quote) : null, pz = quote ? HL.piezasText(HL.quotePieces(quote)) : '';
+  const chk = k => isNew ? (pre ? !!pre[k] : ['diseno', 'corte', 'entrega'].includes(k)) : !!(et[k] && et[k].on);
   modal(`<h3>${isNew ? 'Nuevo seguimiento' : 'Editar seguimiento'}</h3>
     ${isNew ? `<label>Cotización<select id="jqSel"><option value="">— Sin cotización —</option>${quotes.map(d => `<option value="${esc(d.id)}" ${quote && quote.id === d.id ? 'selected' : ''}>${esc(HL.cotLabel(d.numero))} · ${esc((d.cliente && d.cliente.razon) || '')}${d.estado === 'Aceptada' ? ' ✓' : ''}</option>`).join('')}</select></label>` : `<p>${esc(job.cotNumero ? HL.cotLabel(job.cotNumero) + ' · ' : '')}${esc(job.cliente || '')}</p>`}
     <label>Cliente<input id="jCli" value="${esc(job ? job.cliente : quote ? (quote.cliente && quote.cliente.razon) || '' : '')}"></label>
     <label>Trabajo / pieza<input id="jTit" value="${esc(job ? job.titulo : quote ? HL.newJob(quote).titulo : '')}"></label>
     <label>Entrega<select id="jEnt">${ENTREGAS.map(x => `<option ${(job ? job.entrega : 'Retira en planta') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label>Nota<input id="jNota" value="${esc(job ? job.nota : '')}"></label>
-    <p>¿Qué etapas lleva?</p>
+    <p>¿Qué etapas lleva? <span style="font-size:13px" id="jPz">${pz ? '(' + esc(pz) + ')' : ''}</span></p>
     <div class="ckm">${HL.STAGES.map(([k, l]) => `<label><input type="checkbox" data-on="${k}" ${chk(k) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>
     <div class="err" id="jErr"></div>
     <div class="acts"><button class="btn" data-ok>${isNew ? 'Crear seguimiento' : 'Guardar'}</button>${!isNew ? `<button class="btn ghost" data-arch>${job.deleted ? 'Restaurar' : 'Archivar'}</button>` : ''}<button class="btn ghost" data-no>${quote ? 'Ahora no' : 'Cancelar'}</button></div>`, (d, close) => {
       const fin = () => { close(); after && after(); if (!$('#vJobs').classList.contains('hide')) renderJobs(); };
       d.querySelector('[data-no]').onclick = fin;
       const sel = d.querySelector('#jqSel');
-      if (sel) sel.onchange = () => { const q = S.lists.cotizaciones.find(x => x.id === sel.value); if (q) { d.querySelector('#jCli').value = (q.cliente && q.cliente.razon) || ''; d.querySelector('#jTit').value = HL.newJob(q).titulo; } };
+      if (sel) sel.onchange = () => { const q = S.lists.cotizaciones.find(x => x.id === sel.value); if (q) { d.querySelector('#jCli').value = (q.cliente && q.cliente.razon) || ''; d.querySelector('#jTit').value = HL.newJob(q).titulo; const o = HL.stagesFromQuote(q); d.querySelectorAll('[data-on]').forEach(c => { c.checked = !!o[c.dataset.on]; }); const t = HL.piezasText(HL.quotePieces(q)); d.querySelector('#jPz').textContent = t ? `(${t})` : ''; } };
       const arch = d.querySelector('[data-arch]');
       if (arch) arch.onclick = async () => { try { await S.store.updateJob(job.id, { deleted: !job.deleted }); toast(job.deleted ? 'Restaurado' : 'Archivado'); fin(); } catch (e) { d.querySelector('#jErr').textContent = errMsg(e); } };
       d.querySelector('[data-ok]').onclick = async () => {
@@ -856,7 +915,7 @@ function jobDialog(job, quote, after) {
         if (!base.cliente && !base.titulo) { d.querySelector('#jErr').textContent = 'Poné al menos el cliente o el trabajo'; return; }
         if (!Object.values(on).some(Boolean)) { d.querySelector('#jErr').textContent = 'Tildá al menos una etapa'; return; }
         try {
-          if (isNew) { const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null; await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Seguimiento creado'); }
+          if (isNew) { const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null; await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Producción iniciada'); }
           else { await S.store.updateJob(job.id, base); for (const k of HL.OPTIONAL_STAGES) if (!!(job.etapas[k] && job.etapas[k].on) !== on[k]) await S.store.setStage(job.id, k, { on: on[k] }); toast('Guardado'); }
           fin();
         } catch (e) { d.querySelector('#jErr').textContent = errMsg(e); }
@@ -902,8 +961,11 @@ function refreshStockViews() {
   if (visible('#vProd') && S.pe) renderProduct(true);
   if (visible('#vEdit') && S.ed && S.ed.col === 'remitos' && !(document.activeElement && document.activeElement.closest('#items'))) renderItems();
 }
+function fillSubnav(tab) {
+  document.querySelectorAll('[data-subnav]').forEach(n => { n.innerHTML = [['stock', 'Stock'], ['precios', 'Lista de precios'], ['compras', 'Compras'], ['ventas', 'Ventas'], ['chapas', 'Chapa']].map(([k, l]) => `<button class="chip ${k === tab ? 'on' : ''}" data-tabgo="${k}">${l}</button>`).join(''); });
+}
 function openStockTab(tab) {
-  document.querySelectorAll('[data-subnav]').forEach(n => { n.innerHTML = [['stock', 'Stock'], ['precios', 'Lista de precios'], ['compras', 'Compras'], ['ventas', 'Ventas']].map(([k, l]) => `<button class="chip ${k === tab ? 'on' : ''}" data-tabgo="${k}">${l}</button>`).join(''); });
+  fillSubnav(tab);
   if (tab === 'stock') renderStock();
   if (tab === 'precios') renderPrecios();
   if (tab === 'compras') { if (!$('#cFec').value) $('#cFec').value = HL.todayISO(); renderMovList('compra'); }
@@ -1188,6 +1250,8 @@ window.ferroxBack = () => {
   if (!$('#drawer').classList.contains('hide')) { closeMenu(); return true; }
   if (S.ed && !$('#vEdit').classList.contains('hide')) { act('back'); return true; }
   if (S.pe && !$('#vProd').classList.contains('hide')) { guardLeave(prodBack); return true; }
+  if (!$('#vChapas').classList.contains('hide') && HT.chapasBack()) return true;
+  if (!$('#vJobD').classList.contains('hide')) { openTab('produccion'); return true; }
   if (!S.me) return false;
   if (S.tab !== 'cotizaciones') { openTab('cotizaciones'); return true; }
   if (S.q || S.filter !== 'todas') { S.q = ''; $('#q').value = ''; S.filter = 'todas'; renderChips(); renderList(); return true; }
