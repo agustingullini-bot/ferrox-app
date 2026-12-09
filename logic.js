@@ -118,6 +118,28 @@
     return out;
   }
 
+  // ---- Seguimiento de producción ----
+  const STAGES = [['diseno', 'Diseño'], ['corte', 'Corte'], ['plegado', 'Plegado'], ['pintura', 'Pintura'], ['armado', 'Armado'], ['entrega', 'Entregado / transporte']];
+  const OPTIONAL_STAGES = ['plegado', 'pintura', 'armado'];
+  const stageLabel = k => (STAGES.find(s => s[0] === k) || [k, k])[1];
+  // Trabajo nuevo desde una cotización; on = { plegado: true, ... } para las etapas opcionales
+  function newJob(q, on, extra) {
+    q = q || {}; on = on || {};
+    const etapas = {};
+    STAGES.forEach(([k]) => { etapas[k] = { on: OPTIONAL_STAGES.includes(k) ? !!on[k] : true, done: false }; });
+    const first = ((q.items || []).find(it => String(it.desc || '').trim()) || {}).desc || '';
+    return Object.assign({ cotId: q.id || '', cotNumero: q.numero || null, cliente: (q.cliente && q.cliente.razon) || '', titulo: String(first).slice(0, 120),
+      entrega: 'Retira', nota: '', etapas, deleted: false }, extra || {});
+  }
+  function jobProgress(j) {
+    const et = (j && j.etapas) || {};
+    const act = STAGES.filter(([k]) => et[k] && et[k].on);
+    const done = act.filter(([k]) => et[k].done).length;
+    const nx = act.find(([k]) => !et[k].done);
+    return { total: act.length, done, pct: act.length ? Math.round(done / act.length * 100) : 0, finished: act.length > 0 && done === act.length,
+      next: nx ? { key: nx[0], label: nx[1] } : null };
+  }
+
   // Build a remito draft from a quote (cliente + ítems)
   function remitoFromQuote(q, today) {
     const c = (q && q.cliente) || {};
@@ -212,7 +234,7 @@
     'cond.pago': 'Forma de pago', 'cond.sena': 'Seña', 'cond.plazo': 'Plazo', 'cond.lugar': 'Lugar de entrega', 'cond.flete': 'Flete', fecha: 'Fecha', transporte: 'Transporte', deleted: 'Eliminada' };
   const fieldName = k => FIELD_NAMES[k] || k;
 
-  const api = { avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
+  const api = { STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;
 })(this);
