@@ -36,7 +36,7 @@
     const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => {
       const n = {}; Object.entries((v && v.notas) || {}).forEach(([nid, x]) => { if (x) n[nid] = Object.assign({}, x, { at: x.at ? ms(x.at) : null }); });
       et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null, start: v && v.start ? ms(v.start) : null, notas: n }); }); j.etapas = et; return j; };
-    const chCol = db.collection('chapas'), mediaCol = db.collection('media'), chatCol = db.collection('chat'), tokCol = db.collection('tokens');
+    const chCol = db.collection('chapas'), mediaCol = db.collection('media'), chatCol = db.collection('chat'), tokCol = db.collection('tokens'), cliCol = db.collection('clientes');
     const mediaFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at) }); };
     const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
@@ -265,6 +265,14 @@
         const o = strip(patch); ['codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         await chCol.doc(id).update(Object.assign(o, stamp()));
       },
+      // ---- Clientes ----
+      watchClientes(cb, onErr) { return cliCol.onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(fromSnap)), onErr); },
+      async createCliente(data) { const ref = cliCol.doc(); await ref.set(Object.assign(strip(data), { deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp())); return { id: ref.id }; },
+      async updateCliente(id, patch) { const o = strip(patch); await cliCol.doc(id).update(Object.assign(o, stamp())); },
+      async importClientes(list) {
+        for (let i = 0; i < list.length; i += 400) { const b = db.batch(); list.slice(i, i + 400).forEach(c => b.set(cliCol.doc(), Object.assign(strip(c), { deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()))); await b.commit(); }
+        return list.length;
+      },
       // ---- Chat del equipo + avisos push ----
       watchChat(cb, onErr) {
         return chatCol.orderBy('at', 'desc').limit(300).onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(d => {
@@ -470,6 +478,10 @@
         persist(); return { id, codigo };
       },
       watchChat(cb) { return sub(() => cb((load().chat || []).map(clone))); },
+      watchClientes(cb) { return sub(() => cb(Object.values(load().clientes || {}).map(clone))); },
+      async createCliente(d) { const m = load(); m.clientes = m.clientes || {}; const id = uid(), t = Date.now(); m.clientes[id] = Object.assign(clone(d), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); persist(); return { id }; },
+      async updateCliente(id, patch) { const c = (load().clientes || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' }); const o = clone(patch); ['id', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]); Object.assign(c, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist(); },
+      async importClientes(list) { const m = load(); m.clientes = m.clientes || {}; const t = Date.now(); list.forEach(d => { const id = uid(); m.clientes[id] = Object.assign(clone(d), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); }); persist(); return list.length; },
       async sendChat(x) { const m = load(); m.chat = m.chat || []; const id = uid(); m.chat.push({ id, t: String(x.t || ''), refs: x.refs || [], sys: !!x.sys, title: x.title || '', by: me.uid, byName: me.name, at: Date.now() }); persist(); return { id }; },
       async registerPush() {},
       async uploadFile(path, blob, onProgress) { onProgress && onProgress(1); return { url: URL.createObjectURL(blob), path }; },
