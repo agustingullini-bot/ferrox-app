@@ -296,6 +296,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </style>
 <section id="vChapas" class="hide"><main><div class="subnav" data-subnav></div><div id="chBox"></div></main></section>
 <section id="vJobD" class="hide"><main><div id="jdBox"></div></main></section>
+<section id="vMedia" class="hide"><main style="padding-bottom:110px"><div id="mdBox"></div></main></section>
+<style>.pc .nm b .hx-pt{width:30px;height:30px;margin-right:6px}</style>
 
 <section id="vSet" class="hide"><main><div class="set" id="set"></div></main></section>
 
@@ -319,6 +321,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h2l2.4 11h10L21 7H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M14 8v5M11.5 10.5h5"/></svg><span>Compras</span></button>
   <button data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l4-4 3 3 6-6"/><path d="M15 8h5v5"/></svg><span>Ventas</span></button>
   <button data-tab="chapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span>Stock de chapa</span></button>
+  <small class="drw-g">EQUIPO</small>
+  <button data-tab="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span>Media (fotos y videos)</span></button>
   <small class="drw-g">GENERAL</small>
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span>Ajustes</span></button>
   <button class="drw-out" data-logout>Cerrar sesión</button>
@@ -353,7 +357,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', chapas: [], products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', chapas: [], media: [], products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
 
 $('#hexImg').src = window.FERROX_HEX; $('#drwImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
 
@@ -374,8 +378,8 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD'].includes(view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia'].includes(view));
   $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); closeMenu();
   scrollTo(0, 0);
 }
@@ -392,7 +396,7 @@ async function boot() {
     try {
       const v = '10.14.1', b = `https://cdn.jsdelivr.net/npm/firebase@${v}/`;
       await loadScript(b + 'firebase-app-compat.js');
-      await Promise.all([loadScript(b + 'firebase-auth-compat.js'), loadScript(b + 'firebase-firestore-compat.js')]);
+      await Promise.all([loadScript(b + 'firebase-auth-compat.js'), loadScript(b + 'firebase-firestore-compat.js'), loadScript(b + 'firebase-storage-compat.js')]);
     } catch (e) { $('#boot').textContent = 'No se pudo conectar con el servidor. Revisá internet y recargá.'; return; }
   }
   S.store = HornStore.create(CFG);
@@ -409,6 +413,7 @@ async function boot() {
     S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     $('#drwWho').textContent = me.name;
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
@@ -455,6 +460,7 @@ function openTab(tab) {
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'chapas') { fillSubnav('chapas'); HT.chapasMount($('#chBox')); show('#vChapas'); return; }
+  if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
@@ -993,7 +999,7 @@ function renderStock() {
   rows = rows.slice().sort((a, b) => { const x = sval(a, k), y = sval(b, k); return (k === 'codigo' ? String(x).localeCompare(String(y), 'es', { numeric: true }) : (x > y ? 1 : x < y ? -1 : 0)) * dir; });
   $('#sList').innerHTML = rows.map(p => {
     const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'lowt' : '';
-    return `<button class="pc ${st <= 0 ? 'zero' : ''}" data-pid="${esc(p.id)}"><span class="nm"><b><span class="cod">${esc(p.codigo)}</span>${esc(p.nombre)}</b><small>${esc(p.equiv || p.unidad || '')}</small></span>
+    return `<button class="pc ${st <= 0 ? 'zero' : ''}" data-pid="${esc(p.id)}"><span class="nm"><b>${HT.prodThumb(p)}<span class="cod">${esc(p.codigo)}</span>${esc(p.nombre)}</b><small>${esc(p.equiv || p.unidad || '')}</small></span>
       <span class="sq ${cls}"><b>${esc(qtyFmt(st))}${isLow(p) && st > 0 ? ' ⚠' : ''}</b><small>en stock</small></span>
       <span class="mt">Compras ${esc(qtyFmt(p.comprasCant))} · Ventas ${esc(qtyFmt(p.ventasCant))} · costo ${esc(usd(p.costo))} · valor ${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</span></button>`;
   }).join('') || `<div class="empty">${S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con “+ Producto” o importá tu planilla desde Ajustes.'}</div>`;
@@ -1151,10 +1157,11 @@ function stockBox(p) {
 }
 function renderProduct(live) {
   const p = prodById(S.pe.id); if (!p) { toast('Ese producto ya no existe'); prodBack(); return; }
-  if (live && S.pe.dirty) { const b = $('#pStockBox'); if (b) b.innerHTML = stockBox(p); renderProdMovs(p); return; }
+  if (live && S.pe.dirty) { const b = $('#pStockBox'); if (b) b.innerHTML = stockBox(p); const pp = $('#pPhoto'); if (pp) HT.prodPhoto(pp, p); renderProdMovs(p); return; }
   const v = (k, d = '') => esc(p[k] ?? d);
   $('#pEd').innerHTML = `<div class="hd"><div><small>PRODUCTO ${p.activo === false ? '· ARCHIVADO' : ''}</small><span class="num">${esc(p.codigo)}</span></div><span class="sp"></span></div>
     <div class="sec"><h2>STOCK</h2><div class="bd" id="pStockBox">${stockBox(p)}</div></div>
+    <div class="sec"><h2>FOTO DE REFERENCIA</h2><div class="bd" id="pPhoto"></div></div>
     <div class="row2"><button class="btn" data-go="compras" data-pid="${esc(p.id)}">+ Compra</button><button class="btn" data-go="ventas" data-pid="${esc(p.id)}">− Venta</button></div>
     <div class="sec"><h2>DATOS DEL PRODUCTO</h2><div class="bd">
       <label>Nombre *<input data-pp="nombre" value="${v('nombre')}"></label>
@@ -1164,7 +1171,7 @@ function renderProduct(live) {
       <label>Notas<input data-pp="notas" value="${v('notas')}"></label></div></div>
     <div class="row2"><button class="btn ghost" id="pCount">Ajuste por conteo</button><button class="btn ${p.activo === false ? 'ghost' : 'dang'}" id="pArch">${p.activo === false ? 'Reactivar' : 'Archivar'}</button></div>
     <div class="sec"><h2>MOVIMIENTOS</h2><div class="bd" id="pMovs"></div></div>`;
-  renderProdMovs(p);
+  renderProdMovs(p); HT.prodPhoto($('#pPhoto'), p);
   $('#pEd').oninput = e => { if (e.target.dataset.pp) S.pe.dirty = true; };
   $('#pBar').innerHTML = '<button class="btn ghost sm" data-pb="back" aria-label="Volver">←</button><button class="btn" data-pb="save">Guardar</button>';
   $('#pArch').onclick = async () => { try { await S.store.updateProduct(p.id, { activo: p.activo === false }, null); toast(p.activo === false ? 'Producto reactivado' : 'Producto archivado: no aparece en las listas'); S.pe.dirty = false; renderProduct(); } catch (e) { toast(errMsg(e)); } };
