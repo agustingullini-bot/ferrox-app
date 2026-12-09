@@ -298,6 +298,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </style>
 <section id="vChapas" class="hide"><main><div class="subnav" data-subnav></div><div id="chBox"></div></main></section>
 <section id="vJobD" class="hide"><main><div id="jdBox"></div></main></section>
+<section id="vClientes" class="hide"><main style="padding-bottom:110px"><div id="clBox"></div></main></section>
 <section id="vChat" class="hide"><main style="padding-top:8px;padding-bottom:0"><div id="ctBox" style="--hx-chat-h:calc(100dvh - 64px - 96px)"></div></main></section>
 <section id="vMedia" class="hide"><main style="padding-bottom:110px"><div id="mdBox"></div></main></section>
 <style>.pc .nm b .hx-pt{width:30px;height:30px;margin-right:6px}</style>
@@ -316,6 +317,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <small class="drw-g">DOCUMENTOS</small>
   <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Cotizaciones</span></button>
   <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Remitos</span></button>
+  <button data-tab="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span>Clientes</span></button>
   <small class="drw-g">TALLER</small>
   <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span>Producción</span></button>
   <small class="drw-g">STOCK</small>
@@ -382,8 +384,8 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia', '#vChat'].includes(view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes'].includes(view));
   $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); $('#chatBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot' || view === '#vChat'); closeMenu();
   scrollTo(0, 0);
 }
@@ -419,6 +421,7 @@ async function boot() {
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
     try { if (window.FerroxAndroid && window.FerroxAndroid.requestPushToken) window.FerroxAndroid.requestPushToken(); } catch (e) {}
     $('#drwWho').textContent = me.name;
     if (S.openChatAfterLogin || /[?&#]chat\b/.test(location.search + location.hash)) { S.openChatAfterLogin = false; openTab('chat'); } else
@@ -441,7 +444,7 @@ function onList(col, docs) {
   docs.forEach(d => { if (prev[d.id] !== undefined && prev[d.id] !== d.version && d.updatedBy !== S.me.uid) flash.add(d.id); });
   if (S.seen[col]) docs.forEach(d => { if (prev[d.id] === undefined && d.createdBy !== S.me.uid) flash.add(d.id); });
   S.seen[col] = Object.fromEntries(docs.map(d => [d.id, d.version]));
-  S.lists[col] = docs;
+  S.lists[col] = docs; HT.clientesRefresh();
   if (S.tab === col && !$('#vList').classList.contains('hide')) renderList(flash);
   if (flash.size && $('#vEdit').classList.contains('hide')) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
@@ -472,6 +475,7 @@ function openTab(tab) {
   if (tab === 'chapas') { fillSubnav('chapas'); HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'chat') { show('#vChat'); fitChat(); HT.chatMount($('#ctBox')); return; }
+  if (tab === 'clientes') { show('#vClientes'); HT.clientesMount($('#clBox')); return; }
   if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
@@ -665,7 +669,7 @@ function renderLive() {
 
 $('#ed').addEventListener('input', e => {
   const p = e.target.dataset.p; if (!p || !S.ed) return;
-  setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  setPath(S.ed.data, p, e.target.value); S.ed.dirty = true; if (p === 'cliente.razon') delete S.ed.data.clienteId;
   if (/^items\.\d+\.(proc|cantidad)$/.test(p)) renderPiezas();
   const mq = /^items\.(\d+)\.qty$/.exec(p); if (mq) { const it = S.ed.data.items[+mq[1]]; it.qty = HL.num(e.target.value); it.cant = `${qtyFmt(it.qty)} ${it.unidad || ''}`.trim(); }
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
@@ -717,6 +721,7 @@ async function save(accion) {
   ed.saving = true; setBarBusy(true);
   try {
     if (!ed.id) {
+      if (!ed.data.deleted) { const cid = await HT.ensureClient(ed.data.cliente); if (cid && !ed.data.clienteId) ed.data.clienteId = cid; }
       const r = await S.store.create(ed.col, ed.data);
       toast(`${ed.col === 'cotizaciones' ? HL.cotLabel(r.numero) : 'Remito ' + HL.remLabel(r.numero)} generado`);
       ed.saving = false; openEditor(ed.col, r.id); if (askJob) afterAccepted(Object.assign(snap, { id: r.id, numero: r.numero })); return true;
@@ -876,11 +881,21 @@ async function saveFile(blob, filename, mime) {
   const dl = await claudeDownloads(); if (dl) { try { await dl.save({ filename, data: blob }); } catch (e) {} return; }
   const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
 }
+// Carga los datos de un cliente de la base en una cotización o remito
+function fillCliente(d, c, col) { d.cliente = d.cliente || {}; (col === 'remitos' ? ['razon', 'cuit', 'direccion', 'localidad'] : ['razon', 'cuit', 'contacto', 'tel', 'email', 'direccion', 'localidad']).forEach(k => { d.cliente[k] = c[k] || ''; }); if (c.id) d.clienteId = c.id; else delete d.clienteId; }
+HT.enableClientSuggest('#ed', c => {
+  const ed = S.ed; if (!ed) return; fillCliente(ed.data, c, ed.col); ed.dirty = true;
+  document.querySelectorAll('#ed [data-p^="cliente."]').forEach(i => { i.value = ed.data.cliente[i.dataset.p.slice(8)] || ''; });
+  toast(c.id ? 'Datos del cliente cargados' : 'Datos tomados de una cotización anterior');
+});
 function initTaller() {
   HT.init({ modal: (html, acts, bind) => modal(html + `<div class="acts">${acts}</div>`, bind), btn: { pri: 'btn', sec: 'btn ghost' }, toast, confirm: confirmBox, prompt: promptBox,
     store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
     openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; markNav('cotizaciones'); openEditor('cotizaciones', id); }),
+    remitos: () => S.lists.remitos, iva: () => S.config.iva, clientes: () => S.clientes || [], onClienteOpen: () => scrollTo(0, 0),
+    openRemito: id => guardLeave(() => { S.tab = 'remitos'; markNav('remitos'); openEditor('remitos', id); }),
+    newDocFor: (col, c) => guardLeave(() => { S.tab = col; markNav(col); const d = col === 'cotizaciones' ? blankQuote() : blankRemito(); fillCliente(d, c, col); openEditor(col, null, d); S.ed.dirty = true; }),
     quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: true,
     nativePush: !!(window.FerroxAndroid && window.FerroxAndroid.requestPushToken),
     onUnread: n => { ['#chatBdg', '#chatBdg2'].forEach(k => { const b = $(k); b.hidden = !n; b.textContent = n > 99 ? '99+' : n; }); try { window.FerroxAndroid && window.FerroxAndroid.setBadge && window.FerroxAndroid.setBadge(n); } catch (e) {} } });
@@ -1281,6 +1296,7 @@ window.ferroxBack = () => {
   if (!$('#vChapas').classList.contains('hide') && HT.chapasBack()) return true;
   if (!$('#vJobD').classList.contains('hide')) { openTab('produccion'); return true; }
   if (!$('#vChat').classList.contains('hide')) { openTab('cotizaciones'); return true; }
+  if (!$('#vClientes').classList.contains('hide') && HT.clientesBack()) { scrollTo(0, 0); return true; }
   if (!S.me) return false;
   if (S.tab !== 'cotizaciones') { openTab('cotizaciones'); return true; }
   if (S.q || S.filter !== 'todas') { S.q = ''; $('#q').value = ''; S.filter = 'todas'; renderChips(); renderList(); return true; }
