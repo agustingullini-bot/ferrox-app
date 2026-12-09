@@ -32,6 +32,7 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 .top img{width:30px;height:31px;background:#fff;border-radius:6px;padding:2px}
 .top b{font:700 22px/1 "Barlow Condensed";letter-spacing:.02em}.top b i{color:var(--red);font-style:normal}
 .top .sp{flex:1}
+.cbtn{position:relative;margin-left:0}.cbtn .hx-bdg{position:absolute;top:2px;right:0}.drw-p .hx-bdg{margin-left:auto}
 .mb{width:44px;height:44px;margin-left:-8px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;border-radius:8px}.mb svg{width:26px;height:26px}.mb:hover{background:#ffffff14}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #3fbf7f33}.dot.off{background:var(--warn);box-shadow:0 0 0 3px #e7a93a33}
 .who{font-size:14px;color:var(--mute)}
@@ -44,6 +45,7 @@ main{max-width:640px;margin:0 auto;padding:14px 16px 120px}
   <img id="hexImg" alt="">
   <b>FERRO<i>X</i></b>
   <span class="sp"></span>
+  <button class="mb cbtn hide" id="chatBtn" aria-label="Chat del equipo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="hx-bdg" id="chatBdg" hidden></span></button>
   <span class="dot" id="netDot" title="Conectado"></span>
   <span class="who" id="whoName"></span>
 </header>
@@ -296,6 +298,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 </style>
 <section id="vChapas" class="hide"><main><div class="subnav" data-subnav></div><div id="chBox"></div></main></section>
 <section id="vJobD" class="hide"><main><div id="jdBox"></div></main></section>
+<section id="vChat" class="hide"><main style="padding-top:8px;padding-bottom:0"><div id="ctBox" style="--hx-chat-h:calc(100dvh - 64px - 96px)"></div></main></section>
 <section id="vMedia" class="hide"><main style="padding-bottom:110px"><div id="mdBox"></div></main></section>
 <style>.pc .nm b .hx-pt{width:30px;height:30px;margin-right:6px}</style>
 
@@ -322,6 +325,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <button data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l4-4 3 3 6-6"/><path d="M15 8h5v5"/></svg><span>Ventas</span></button>
   <button data-tab="chapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span>Stock de chapa</span></button>
   <small class="drw-g">EQUIPO</small>
+  <button data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Chat del equipo</span><span class="hx-bdg" id="chatBdg2" hidden></span></button>
   <button data-tab="media"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span>Media (fotos y videos)</span></button>
   <small class="drw-g">GENERAL</small>
   <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span>Ajustes</span></button>
@@ -378,9 +382,9 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia'].includes(view));
-  $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); closeMenu();
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia', '#vChat'].includes(view));
+  $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); $('#chatBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot' || view === '#vChat'); closeMenu();
   scrollTo(0, 0);
 }
 function errMsg(e) {
@@ -406,7 +410,7 @@ async function boot() {
   S.store.onAuth(me => {
     S.unsubs.forEach(u => u && u()); S.unsubs = [];
     S.me = me; $('#whoName').textContent = me ? me.name : '';
-    if (!me) { S.ed = null; S.pe = null; show('#vLogin'); return; }
+    if (!me) { S.ed = null; S.pe = null; HT.chatReset(); show('#vLogin'); return; }
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
@@ -414,7 +418,10 @@ async function boot() {
     S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
+    HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
+    try { if (window.FerroxAndroid && window.FerroxAndroid.requestPushToken) window.FerroxAndroid.requestPushToken(); } catch (e) {}
     $('#drwWho').textContent = me.name;
+    if (S.openChatAfterLogin || /[?&#]chat\b/.test(location.search + location.hash)) { S.openChatAfterLogin = false; openTab('chat'); } else
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -446,6 +453,9 @@ function markNav(tab) {
 function openMenu() { $('#drawer').classList.remove('hide'); }
 function closeMenu() { $('#drawer').classList.add('hide'); }
 $('#menuBtn').addEventListener('click', openMenu);
+function fitChat() { const box = $('#ctBox'); if (!box || $('#vChat').classList.contains('hide')) return; const top = box.getBoundingClientRect().top, nav = $('#nav').classList.contains('hide') ? 0 : $('#nav').offsetHeight, h = (window.visualViewport ? visualViewport.height : innerHeight) - top - nav - 8; box.style.setProperty('--hx-chat-h', Math.max(260, Math.round(h)) + 'px'); }
+(window.visualViewport || window).addEventListener('resize', () => { fitChat(); const cl = document.querySelector('#ctBox [data-cl]'); if (cl) cl.scrollTop = cl.scrollHeight; });
+$('#chatBtn').addEventListener('click', () => guardLeave(() => openTab('chat')));
 $('#drawer').addEventListener('click', e => {
   if (e.target.closest('[data-close]')) { closeMenu(); return; }
   if (e.target.closest('[data-logout]')) { closeMenu(); guardLeave(() => S.store.logout()); return; }
@@ -461,6 +471,7 @@ function openTab(tab) {
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'chapas') { fillSubnav('chapas'); HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
+  if (tab === 'chat') { show('#vChat'); fitChat(); HT.chatMount($('#ctBox')); return; }
   if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
@@ -603,7 +614,8 @@ function renderEditor() {
     <button class="btn" data-act="save">${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn ghost" data-act="pdf">PDF</button>
     ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}
-    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}`;
+    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}
+    ${isCot && id ? '<button class="btn ghost" data-act="chat" aria-label="Comentar en el chat">Chat</button>' : ''}`;
 }
 function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones';
@@ -680,10 +692,12 @@ $('#ed').addEventListener('click', e => {
 $('#edBar').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act); });
 
 // Cotización aceptada: primero el seguimiento (si no tiene), después ofrecer el remito
-function afterAccepted(q) {
-  const go = () => setTimeout(offerRemito, 300);
+async function afterAccepted(q) {
+  const go = () => setTimeout(offerRemito, 600);
   if (jobOfQuote(q.id)) { go(); return; }
-  setTimeout(() => jobDialog(null, q, go), 400);
+  try { const r = await HT.quoteAccepted(q); if (r) { toast(`${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); if (S.ed && S.ed.id === q.id && !$('#vEdit').classList.contains('hide')) renderEditor(); } }
+  catch (e) { toast(errMsg(e)); }
+  go();
 }
 async function offerRemito() {
   const ed = S.ed; if (!ed || !ed.id) return; const linked = (ed.data.items || []).filter(it => it.productoId).length;
@@ -725,6 +739,7 @@ async function act(a) {
   const ed = S.ed; if (!ed) return;
   if (a === 'back') { if (ed.dirty && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar', true))) return; openTab(ed.col); return; }
   if (a === 'save') { await save(); return; }
+  if (a === 'chat') { HT.quoteChat(Object.assign({}, ed.data, { id: ed.id, numero: (ed.orig && ed.orig.numero) || ed.data.numero })); return; }
   if (a === 'prod') {
     const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
     if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } if (S.ed && S.ed.id) renderEditor(); return; }
@@ -865,7 +880,13 @@ function initTaller() {
   HT.init({ modal: (html, acts, bind) => modal(html + `<div class="acts">${acts}</div>`, bind), btn: { pri: 'btn', sec: 'btn ghost' }, toast, confirm: confirmBox, prompt: promptBox,
     store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
-    openQuote: id => { S.tab = 'cotizaciones'; markNav('cotizaciones'); openEditor('cotizaciones', id); } });
+    openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; markNav('cotizaciones'); openEditor('cotizaciones', id); }),
+    quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: true,
+    nativePush: !!(window.FerroxAndroid && window.FerroxAndroid.requestPushToken),
+    onUnread: n => { ['#chatBdg', '#chatBdg2'].forEach(k => { const b = $(k); b.hidden = !n; b.textContent = n > 99 ? '99+' : n; }); try { window.FerroxAndroid && window.FerroxAndroid.setBadge && window.FerroxAndroid.setBadge(n); } catch (e) {} } });
+  // Avisos push en la app de Android: el celular pasa su token y lo guardamos para que le lleguen los mensajes
+  window.onFerroxPushToken = t => { if (S.me && t) S.store.registerPush(t, 'android').catch(() => {}); };
+  window.ferroxOpenChat = () => { if (S.me) guardLeave(() => openTab('chat')); else S.openChatAfterLogin = true; };
 }
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase(), live = S.jobs.filter(j => !j.deleted);
@@ -921,7 +942,7 @@ function jobDialog(job, quote, after) {
         if (!base.cliente && !base.titulo) { d.querySelector('#jErr').textContent = 'Poné al menos el cliente o el trabajo'; return; }
         if (!Object.values(on).some(Boolean)) { d.querySelector('#jErr').textContent = 'Tildá al menos una etapa'; return; }
         try {
-          if (isNew) { const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null; await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Producción iniciada'); }
+          if (isNew) { const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null; const nj = HL.newJob(q || {}, on, base), r = await S.store.createJob(nj); toast('Producción iniciada'); HT.jobCreated(nj, r.id); }
           else { await S.store.updateJob(job.id, base); for (const k of HL.OPTIONAL_STAGES) if (!!(job.etapas[k] && job.etapas[k].on) !== on[k]) await S.store.setStage(job.id, k, { on: on[k] }); toast('Guardado'); }
           fin();
         } catch (e) { d.querySelector('#jErr').textContent = errMsg(e); }
@@ -1259,6 +1280,7 @@ window.ferroxBack = () => {
   if (S.pe && !$('#vProd').classList.contains('hide')) { guardLeave(prodBack); return true; }
   if (!$('#vChapas').classList.contains('hide') && HT.chapasBack()) return true;
   if (!$('#vJobD').classList.contains('hide')) { openTab('produccion'); return true; }
+  if (!$('#vChat').classList.contains('hide')) { openTab('cotizaciones'); return true; }
   if (!S.me) return false;
   if (S.tab !== 'cotizaciones') { openTab('cotizaciones'); return true; }
   if (S.q || S.filter !== 'todas') { S.q = ''; $('#q').value = ''; S.filter = 'todas'; renderChips(); renderList(); return true; }
