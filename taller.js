@@ -89,7 +89,7 @@
 .hx-help{font-size:13px;color:var(--hm);margin:0}
 @media (max-width:760px){.hx-ed .side{max-height:none;overflow:visible}.hx-ed .side .hx-vt{max-height:220px;overflow:auto}.hx-ed{grid-template-columns:1fr}.hx-ed .cv svg{height:46vh}.hx-it{grid-template-columns:64px 1fr auto}.hx-it .th{width:64px}}
 `;
-  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2 + CSS3; document.head.appendChild(st); }
+  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2 + CSS3 + CSS4; document.head.appendChild(st); }
 
   /* ================= Producción ================= */
   function stageInfo(e, now) {
@@ -498,30 +498,34 @@
   }
 
   // Media: fotos y videos de los trabajos (para armar contenido de Instagram)
-  const MD = { list: [], el: null, f: 'todo', job: '', sel: new Set(), up: [] };
+  const MD = { list: [], el: null, f: 'todo', job: '', cli: '', sel: new Set(), up: [] };
   const jobLabel = j => `${j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : ''}${j.cliente || j.titulo || 'Trabajo'}`;
-  function mediaSet(l) { MD.list = l; if (MD.el && MD.el.isConnected && !MD.el.closest('.hide') && !(document.activeElement && MD.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) renderMedia(); }
+  function mediaSet(l) { MD.list = l; if (CL.view === 'detail') clientesRefresh(); if (MD.el && MD.el.isConnected && !MD.el.closest('.hide') && !(document.activeElement && MD.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) renderMedia(); }
   function mediaMount(el) { MD.el = el; renderMedia(); }
   function renderMedia() {
+    if (CL.view === 'detail' && CL.el && CL.el.isConnected && !CL.el.closest('.hide')) clientesRefresh();
     const el = MD.el; if (!el) return;
     const jobs = A.jobs().filter(j => !j.deleted), withMedia = new Set(MD.list.map(m => m.jobId).filter(Boolean));
-    const rows = MD.list.filter(m => MD.f === 'todo' || m.tipo === MD.f).filter(m => !MD.job || (MD.job === '-' ? !m.jobId : m.jobId === MD.job));
+    const rows = MD.list.filter(m => MD.f === 'todo' || m.tipo === MD.f).filter(m => !MD.job || (MD.job === '-' ? !m.jobId : m.jobId === MD.job)).filter(m => !MD.cli || m.clienteId === MD.cli);
     const nF = MD.list.filter(m => m.tipo === 'foto').length, nV = MD.list.length - nF;
+    const cliMedia = [...new Map(MD.list.filter(m => m.clienteId).map(m => [m.clienteId, m.clienteLabel || 'Cliente'])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'es'));
     el.innerHTML = `<div class="hx hx-md">
       <div class="hx-tools"><button class="hx-b hxpri" data-mu="foto">Sacar foto</button><button class="hx-b hxpri" data-mu="video">Grabar video</button><button class="hx-b" data-mu="gal">Subir desde la galería</button>
         <span class="hx-m" style="margin-left:auto;font-size:14px">${nF} fotos · ${nV} videos</span></div>
       <div class="hx-tools"><div class="hx-seg">${[['todo', 'Todo'], ['foto', 'Fotos'], ['video', 'Videos']].map(([k, l]) => `<button class="${MD.f === k ? 'on' : ''}" data-mf="${k}">${l}</button>`).join('')}</div>
-        <select data-mj aria-label="Trabajo"><option value="">Todos los trabajos</option><option value="-" ${MD.job === '-' ? 'selected' : ''}>Sin trabajo asignado</option>${jobs.filter(j => withMedia.has(j.id)).map(j => `<option value="${esc(j.id)}" ${MD.job === j.id ? 'selected' : ''}>${esc(jobLabel(j))}</option>`).join('')}</select></div>
+        <select data-mj aria-label="Trabajo"><option value="">Todos los trabajos</option><option value="-" ${MD.job === '-' ? 'selected' : ''}>Sin trabajo asignado</option>${jobs.filter(j => withMedia.has(j.id)).map(j => `<option value="${esc(j.id)}" ${MD.job === j.id ? 'selected' : ''}>${esc(jobLabel(j))}</option>`).join('')}</select>
+        ${cliMedia.length ? `<select data-mc aria-label="Cliente"><option value="">Todos los clientes</option>${cliMedia.map(([id, l]) => `<option value="${esc(id)}" ${MD.cli === id ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : ''}</div>
       ${MD.up.length ? `<div class="hx-up hx-card">${MD.up.map(u => `<div><span>${esc(u.name)}</span><i><b style="width:${Math.round(u.p * 100)}%"></b></i><span>${u.err ? `<span class="hx-r">${esc(u.err)}</span>` : u.p >= 1 ? 'listo' : pct(u.p)}</span></div>`).join('')}</div>` : ''}
       <div class="hx-grid">${rows.map(m => `<button type="button" class="hx-mt ${MD.sel.has(m.id) ? 'sel' : ''}" data-md="${esc(m.id)}">
         ${m.thumb ? `<img src="${esc(m.thumb)}" alt="${esc(m.nota || m.nombre || '')}" loading="lazy">` : `<span style="display:grid;place-items:center;height:100%;color:var(--hm)">${m.tipo === 'video' ? 'Video' : 'Foto'}</span>`}
         ${m.tipo === 'video' ? `<span class="bdg">▶ ${esc(fmtSec(m.dur))}</span>` : ''}<span class="ck" data-msel="${esc(m.id)}" role="checkbox" aria-checked="${MD.sel.has(m.id)}" aria-label="Seleccionar">${MD.sel.has(m.id) ? '✓' : ''}</span>
-        <span class="cap">${esc(m.jobLabel || m.nota || m.byName || '')}</span></button>`).join('') || `<p class="hx-help">${MD.list.length ? 'Nada en este filtro.' : 'Todavía no hay fotos ni videos. Subí los de los trabajos terminados para armar el contenido de Instagram.'}</p>`}</div>
+        <span class="cap">${esc(m.jobLabel || [m.clienteLabel, m.docLabel].filter(Boolean).join(' · ') || m.nota || m.byName || '')}</span></button>`).join('') || `<p class="hx-help">${MD.list.length ? 'Nada en este filtro.' : 'Todavía no hay fotos ni videos. Subí los de los trabajos terminados para armar el contenido de Instagram.'}</p>`}</div>
       ${MD.sel.size ? `<div class="hx-selbar"><b>${MD.sel.size} seleccionado${MD.sel.size > 1 ? 's' : ''}</b><button class="hx-b hxpri" data-mig>Copiar pedido para Instagram</button><button class="hx-b" data-mclr>Deseleccionar</button></div>` : ''}
     </div>`;
     el.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => startUpload(b.dataset.mu));
     el.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { MD.f = b.dataset.mf; renderMedia(); });
     el.querySelector('[data-mj]').onchange = e => { MD.job = e.target.value; renderMedia(); };
+    const mc = el.querySelector('[data-mc]'); if (mc) mc.onchange = e => { MD.cli = e.target.value; renderMedia(); };
     el.querySelectorAll('[data-md]').forEach(b => b.onclick = ev => {
       const id = b.dataset.md;
       if (ev.target.closest('[data-msel]') || MD.sel.size) { MD.sel.has(id) ? MD.sel.delete(id) : MD.sel.add(id); renderMedia(); return; }
@@ -569,7 +573,7 @@
   function viewMedia(m) {
     if (!m) return; const me = A.me();
     A.modal(`<div class="hx hx-dlg hx-view">${m.tipo === 'video' ? `<video src="${esc(m.url)}" controls playsinline preload="metadata" poster="${esc(m.thumb || '')}"></video>` : `<img src="${esc(m.url)}" alt="${esc(m.nota || m.nombre || '')}">`}
-      <div class="hx-kv"><span>Trabajo</span><b>${esc(m.jobLabel || '—')}</b><span>Subido</span><b>${esc(m.byName || '')} · ${esc(fmtT(m.at))}</b>${m.tipo === 'video' ? `<span>Duración</span><b>${esc(fmtSec(m.dur))}</b>` : ''}<span>Tamaño</span><b>${esc(fmtMB(m.size || 0))}</b></div>
+      <div class="hx-kv"><span>Trabajo</span><b>${esc(m.jobLabel || '—')}</b>${m.clienteLabel ? `<span>Cliente</span><b>${esc(m.clienteLabel)}${m.docLabel ? ' · ' + esc(m.docLabel) : ''}</b>` : ''}<span>Subido</span><b>${esc(m.byName || '')} · ${esc(fmtT(m.at))}</b>${m.tipo === 'video' ? `<span>Duración</span><b>${esc(fmtSec(m.dur))}</b>` : ''}<span>Tamaño</span><b>${esc(fmtMB(m.size || 0))}</b></div>
       <textarea class="hx-ta" data-vn placeholder="Nota para el contenido">${esc(m.nota || '')}</textarea><div class="hx-err" data-ve></div></div>`,
       `<button class="${A.btn.pri}" data-vs>Guardar nota</button><button class="${A.btn.sec}" data-vi>Copiar para Instagram</button><a class="${A.btn.sec}" href="${esc(m.url)}" target="_blank" rel="noopener" download="${esc(m.nombre || 'archivo')}" style="text-decoration:none;display:inline-grid;place-items:center">Abrir / bajar</a>${me && m.by === me.uid ? `<button class="${A.btn.sec}" data-vd style="color:#e5534b">Borrar</button>` : ''}<button class="${A.btn.sec}" data-vx>Cerrar</button>`, (d, close) => {
         d.style.width = 'min(860px,100%)';
@@ -581,7 +585,7 @@
   }
   // Pedido listo para pegar en el chat con Claude (equipo de contenido de Ferrox)
   function igBrief(items) {
-    const byJob = {}; items.forEach(m => { const k = m.jobLabel || 'Sin trabajo asignado'; (byJob[k] = byJob[k] || []).push(m); });
+    const byJob = {}; items.forEach(m => { const k = m.jobLabel || [m.clienteLabel, m.docLabel].filter(Boolean).join(' · ') || 'Sin trabajo asignado'; (byJob[k] = byJob[k] || []).push(m); });
     const txt = 'Armá contenido para el Instagram de Ferrox (posteo o reel con texto, hashtags y llamado a la acción) con estos trabajos y archivos:\n\n'
       + Object.entries(byJob).map(([k, ms]) => `• ${k}\n` + ms.map(m => `  - ${m.tipo === 'video' ? 'Video' : 'Foto'}${m.nota ? ' — ' + m.nota : ''}: ${m.url}`).join('\n')).join('\n\n');
     const done = () => A.toast('Pedido copiado: pegalo en el chat con Claude');
@@ -762,11 +766,190 @@
   function jobCreated(job, id) { announce('Nuevo trabajo en producción', `${(A.me() || {}).name || ''} cargó ${jobLabel(job)}${job.titulo ? ': ' + job.titulo : ''}.`, [jobRef(Object.assign({}, job, { id }))]); }
   document.addEventListener('visibilitychange', () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } });
 
+  /* ================= Clientes ================= */
+  const CSS4 = `
+.hx-cli{display:grid;gap:12px}
+.hx-cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;border:1px solid var(--hl);background:var(--hc);border-radius:10px;padding:10px 14px;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.hx-cr:hover{border-color:var(--ha)}.hx-cr b{font-size:16px}.hx-cr small{color:var(--hm);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx-cr .n{text-align:right;font-size:13px;color:var(--hm);white-space:nowrap}.hx-cr .n b{font-size:15px;color:inherit}
+.hx-cd{display:grid;gap:14px;max-width:1000px}
+.hx-cd .kv2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 18px}.hx-cd .kv2 span{display:block;font-size:12px;color:var(--hm)}.hx-cd .kv2 b{overflow-wrap:anywhere}
+.hx-dl{display:grid;gap:6px}
+.hx-dr{display:grid;grid-template-columns:22px 92px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--hl);background:var(--hc);border-radius:9px;padding:8px 12px;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.hx-dr:hover{border-color:var(--ha)}.hx-dr small{color:var(--hm)}.hx-dr .t{text-align:right;font-weight:700;white-space:nowrap}
+.hx-sug{position:fixed;z-index:80;background:var(--card,#fff);color:var(--ink,#111);border:1px solid var(--stroke,var(--line,#ccc));border-radius:10px;box-shadow:0 10px 30px #0005;overflow:auto;max-height:320px;padding:4px}
+.hx-sug button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:8px 10px;border-radius:7px;cursor:pointer}
+.hx-sug button.on,.hx-sug button:hover{background:var(--field,#0001)}.hx-sug small{display:block;color:var(--ink2,var(--mute,#777));font-size:12px}
+.hx-sug .tag{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 6px;margin-left:6px;opacity:.7}
+@media (max-width:760px){.hx-dr{grid-template-columns:22px 80px minmax(0,1fr)}.hx-dr .t{grid-column:2/4;text-align:left}}
+`;
+  const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Dirección'], ['localidad', 'Localidad']];
+  const norm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const CL = { list: [], el: null, view: 'list', id: null, q: '' };
+  const clientes = () => CL.list.filter(c => !c.deleted).sort((a, b) => String(a.razon).localeCompare(String(b.razon), 'es'));
+  const docsOf = (c, col) => (col === 'rem' ? (A.remitos ? A.remitos() : []) : (A.quotes ? A.quotes() : [])).filter(d => !d.deleted && (d.clienteId === c.id || (!!norm(c.razon) && norm(d.cliente && d.cliente.razon) === norm(c.razon)))).sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  const mediaOf = c => MD.list.filter(m => m.clienteId === c.id);
+  const docTotal = d => d.historica ? HL.num(d.totalHist) : HL.quoteTotals(d, A.iva ? A.iva() : 21).total;
+  const pickCli = c => { const o = {}; CLF.forEach(([k]) => { o[k] = String((c && c[k]) || '').trim(); }); return o; };
+  // Clientes que están en cotizaciones/remitos pero todavía no en la base
+  function pendingImport() {
+    const have = new Set(clientes().map(c => norm(c.razon))), out = {};
+    [...(A.quotes ? A.quotes() : []), ...(A.remitos ? A.remitos() : [])].filter(d => !d.deleted && d.cliente && norm(d.cliente.razon))
+      .sort((a, b) => (a.updatedAt || a.createdAt || 0) - (b.updatedAt || b.createdAt || 0))
+      .forEach(d => { const k = norm(d.cliente.razon); if (have.has(k)) return; const prev = out[k] || {}, nc = pickCli(d.cliente); CLF.forEach(([f]) => { if (!nc[f]) nc[f] = prev[f] || ''; }); out[k] = nc; });
+    return Object.values(out);
+  }
+  function clientesSet(l) { CL.list = l; if (CL.el && CL.el.isConnected && !CL.el.closest('.hide') && !(document.activeElement && CL.el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderClientes(); }
+  function clientesRefresh() { if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { if (CL.view === 'list') renderCliRows(); else renderClientes(); } }
+  function clientesMount(el, id) { CL.el = el; CL.view = id ? 'detail' : 'list'; CL.id = id || null; renderClientes(); }
+  function clientesBack() { if (CL.view === 'detail') { CL.view = 'list'; CL.id = null; renderClientes(); return true; } return false; }
+  function renderClientes() {
+    const el = CL.el; if (!el) return;
+    if (CL.view === 'detail') return renderCliente();
+    const pend = pendingImport().length;
+    el.innerHTML = `<div class="hx hx-cli">
+      <div class="hx-tools"><input type="search" data-clq placeholder="Buscar cliente por nombre, CUIT, contacto, teléfono o localidad" value="${esc(CL.q)}" aria-label="Buscar cliente">
+        <button class="hx-b hxpri" data-cln>+ Nuevo cliente</button></div>
+      ${pend ? `<div class="hx-card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px">Hay <b>${pend}</b> cliente${pend > 1 ? 's' : ''} en cotizaciones y remitos que todavía no están en la base.</span><button class="hx-b" data-clim>Agregarlos a la base</button></div>` : ''}
+      <div class="hx-list" data-clrows></div></div>`;
+    const q = el.querySelector('[data-clq]'); q.oninput = () => { CL.q = q.value; renderCliRows(); };
+    el.querySelector('[data-cln]').onclick = () => clienteDialog(null);
+    const im = el.querySelector('[data-clim]'); if (im) im.onclick = async () => {
+      const l = pendingImport(); im.disabled = true;
+      try { const n = await A.store().importClientes(l); A.toast(`${n} cliente${n > 1 ? 's' : ''} agregado${n > 1 ? 's' : ''} a la base`); } catch (x) { A.toast(A.errMsg(x)); im.disabled = false; }
+    };
+    renderCliRows();
+  }
+  function renderCliRows() {
+    const box = CL.el && CL.el.querySelector('[data-clrows]'); if (!box) return;
+    const f = norm(CL.q), all = clientes();
+    const rows = all.filter(c => !f || CLF.some(([k]) => norm(c[k]).includes(f)) || norm(c.notas).includes(f)).slice(0, 300);
+    box.innerHTML = rows.map(c => { const nq = docsOf(c, 'cot').length, nr = docsOf(c, 'rem').length, nf = mediaOf(c).length;
+      return `<button class="hx-cr" data-cl="${esc(c.id)}"><span><b>${esc(c.razon)}</b><small>${esc([c.cuit && 'CUIT ' + c.cuit, c.localidad, c.contacto, c.tel].filter(Boolean).join(' · ') || 'sin datos de contacto')}</small></span>
+        <span class="n"><b>${nq}</b> cot · <b>${nr}</b> rem${nf ? ` · <b>${nf}</b> fotos` : ''}</span></button>`; }).join('')
+      || `<p class="hx-help">${all.length ? 'Ningún cliente coincide con la búsqueda.' : 'Todavía no hay clientes en la base. Cargá uno con “+ Nuevo cliente”' + (pendingImport().length ? ' o agregá los de las cotizaciones.' : '.')}</p>`;
+    box.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { CL.view = 'detail'; CL.id = b.dataset.cl; renderClientes(); A.onClienteOpen && A.onClienteOpen(); });
+  }
+  function renderCliente() {
+    const el = CL.el, c = CL.list.find(x => x.id === CL.id);
+    if (!c) { CL.view = 'list'; return renderClientes(); }
+    const cots = docsOf(c, 'cot'), rems = docsOf(c, 'rem'), fotos = mediaOf(c), acc = cots.filter(d => d.estado === 'Aceptada');
+    const tel = String(c.tel || '').replace(/[^\d]/g, ''), wa = tel ? 'https://wa.me/' + (tel.startsWith('54') ? tel : '549' + tel.replace(/^0/, '')) : '';
+    el.innerHTML = `<div class="hx hx-cd">
+      <div class="hx-jh"><button class="hx-b" data-clb>← Clientes</button><div class="t"><h2>${esc(c.razon)}</h2><p>${cots.length} cotizaci${cots.length === 1 ? 'ón' : 'ones'} · ${acc.length} aceptada${acc.length === 1 ? '' : 's'} · ${rems.length} remito${rems.length === 1 ? '' : 's'}</p></div>
+        <button class="hx-b" data-cle>Editar</button></div>
+      <div class="hx-tools"><button class="hx-b hxpri" data-clnq>+ Nueva cotización</button><button class="hx-b" data-clnr>+ Nuevo remito</button><button class="hx-b" data-clph>Agregar fotos</button>${wa ? `<a class="hx-b" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${c.email ? `<a class="hx-b" style="display:inline-grid;place-items:center;text-decoration:none" href="mailto:${esc(c.email)}">E-mail</a>` : ''}</div>
+      <div class="hx-card"><div class="kv2">${CLF.slice(1).map(([k, l]) => `<div><span>${esc(l)}</span><b>${esc(c[k] || '—')}</b></div>`).join('')}</div>${c.notas ? `<p style="margin:10px 0 0;white-space:pre-wrap"><span class="hx-m">Notas:</span> ${esc(c.notas)}</p>` : ''}</div>
+      <div class="hx-h">COTIZACIONES (${cots.length})</div>
+      <div class="hx-dl">${cots.map(d => `<button class="hx-dr" data-clq="${esc(d.id)}">${qMark(d)}<b>${esc(HL.cotLabel(d.numero))}</b><small>${esc(d.fecha || (d.createdAt ? new Date(d.createdAt).toLocaleDateString('es-AR') : ''))} · ${esc(d.estado || 'Pendiente')}${A.jobs().some(j => j.cotId === d.id && !j.deleted) ? ' · en producción' : ''}</small><span class="t">${esc(HL.money(docTotal(d), d.moneda))}</span></button>`).join('') || '<p class="hx-help">Sin cotizaciones.</p>'}</div>
+      <div class="hx-h">REMITOS (${rems.length})</div>
+      <div class="hx-dl">${rems.map(d => `<button class="hx-dr" data-clr="${esc(d.id)}"><span class="hx-qs hx-m">▤</span><b>R ${esc(HL.remLabel(d.numero))}</b><small>${esc(d.fecha || '')}${d.cotRef ? ' · ' + esc(d.cotRef) : ''}</small><span class="t">${(d.items || []).length} ítem${(d.items || []).length === 1 ? '' : 's'}</span></button>`).join('') || '<p class="hx-help">Sin remitos.</p>'}</div>
+      <div class="hx-h">FOTOS Y VIDEOS (${fotos.length})</div>
+      <div class="hx-grid">${fotos.map(m => `<button type="button" class="hx-mt" data-clm="${esc(m.id)}">${m.thumb ? `<img src="${esc(m.thumb)}" alt="${esc(m.nota || m.nombre || '')}" loading="lazy">` : `<span style="display:grid;place-items:center;height:100%;color:var(--hm)">${m.tipo === 'video' ? 'Video' : 'Foto'}</span>`}${m.tipo === 'video' ? `<span class="bdg">▶ ${esc(fmtSec(m.dur))}</span>` : ''}<span class="cap">${esc(m.docLabel || m.nota || '')}</span></button>`).join('') || '<p class="hx-help">Sin fotos. Con “Agregar fotos” las sumás con referencia a una cotización o remito; también aparecen en Media.</p>'}</div>
+      ${MD.up.length ? `<div class="hx-up hx-card">${MD.up.map(u => `<div><span>${esc(u.name)}</span><i><b style="width:${Math.round(u.p * 100)}%"></b></i><span>${u.err ? `<span class="hx-r">${esc(u.err)}</span>` : u.p >= 1 ? 'listo' : pct(u.p)}</span></div>`).join('')}</div>` : ''}
+    </div>`;
+    el.querySelector('[data-clb]').onclick = () => { clientesBack(); };
+    el.querySelector('[data-cle]').onclick = () => clienteDialog(c);
+    el.querySelector('[data-clnq]').onclick = () => A.newDocFor('cotizaciones', c);
+    el.querySelector('[data-clnr]').onclick = () => A.newDocFor('remitos', c);
+    el.querySelector('[data-clph]').onclick = () => clientePhotos(c);
+    el.querySelectorAll('[data-clq]').forEach(b => b.onclick = () => A.openQuote(b.dataset.clq));
+    el.querySelectorAll('[data-clr]').forEach(b => b.onclick = () => A.openRemito(b.dataset.clr));
+    el.querySelectorAll('[data-clm]').forEach(b => b.onclick = () => viewMedia(MD.list.find(m => m.id === b.dataset.clm)));
+  }
+  function clienteDialog(c, preset, after) {
+    const v = Object.assign({}, preset || {}, c || {});
+    A.modal(`<div class="hx hx-dlg"><h3>${c ? 'Editar cliente' : 'Nuevo cliente'}</h3>
+      <div class="hx-row">${CLF.map(([k, l]) => `<label style="${k === 'razon' || k === 'direccion' ? 'flex-basis:100%' : ''}">${esc(l)}${k === 'razon' ? ' *' : ''}<input data-cf="${k}" value="${esc(v[k] || '')}" ${k === 'tel' ? 'type="tel"' : k === 'email' ? 'type="email"' : ''}></label>`).join('')}</div>
+      <label class="hx-m" style="display:grid;gap:4px;font-size:13px">Notas<textarea class="hx-ta" data-cf="notas" placeholder="Condiciones de pago, horario de entrega, a quién preguntar…">${esc(v.notas || '')}</textarea></label>
+      <div class="hx-err" data-ce></div></div>`,
+      `<button class="${A.btn.pri}" data-ok>${c ? 'Guardar' : 'Crear cliente'}</button><button class="${A.btn.sec}" data-no>Cancelar</button>`, (d, close) => {
+        d.style.width = 'min(640px,100%)';
+        d.querySelector('[data-no]').onclick = close;
+        if (!A.mobile) setTimeout(() => { const f = d.querySelector('[data-cf=razon]'); if (f && !d.contains(document.activeElement)) f.focus(); }, 30);
+        d.querySelector('[data-ok]').onclick = async () => {
+          const o = {}; d.querySelectorAll('[data-cf]').forEach(i => { o[i.dataset.cf] = i.value.trim(); });
+          const err = d.querySelector('[data-ce]');
+          if (!o.razon) { err.textContent = 'Falta la razón social'; return; }
+          const dup = clientes().find(x => norm(x.razon) === norm(o.razon) && (!c || x.id !== c.id));
+          if (dup) { err.textContent = `Ya existe “${dup.razon}” en la base`; return; }
+          try {
+            if (c) { await A.store().updateCliente(c.id, o); A.toast('Cliente guardado'); close(); after && after(c.id); }
+            else { const r = await A.store().createCliente(o); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
+          } catch (x) { err.textContent = A.errMsg(x); }
+        };
+      });
+  }
+  async function clientePhotos(c) {
+    const files = await pickFiles('image/*,video/*', '', true); if (!files.length) return;
+    const big = files.filter(f => f.size > 500 * 1048576); if (big.length) { A.toast(`${big[0].name} pesa ${fmtMB(big[0].size)}: el máximo es 500 MB`); return; }
+    const cots = docsOf(c, 'cot'), rems = docsOf(c, 'rem');
+    A.modal(`<div class="hx hx-dlg"><h3>Fotos de ${esc(c.razon)}</h3><p class="hx-help">${files.length} archivo${files.length > 1 ? 's' : ''}: ${files.map(f => esc(f.name)).slice(0, 4).join(' · ')}${files.length > 4 ? ' …' : ''}</p>
+      <div class="hx-row"><label>¿De qué cotización o remito es?<select data-cd><option value="">— General del cliente —</option>
+        ${cots.length ? `<optgroup label="Cotizaciones">${cots.map(d => `<option value="cot|${esc(d.id)}">${esc(HL.cotLabel(d.numero))} · ${esc(d.estado || 'Pendiente')}</option>`).join('')}</optgroup>` : ''}
+        ${rems.length ? `<optgroup label="Remitos">${rems.map(d => `<option value="rem|${esc(d.id)}">Remito ${esc(HL.remLabel(d.numero))}${d.fecha ? ' · ' + esc(d.fecha) : ''}</option>`).join('')}</optgroup>` : ''}</select></label></div>
+      <textarea class="hx-ta" data-cn placeholder="Nota (qué se ve, pieza, medidas…)"></textarea></div>`,
+      `<button class="${A.btn.pri}" data-ok>Subir</button><button class="${A.btn.sec}" data-no>Cancelar</button>`, (d, close) => {
+        d.querySelector('[data-no]').onclick = close;
+        d.querySelector('[data-ok]').onclick = () => {
+          const [tipo, id] = (d.querySelector('[data-cd]').value || '|').split('|'), nota = d.querySelector('[data-cn]').value.trim();
+          const doc = tipo === 'cot' ? cots.find(x => x.id === id) : tipo === 'rem' ? rems.find(x => x.id === id) : null;
+          const job = doc && tipo === 'cot' ? A.jobs().find(j => j.cotId === doc.id && !j.deleted) : null;
+          const meta = { clienteId: c.id, clienteLabel: c.razon, docTipo: doc ? tipo : '', docId: doc ? doc.id : '', docLabel: doc ? (tipo === 'cot' ? HL.cotLabel(doc.numero) : 'Remito ' + HL.remLabel(doc.numero)) : '',
+            cotId: doc && tipo === 'cot' ? doc.id : '', jobId: job ? job.id : '', jobLabel: job ? jobLabel(job) : '', nota };
+          close(); A.toast('Subiendo fotos…'); uploadAll(files, meta);
+        };
+      });
+  }
+  // Autocompletar cliente en cotizaciones y remitos: sugerencias al escribir la razón social
+  const SG = { box: null, inp: null, items: [], i: -1, onPick: null };
+  function sugItems(q) {
+    const f = norm(q); if (!f) return [];
+    const base = clientes().map(c => Object.assign(pickCli(c), { id: c.id, _db: true }));
+    const seen = new Set(base.map(c => norm(c.razon)));
+    pendingImport().forEach(c => { if (!seen.has(norm(c.razon))) { seen.add(norm(c.razon)); base.push(c); } });
+    const sc = c => { const n = norm(c.razon); return n.startsWith(f) ? 0 : n.split(' ').some(w => w.startsWith(f)) ? 1 : n.includes(f) ? 2 : CLF.some(([k]) => k !== 'razon' && norm(c[k]).includes(f)) ? 3 : 9; };
+    return base.map(c => [sc(c), c]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || String(a[1].razon).localeCompare(String(b[1].razon), 'es')).slice(0, 8).map(x => x[1]);
+  }
+  function sugHide() { if (SG.box) SG.box.remove(); SG.box = null; SG.items = []; SG.i = -1; }
+  function sugShow(inp) {
+    SG.inp = inp; SG.items = sugItems(inp.value); SG.i = -1;
+    if (!SG.items.length || (SG.items.length === 1 && norm(SG.items[0].razon) === norm(inp.value) && SG.chosen === norm(inp.value))) { sugHide(); return; }
+    if (!SG.box) { SG.box = document.createElement('div'); SG.box.className = 'hx-sug'; SG.box.setAttribute('role', 'listbox'); document.body.appendChild(SG.box);
+      SG.box.addEventListener('mousedown', e => { e.preventDefault(); const b = e.target.closest('[data-si]'); if (b) sugPick(+b.dataset.si); }); }
+    const r = inp.getBoundingClientRect();
+    Object.assign(SG.box.style, { left: r.left + 'px', top: (r.bottom + 4) + 'px', width: Math.max(r.width, 280) + 'px', maxHeight: Math.max(160, Math.min(320, innerHeight - r.bottom - 16)) + 'px' });
+    SG.box.innerHTML = SG.items.map((c, i) => `<button type="button" data-si="${i}" role="option"><b>${esc(c.razon)}</b>${c._db ? '' : '<span class="tag">de cotizaciones</span>'}<small>${esc([c.cuit && 'CUIT ' + c.cuit, c.localidad, c.contacto, c.tel].filter(Boolean).join(' · ') || ' ')}</small></button>`).join('');
+  }
+  function sugPick(i) { const c = SG.items[i]; if (!c || !SG.onPick) return; SG.chosen = norm(c.razon); const inp = SG.inp; sugHide(); SG.onPick(c, inp); }
+  function enableClientSuggest(container, onPick) {
+    SG.onPick = onPick;
+    const isRz = t => t && t.matches && t.matches('input[data-p="cliente.razon"]') && t.closest(container);
+    document.addEventListener('input', e => { if (isRz(e.target)) { SG.chosen = ''; sugShow(e.target); } }, true);
+    document.addEventListener('focusin', e => { if (isRz(e.target) && e.target.value.trim().length >= 1 && !SG.chosen) sugShow(e.target); });
+    document.addEventListener('focusout', e => { if (isRz(e.target)) setTimeout(sugHide, 150); });
+    document.addEventListener('keydown', e => {
+      if (!SG.box || !isRz(e.target)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); SG.i = (SG.i + (e.key === 'ArrowDown' ? 1 : -1) + SG.items.length) % SG.items.length; SG.box.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === SG.i)); }
+      else if (e.key === 'Enter' && SG.i >= 0) { e.preventDefault(); sugPick(SG.i); }
+      else if (e.key === 'Escape') sugHide();
+    }, true);
+    addEventListener('scroll', () => { if (SG.box && SG.inp) sugShow(SG.inp); }, true);
+  }
+  // Al generar una cotización o remito con un cliente nuevo, lo suma a la base
+  async function ensureClient(cli) {
+    const c = pickCli(cli); if (!c.razon) return null;
+    const ex = clientes().find(x => norm(x.razon) === norm(c.razon)); if (ex) return ex.id;
+    try { const r = await A.store().createCliente(c); return r.id; } catch (e) { return null; }
+  }
+  const findCliente = name => clientes().find(x => norm(x.razon) === norm(name)) || null;
+
   root.HT = {
     init(adapter) { A = adapter; injectCss(); },
     stageInfo, icon, stageDialog, jobDetail, renderJobDetail, jobsChanged, closeJobDetail,
     chapasSet, chapasMount, chapasBack, renderChapas, svg,
     pickFiles, shrink, prodThumb, prodPhoto, mediaSet, mediaMount, renderMedia,
+    clientesSet, clientesMount, clientesBack, clientesRefresh, clienteDialog, enableClientSuggest, ensureClient, findCliente, clienteNorm: norm,
     chatSet, chatReset, chatMount, chatWith, quoteChat, quoteAccepted, jobCreated, announce, unreadCount, chatSeen: () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } },
     get jobDetailId() { return jd && jd.el && jd.el.isConnected ? jd.id : null }
   };
