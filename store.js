@@ -32,7 +32,8 @@
     const strip = data => { const o = Object.assign({}, data); ['id', 'numero', 'version', 'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'updatedBy', 'updatedByName', '_pending'].forEach(k => delete o[k]); return o; };
     const stamp = () => ({ updatedAt: FV.serverTimestamp(), updatedBy: me.uid, updatedByName: me.name });
     /* ---- Stock: productos + movimientos (compras / ventas / ajustes) ---- */
-    const prodCol = db.collection('productos'), movCol = db.collection('movimientos');
+    const prodCol = db.collection('productos'), movCol = db.collection('movimientos'), jobCol = db.collection('seguimiento');
+    const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => { et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null }); }); j.etapas = et; return j; };
     const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
     // Efecto de un movimiento sobre el producto (signo +1 = aplicar, -1 = revertir)
     const effect = (p, m, sign) => {
@@ -207,6 +208,30 @@
         for (let i = 0; i < ops.length; i += 400) { const b = db.batch(); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); onProgress && onProgress(Math.min(ops.length, i + 400), ops.length); }
         return book.productos.length;
       },
+      // ---- Seguimiento de producción ----
+      watchJobs(cb, onErr) {
+        return jobCol.onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(jobFrom)), onErr);
+      },
+      async createJob(data) {
+        const ref = data.cotId ? jobCol.doc(data.cotId) : jobCol.doc();
+        await db.runTransaction(async tx => {
+          const s = await tx.get(ref);
+          if (s.exists && !s.data().deleted) throw Object.assign(new Error('Esa cotización ya tiene seguimiento'), { code: 'exists' });
+          tx.set(ref, Object.assign(strip(data), { deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()));
+        });
+        return { id: ref.id };
+      },
+      // Tildar / destildar una etapa (done) o marcarla como "no corresponde" (on); cambia solo ese campo
+      async setStage(id, key, patch) {
+        const o = Object.assign({}, stamp());
+        if ('done' in patch) Object.assign(o, { [`etapas.${key}.done`]: !!patch.done, [`etapas.${key}.at`]: FV.serverTimestamp(), [`etapas.${key}.by`]: me.uid, [`etapas.${key}.byName`]: me.name });
+        if ('on' in patch) o[`etapas.${key}.on`] = !!patch.on;
+        await jobCol.doc(id).update(o);
+      },
+      async updateJob(id, patch) {
+        const o = strip(patch); delete o.etapas;
+        await jobCol.doc(id).update(Object.assign(o, stamp()));
+      },
       onConnection(cb) {
         const f = () => cb(navigator.onLine);
         addEventListener('online', f); addEventListener('offline', f); f();
@@ -217,7 +242,7 @@
 
   /* ---------------- Demo ---------------- */
   function DemoStore() {
-    const KEY = 'hornero-demo-v2';
+    const KEY = 'hornero-demo-v3';
     const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo' };
     let mem = null, me = null;
     const listeners = new Set();
@@ -251,7 +276,11 @@
         cliente: { razon: 'Metalúrgica Ejemplo SA', cuit: '30-00000000-0', localidad: 'San Martín', direccion: 'Av. Ejemplo 123' },
         items: [{ item: '1', desc: 'Corte láser de chapa según plano — Chapa SAE 1010 2 mm', cant: '50 piezas' }] }, mk('agustin', 60 * 24));
       const st = root.FERROX_STOCK_SEED ? demoImport(root.FERROX_STOCK_SEED, t) : { productos: {}, movimientos: [], n: 0 };
-      return { config: Object.assign({ nextProd: st.n + 1 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
+      const j1 = Object.assign(HL.newJob(c1, { plegado: true }, { titulo: 'Corte láser + plegado 50 piezas' }), { id: 'd1' }, mk('usuario2', 80));
+      j1.etapas.diseno = { on: true, done: true, at: t - 70 * 60000, by: 'usuario2', byName: 'Usuario2' };
+      j1.etapas.corte = { on: true, done: true, at: t - 25 * 60000, by: 'agustin', byName: 'Agustin' };
+      const j2 = Object.assign(HL.newJob(c2, { pintura: true, armado: true }, { entrega: 'Transporte', nota: 'Pintura negro mate' }), { id: 'd2' }, mk('usuario3', 15));
+      return { config: Object.assign({ nextProd: st.n + 1 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, seguimiento: { d1: j1, d2: j2 }, cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
         d1: [{ at: c1.createdAt, byName: 'Usuario2', accion: 'Creó' }], d2: [{ at: c2.createdAt, byName: 'Usuario3', accion: 'Creó' }], r1: [{ at: r1.createdAt, byName: 'Agustin', accion: 'Creó' }] } };
     }
     const sub = f => { listeners.add(f); f(); return () => listeners.delete(f); };
@@ -332,6 +361,25 @@
       },
       async history(col, id) { return clone(load().historial[id] || []); },
       onConnection(cb) { cb(true); },
+      watchJobs(cb) { return sub(() => cb(Object.values(load().seguimiento || {}).map(clone))); },
+      async createJob(data) {
+        const m = load(); m.seguimiento = m.seguimiento || {}; const id = data.cotId || uid(), t = Date.now();
+        if (m.seguimiento[id] && !m.seguimiento[id].deleted) throw Object.assign(new Error('Esa cotización ya tiene seguimiento'), { code: 'exists' });
+        m.seguimiento[id] = Object.assign(clone(data), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
+        persist(); return { id };
+      },
+      async setStage(id, key, patch) {
+        const j = (load().seguimiento || {})[id]; if (!j) throw Object.assign(new Error('missing'), { code: 'missing' });
+        const e = j.etapas[key] = j.etapas[key] || { on: true, done: false };
+        if ('done' in patch) Object.assign(e, { done: !!patch.done, at: Date.now(), by: me.uid, byName: me.name });
+        if ('on' in patch) e.on = !!patch.on;
+        Object.assign(j, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+      },
+      async updateJob(id, patch) {
+        const j = (load().seguimiento || {})[id]; if (!j) throw Object.assign(new Error('missing'), { code: 'missing' });
+        const o = clone(patch); ['etapas', 'id', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
+        Object.assign(j, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+      },
       watchProducts(cb) { return sub(() => cb(Object.values(ensureStock(load()).productos).map(clone).sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true })))); },
       watchMovs(cb) { return sub(() => cb(clone(ensureStock(load()).movimientos))); },
       async createProduct(data, compra) {
