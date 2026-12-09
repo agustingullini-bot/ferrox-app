@@ -1,6 +1,6 @@
 // Ferrox Hornero — service worker: deja la app abrible sin señal (los datos los cachea Firestore).
-const CACHE = 'hornero-v4';
-const SHELL = ['./', './index.html', './config.js', './assets.js', './logic.js', './store.js', './pdf.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'hornero-v5';
+const SHELL = ['./', './index.html', './config.js', './assets.js', './logic.js', './store.js', './pdf.js', './taller.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
