@@ -32,6 +32,7 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 .top img{width:30px;height:31px;background:#fff;border-radius:6px;padding:2px}
 .top b{font:700 22px/1 "Barlow Condensed";letter-spacing:.02em}.top b i{color:var(--red);font-style:normal}
 .top .sp{flex:1}
+.mb{width:44px;height:44px;margin-left:-8px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;border-radius:8px}.mb svg{width:26px;height:26px}.mb:hover{background:#ffffff14}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #3fbf7f33}.dot.off{background:var(--warn);box-shadow:0 0 0 3px #e7a93a33}
 .who{font-size:14px;color:var(--mute)}
 .demo{background:#e7a93a;color:#1a1300;font-size:13px;font-weight:600;text-align:center;padding:6px 12px}
@@ -39,6 +40,7 @@ main{max-width:640px;margin:0 auto;padding:14px 16px 120px}
 </style>
 <div id="demoBar" class="demo hide">MODO DEMO · datos de ejemplo guardados solo en este navegador · abrila en 2 pestañas para ver el tiempo real</div>
 <header class="top" id="topbar">
+  <button class="mb hide" id="menuBtn" aria-label="Abrir menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <img id="hexImg" alt="">
   <b>FERRO<i>X</i></b>
   <span class="sp"></span>
@@ -95,7 +97,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
 .fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:84px;z-index:15;height:54px;border-radius:27px;padding:0 22px;box-shadow:0 6px 18px #0009;font-size:16px}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:#0f0f11;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.nav button{flex:1;max-width:214px;min-height:62px;background:none;border:0;color:var(--mute);font-size:13px;font-weight:600;cursor:pointer;display:grid;place-items:center;gap:2px;padding:6px 0}
+.nav button{flex:1;max-width:160px;min-height:62px;background:none;border:0;color:var(--mute);font-size:11.5px;white-space:nowrap;font-weight:600;cursor:pointer;display:grid;place-items:center;gap:2px;padding:6px 0}
 .nav button svg{width:22px;height:22px}
 .nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--red)}
 </style>
@@ -183,14 +185,131 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <button class="btn fab" id="jFab">+ Seguimiento</button>
 </section>
 
+<style>
+.drw{position:fixed;inset:0;z-index:40}
+.drw-s{position:absolute;inset:0;background:#000a}
+.drw-p{position:absolute;left:0;top:0;bottom:0;width:min(300px,84vw);background:#18181b;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px 10px calc(14px + env(safe-area-inset-bottom));overflow:auto;animation:drin .18s ease-out}
+@keyframes drin{from{transform:translateX(-100%)}to{transform:none}}
+.drw-h{display:flex;align-items:center;gap:10px;padding:4px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.drw-h img{width:34px;height:35px;background:#fff;border-radius:7px;padding:2px}
+.drw-h div{flex:1}.drw-h b{font:700 22px/1 "Barlow Condensed"}.drw-h b i{color:var(--red);font-style:normal}.drw-h small{display:block;color:var(--mute);font-size:13px}
+.drw-x{width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer}
+.drw-g{display:block;font-size:11px;letter-spacing:.1em;font-weight:700;color:var(--mute);padding:12px 10px 4px}
+.drw-p button[data-tab]{display:flex;align-items:center;gap:14px;min-height:48px;border:0;border-radius:9px;background:none;color:var(--ink);font-size:16px;font-weight:600;padding:0 12px;cursor:pointer;text-align:left}
+.drw-p button[data-tab] svg{width:22px;height:22px;color:var(--mute)}
+.drw-p button[data-tab].on{background:#7b1c2a55;box-shadow:inset 3px 0 0 var(--red)}.drw-p button[data-tab].on svg{color:#fff}
+.drw-out{margin-top:auto;min-height:46px;border:1px solid #6b2a2a;border-radius:9px;background:none;color:#ff8f86;font-weight:600;cursor:pointer}
+.subnav{display:flex;gap:6px;overflow-x:auto;margin:-2px -16px 12px;padding:2px 16px 4px;scrollbar-width:none}.subnav .chip{flex:0 0 auto}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:left;color:var(--ink);display:grid;gap:1px}
+.tile small{font-size:12px;color:var(--mute)}.tile b{font:700 22px/1.1 "Barlow Condensed"}.tile span{font-size:12px;color:var(--mute)}
+.tile.warn{border-color:#7a5a1c;background:#2a2316;cursor:pointer}
+.sortl{display:flex;align-items:center;gap:8px;flex-direction:row;font-size:13px}.sortl select{min-height:38px;width:auto;flex:1;padding:4px 8px;font-size:14px}
+.pc{display:grid;grid-template-columns:1fr auto;gap:2px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:11px 13px;cursor:pointer;text-align:left;width:100%;color:var(--ink)}
+.pc .nm{overflow:hidden}.pc .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc .nm small{display:block;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc .cod{color:var(--red);font-weight:700;margin-right:6px}
+.pc .sq{grid-row:span 2;text-align:right;align-self:center}.pc .sq b{display:block;font:700 24px/1 "Barlow Condensed"}.pc .sq small{font-size:12px;color:var(--mute)}
+.pc .mt{font-size:12.5px;color:var(--mute)}
+.pc.zero{border-left-color:#555}
+.sq.zero b,.low{color:#ff8f86!important}.lowt,.sq.lowt b{color:var(--warn)!important}
+.sumline{font-size:14px;color:var(--mute);text-align:right;padding:8px 2px}.sumline b{color:var(--ink)}
+.pr{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 13px;display:grid;gap:8px}
+.pr .l1{display:flex;gap:8px;align-items:baseline}.pr .l1 .cod{color:var(--red);font-weight:700}.pr .l1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .l2{font-size:13px;color:var(--mute);display:flex;gap:4px 12px;flex-wrap:wrap}
+.pr input{min-height:40px}
+.mv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:start}
+.mv .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mv .nm .cod{color:var(--red);font-weight:700;margin-right:5px}
+.mv .q{font:700 20px/1 "Barlow Condensed";text-align:right}.mv .q.in{color:var(--ok)}.mv .q.out{color:#ff8f86}
+.mv .mt{grid-column:1/-1;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.mv.anul{opacity:.5}.mv.anul .nm{text-decoration:line-through}
+.mv .xb{min-height:32px;border:1px solid var(--line);background:none;color:#ff8f86;border-radius:99px;padding:0 10px;font-size:13px;cursor:pointer;margin-left:auto}
+.reflink{color:#ff8f86;text-decoration:underline;cursor:pointer}
+.hintl{font-size:13px;color:var(--mute);min-height:1em;margin-top:-4px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}.row2 .btn{flex:1}
+.big{font:700 40px/1 "Barlow Condensed"}
+.kv{display:grid;gap:6px;font-size:14px}.kv div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:5px}.kv span{color:var(--mute)}
+.stk{display:inline-block;background:#1f2e42;color:#8fc0ff;border-radius:99px;font-size:11px;font-weight:700;padding:0 7px;margin-left:6px;vertical-align:middle}
+.pick{display:grid;gap:6px;max-height:50vh;overflow:auto}
+.pick button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;background:var(--field);border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--ink);cursor:pointer}
+.pick button b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick small{font-size:12px;color:var(--mute)}.pick .r{text-align:right;white-space:nowrap}
+.costrow{font-size:13px;color:var(--mute);flex-wrap:wrap}
+</style>
+<section id="vStock" class="hide"><main>
+  <div class="subnav" data-subnav></div>
+  <div class="tiles" id="stTiles"></div>
+  <div class="tools">
+    <input id="sq" type="search" placeholder="Buscar código, producto, equivalencia…" aria-label="Buscar producto">
+    <div class="row" id="sChips"></div>
+    <label class="sortl">Ordenar por<select id="sSort"><option value="codigo|1">Código</option><option value="nombre|1">Nombre</option><option value="stock|-1">Más stock</option><option value="stock|1">Menos stock</option><option value="valor|-1">Mayor valor</option><option value="ventasCant|-1">Más vendidos</option></select></label>
+  </div>
+  <div class="list" id="sList"></div><div class="sumline" id="sSum"></div>
+</main><button class="btn fab" id="sFab" data-newprod>+ Producto</button></section>
+
+<section id="vPrecios" class="hide"><main>
+  <div class="subnav" data-subnav></div>
+  <div class="tools"><input id="lpq" type="search" placeholder="Buscar producto…" aria-label="Buscar en la lista de precios"><div class="row" id="lpChips"></div>
+    <p class="hint" style="margin:0">Precios de venta en dólares. Tocá el precio o la equivalencia, cambialo y se guarda solo.</p></div>
+  <div class="list" id="lpList"></div>
+</main></section>
+
+<section id="vCompras" class="hide"><main>
+  <div class="subnav" data-subnav></div>
+  <div class="sec" style="margin-bottom:14px"><h2>REGISTRAR COMPRA</h2><form class="bd" id="fCompra" autocomplete="off">
+    <label>Producto *<input id="cProd" list="prodList" placeholder="Código o nombre"></label><div class="hintl" id="cHint"></div>
+    <div class="g2 keep"><label>Fecha<input type="date" id="cFec"></label><label>Cantidad *<input id="cCant" inputmode="decimal"></label></div>
+    <div class="g2 keep"><label>Precio unit. (USD)<input id="cPU" inputmode="decimal"></label><label>Total<input id="cTot" readonly tabindex="-1"></label></div>
+    <div class="g2"><label>Proveedor<input id="cProv" list="provList"></label><label>N° factura<input id="cFac"></label></div>
+    <label>Nota<input id="cNota"></label>
+    <div class="row2"><button class="btn" type="submit">Registrar compra</button><button class="btn ghost" type="button" data-newprod="compra">Producto nuevo</button></div>
+  </form></div>
+  <div class="tools"><input id="cq" type="search" placeholder="Buscar en compras…" aria-label="Buscar compras"></div>
+  <div class="list" id="cList"></div><div class="sumline" id="cSum"></div>
+</main></section>
+
+<section id="vVentas" class="hide"><main>
+  <div class="subnav" data-subnav></div>
+  <div class="sec" style="margin-bottom:14px"><h2>REGISTRAR VENTA</h2><form class="bd" id="fVenta" autocomplete="off">
+    <label>Producto *<input id="vtProd" list="prodList" placeholder="Código o nombre"></label><div class="hintl" id="vHint"></div>
+    <div class="g2 keep"><label>Fecha<input type="date" id="vFec"></label><label>Cantidad *<input id="vCant" inputmode="decimal"></label></div>
+    <div class="g2 keep"><label>Precio unit. (USD)<input id="vPU" inputmode="decimal" placeholder="a confirmar"></label><label>Total<input id="vTot" readonly tabindex="-1"></label></div>
+    <label>Cliente<input id="vCli" list="cliList"></label>
+    <label>Nota<input id="vNota"></label>
+    <button class="btn" type="submit">Registrar venta</button>
+    <p class="hintl" style="margin:0">Las ventas con remito se descuentan solas al generar el remito: no hace falta cargarlas acá.</p>
+  </form></div>
+  <div class="tools"><input id="vq" type="search" placeholder="Buscar en ventas…" aria-label="Buscar ventas"></div>
+  <div class="list" id="vtList"></div><div class="sumline" id="vtSum"></div>
+</main></section>
+
+<section id="vProd" class="hide"><main><div class="ed" id="pEd"></div></main><div class="bar" id="pBar"></div></section>
+
 <section id="vSet" class="hide"><main><div class="set" id="set"></div></main></section>
 
 <nav class="nav hide" id="nav">
   <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Cotizaciones</button>
   <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Remitos</button>
   <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg>Producción</button>
-  <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Ajustes</button>
+  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>Stock</button>
+  <button data-menu><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
 </nav>
+<div id="drawer" class="drw hide"><div class="drw-s" data-close></div><nav class="drw-p" aria-label="Menú principal">
+  <div class="drw-h"><img id="drwImg" alt=""><div><b>FERRO<i>X</i></b><small id="drwWho"></small></div><button class="drw-x" data-close aria-label="Cerrar menú">✕</button></div>
+  <small class="drw-g">DOCUMENTOS</small>
+  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Cotizaciones</span></button>
+  <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Remitos</span></button>
+  <small class="drw-g">TALLER</small>
+  <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span>Producción</span></button>
+  <small class="drw-g">STOCK</small>
+  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg><span>Stock</span></button>
+  <button data-tab="precios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Lista de precios</span></button>
+  <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h2l2.4 11h10L21 7H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M14 8v5M11.5 10.5h5"/></svg><span>Compras</span></button>
+  <button data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l4-4 3 3 6-6"/><path d="M15 8h5v5"/></svg><span>Ventas</span></button>
+  <small class="drw-g">GENERAL</small>
+  <button data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span>Ajustes</span></button>
+  <button class="drw-out" data-logout>Cerrar sesión</button>
+</nav></div>
+<datalist id="prodList"></datalist><datalist id="provList"></datalist><datalist id="cliList"></datalist>
+<datalist id="unidades"><option>unidades</option><option>piezas</option><option>paquetes</option><option>kg</option><option>metros</option><option>chapas</option></datalist>
 
 <style>
 .scrim{position:fixed;inset:0;z-index:50;background:#000b;display:grid;place-items:end center;padding:16px}
@@ -218,9 +337,9 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso' };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
 
-$('#hexImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
+$('#hexImg').src = window.FERROX_HEX; $('#drwImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
 
 function loadScript(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
 
@@ -239,8 +358,9 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !(view === '#vList' || view === '#vSet' || view === '#vJobs'));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas'].includes(view));
+  $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); closeMenu();
   scrollTo(0, 0);
 }
 function errMsg(e) {
@@ -265,10 +385,13 @@ async function boot() {
   S.store.onAuth(me => {
     S.unsubs.forEach(u => u && u()); S.unsubs = [];
     S.me = me; $('#whoName').textContent = me ? me.name : '';
-    if (!me) { S.ed = null; show('#vLogin'); return; }
+    if (!me) { S.ed = null; S.pe = null; show('#vLogin'); return; }
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
+    $('#drwWho').textContent = me.name;
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -290,16 +413,35 @@ function onList(col, docs) {
   S.seen[col] = Object.fromEntries(docs.map(d => [d.id, d.version]));
   S.lists[col] = docs;
   if (S.tab === col && !$('#vList').classList.contains('hide')) renderList(flash);
+  if (flash.size && $('#vEdit').classList.contains('hide')) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
+}
+function markNav(tab) {
+  document.querySelectorAll('#nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab || (b.dataset.tab === 'stock' && !!STOCK_TABS[tab])));
+  const mb = $('#nav [data-menu]'); if (mb) mb.classList.toggle('on', tab === 'ajustes');
+  document.querySelectorAll('#drawer [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+}
+function openMenu() { $('#drawer').classList.remove('hide'); }
+function closeMenu() { $('#drawer').classList.add('hide'); }
+$('#menuBtn').addEventListener('click', openMenu);
+$('#drawer').addEventListener('click', e => {
+  if (e.target.closest('[data-close]')) { closeMenu(); return; }
+  if (e.target.closest('[data-logout]')) { closeMenu(); guardLeave(() => S.store.logout()); return; }
+  const b = e.target.closest('[data-tab]'); if (b) { closeMenu(); guardLeave(() => openTab(b.dataset.tab)); }
+});
+async function guardLeave(fn) {
+  if (S.pe && S.pe.dirty && !$('#vProd').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios del producto que no guardaste.', 'Salir sin guardar', true))) return;
+  if (S.ed && S.ed.dirty && !$('#vEdit').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar', true))) return;
+  fn();
 }
 function openTab(tab) {
-  S.tab = tab; S.ed = null; stopDocWatch();
-  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);
+  if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
   $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito';
   renderChips(); renderList(); show('#vList');
 }
-document.querySelectorAll('.nav button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+$('#nav').addEventListener('click', e => { if (e.target.closest('[data-menu]')) { openMenu(); return; } const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
 function renderChips() {
   const opts = [['todas', 'Todas'], ['mias', 'Mías'], ...(S.tab === 'cotizaciones' ? ESTADOS.map(x => [x, x]) : []), ['eliminadas', 'Eliminadas']];
   if (!opts.some(o => o[0] === S.filter)) S.filter = 'todas';
@@ -440,14 +582,16 @@ function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones';
   const box = $('#items'); if (!box) return;
   if (isCot) {
-    box.innerHTML = d.items.map((it, i) => `<div class="it"><span class="tag">Ítem ${String(i + 1).padStart(2, '0')}</span>${d.items.length > 1 ? `<button class="rm" data-rm="${i}">✕ Quitar</button>` : ''}
+    box.innerHTML = d.items.map((it, i) => `<div class="it"><span class="tag">Ítem ${String(i + 1).padStart(2, '0')}${it.productoId ? ' · STOCK' : ''}</span>${d.items.length > 1 ? `<button class="rm" data-rm="${i}">✕ Quitar</button>` : ''}
       ${inp('Descripción del servicio', `items.${i}.desc`)}
       <div class="g2 keep">${inp('Material', `items.${i}.material`)}${inp('Unidad', `items.${i}.unidad`)}</div>
       <div class="g2 keep">${inp('Cantidad', `items.${i}.cantidad`, 'inputmode="decimal"')}${inp(`P. Unit. (${d.moneda === 'USD' ? 'US$' : '$'})`, `items.${i}.precio`, 'inputmode="decimal"')}</div>
-      <div class="sub" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</div></div>`).join('') + '<button class="add" data-add>+ Agregar servicio</button>';
+      <div class="sub" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</div></div>`).join('') + '<div class="row2"><button class="add" data-add style="flex:1">+ Agregar servicio</button><button class="add" data-pick style="flex:1">+ Desde stock</button></div>';
   } else {
-    box.innerHTML = d.items.map((it, i) => `<div class="ri">${inp('Ítem', `items.${i}.item`)}${inp('Descripción del producto', `items.${i}.desc`)}${inp('Cantidad', `items.${i}.cant`)}
-      ${d.items.length > 1 ? `<button class="x" data-rm="${i}">✕ Quitar ítem</button>` : ''}</div>`).join('') + '<button class="add" data-add>+ Agregar ítem</button>';
+    box.innerHTML = d.items.map((it, i) => { const p = it.productoId && prodById(it.productoId);
+      return `<div class="ri">${inp('Ítem', `items.${i}.item`)}${inp(it.productoId ? 'Producto (de stock)' : 'Descripción del producto', `items.${i}.desc`)}${it.productoId ? `<label>Cant. ${esc(it.unidad || '')}<input data-p="items.${i}.qty" inputmode="decimal" value="${esc(it.qty ?? '')}"></label>` : inp('Cantidad', `items.${i}.cant`)}
+      ${it.productoId ? `<div class="hintl" style="grid-column:1/-1;margin:0">Sale del stock${p ? ` · hay <b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b>` : ''}</div>` : ''}
+      ${d.items.length > 1 ? `<button class="x" data-rm="${i}">✕ Quitar ítem</button>` : ''}</div>`; }).join('') + '<div class="row2"><button class="add" data-add style="flex:1">+ Agregar ítem</button><button class="add" data-pick style="flex:1">+ Desde stock</button></div>';
   }
 }
 function renderTotals() {
@@ -459,8 +603,12 @@ function renderTotals() {
     <div><span>Descuento / Ajuste:</span><input data-p="descuento" inputmode="decimal" value="${esc(d.descuento ?? 0)}" aria-label="Descuento"></div>
     <div><span>IVA</span><div class="seg" role="group" aria-label="IVA"><button data-iva="1">Con IVA</button><button data-iva="0">Sin IVA</button></div></div>
     <div><span data-ivalbl></span><span data-t="iva"></span></div>
-    <div class="tt"><span data-totlbl></span><span data-t="total"></span></div>`;
+    <div class="tt"><span data-totlbl></span><span data-t="total"></span></div>
+    <div class="costrow" data-cost></div>`;
   }
+  const qc = HL.quoteCost(d), cr = box.querySelector('[data-cost]');
+  cr.innerHTML = qc ? `<span>Productos de stock: costo ${esc(HL.money(qc.costo, d.moneda))}</span><span>ganancia ${esc(HL.money(qc.ganancia, d.moneda))}${qc.margen == null ? '' : ` (${esc(HL.fmtQty(Math.round(qc.margen)))} %)`}</span>` : '';
+  cr.classList.toggle('hide', !qc);
   box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
   box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
   box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%):` : 'Precios sin IVA';
@@ -477,6 +625,7 @@ function renderLive() {
 $('#ed').addEventListener('input', e => {
   const p = e.target.dataset.p; if (!p || !S.ed) return;
   setPath(S.ed.data, p, e.target.value); S.ed.dirty = true;
+  const mq = /^items\.(\d+)\.qty$/.exec(p); if (mq) { const it = S.ed.data.items[+mq[1]]; it.qty = HL.num(e.target.value); it.cant = `${qtyFmt(it.qty)} ${it.unidad || ''}`.trim(); }
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
   if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
@@ -493,35 +642,47 @@ $('#ed').addEventListener('click', e => {
     S.ed.dirty = true; renderItems(); renderTotals();
     const all = document.querySelectorAll('#items [data-p$=".desc"]'); all[all.length - 1] && all[all.length - 1].focus(); return;
   }
+  if (e.target.closest('[data-pick]')) { stockPicker(); return; }
   const rm = e.target.closest('[data-rm]');
   if (rm) { d.items.splice(+rm.dataset.rm, 1); S.ed.dirty = true; renderItems(); renderTotals(); return; }
   const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act);
 });
 $('#edBar').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act); });
 
-function offerJob(id, numero) {
-  if (jobOfQuote(id)) return;
-  const q = Object.assign({}, S.ed && S.ed.data, { id, numero });
-  setTimeout(() => jobDialog(null, q), 400);
+// Cotización aceptada: primero el seguimiento (si no tiene), después ofrecer el remito
+function afterAccepted(q) {
+  const go = () => setTimeout(offerRemito, 300);
+  if (jobOfQuote(q.id)) { go(); return; }
+  setTimeout(() => jobDialog(null, q, go), 400);
+}
+async function offerRemito() {
+  const ed = S.ed; if (!ed || !ed.id) return; const linked = (ed.data.items || []).filter(it => it.productoId).length;
+  const yaHay = S.lists.remitos.some(r => r.cotId === ed.id && !r.deleted);
+  if (await confirmBox('Cotización aceptada', (yaHay ? 'Esta cotización ya tiene un remito. ' : '') + '¿Generar el remito ahora?' + (linked ? (linked === 1 ? ' El producto de stock se descuenta al generarlo.' : ` Los ${linked} productos de stock se descuentan al generarlo.`) : ''), 'Generar remito')) setTimeout(() => act('rem'), 300);
 }
 async function save(accion) {
   const ed = S.ed; if (!ed || ed.saving) return false;
   const errs = ed.col === 'cotizaciones' ? HL.validateQuote(ed.data) : HL.validateRemito(ed.data);
   if (errs.length) { toast(errs[0]); return false; }
+  if (ed.col === 'remitos') {
+    const falt = HL.shortages(ed.data.deleted ? null : ed.data, ed.id ? ed.orig : null, S.products);
+    if (falt.length && !(await confirmBox('Stock insuficiente', falt.map(f => `${f.nombre}: hay ${qtyFmt(f.hay)}, salen ${qtyFmt(f.sale)}`).join(' · ') + '. Si lo guardás, el stock queda negativo.', 'Guardar igual', true))) return false;
+  }
+  const snap = clone(ed.data);
   const askJob = ed.col === 'cotizaciones' && ed.data.estado === 'Aceptada' && (ed.orig ? ed.orig.estado : '') !== 'Aceptada' && !ed.data.deleted;
   ed.saving = true; setBarBusy(true);
   try {
     if (!ed.id) {
       const r = await S.store.create(ed.col, ed.data);
       toast(`${ed.col === 'cotizaciones' ? HL.cotLabel(r.numero) : 'Remito ' + HL.remLabel(r.numero)} generado`);
-      ed.saving = false; openEditor(ed.col, r.id); if (askJob) offerJob(r.id, r.numero); return true;
+      ed.saving = false; openEditor(ed.col, r.id); if (askJob) afterAccepted(Object.assign(snap, { id: r.id, numero: r.numero })); return true;
     }
     try { await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); }
     catch (e) {
       if (e.code !== 'conflict' || !absorbRemote(e.current)) throw e;
       await S.store.update(ed.col, ed.id, ed.data, ed.base, accion); // fusión limpia: reintento
     }
-    ed.orig = clone(ed.data); ed.dirty = false; ed.base += 1; ed.remote = null; renderLive(); toast('Guardado'); if (askJob) offerJob(ed.id, ed.orig.numero); return true;
+    ed.orig = clone(ed.data); ed.dirty = false; ed.base += 1; ed.remote = null; renderLive(); toast('Guardado'); if (askJob) afterAccepted(Object.assign(snap, { id: ed.id, numero: ed.orig.numero })); return true;
   } catch (e) {
     if (e.code === 'conflict') { if (!ed.remote) absorbRemote(e.current); toast(`${e.current.updatedByName} guardó antes que vos: revisá los campos marcados`); }
     else toast(errMsg(e));
@@ -545,13 +706,13 @@ async function act(a) {
   if (a === 'rem') {
     if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
     const q = Object.assign({}, S.ed.data, { id: S.ed.id });
-    S.tab = 'remitos'; document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'remitos'));
+    S.tab = 'remitos'; markNav('remitos');
     openEditor('remitos', null, HL.remitoFromQuote(q, HL.todayISO())); S.ed.dirty = true;
     toast('Remito precargado desde ' + HL.cotLabel(q.numero)); return;
   }
   if (a === 'dup') {
     const c = JSON.parse(JSON.stringify(ed.data));
-    ['id', 'numero', 'version', 'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'updatedBy', 'updatedByName', '_pending'].forEach(k => delete c[k]);
+    ['id', 'numero', 'version', 'createdAt', 'createdBy', 'createdByName', 'updatedAt', 'updatedBy', 'updatedByName', '_pending', 'historica', 'importada', 'pdfUrl', 'totalHist'].forEach(k => delete c[k]);
     c.estado = 'Pendiente'; c.deleted = false; openEditor('cotizaciones', null, c); S.ed.dirty = true; toast('Copia lista: tocá Generar para numerarla'); return;
   }
   if (a === 'del') { if (await confirmBox('¿Eliminar?', 'Va a la lista “Eliminadas” y se puede restaurar. El número no se reutiliza.', 'Eliminar', true)) { ed.data.deleted = true; if (await save('Eliminó')) openTab(ed.col); else ed.data.deleted = false; } return; }
@@ -591,6 +752,10 @@ function renderSettings() {
       <label>Remito (emisor)<textarea id="sEmi">${esc(c.emisor)}</textarea></label>
       <label>Cotización<textarea id="sPie">${esc(c.pieCot)}</textarea></label>
       <button class="btn" id="sSave">Guardar ajustes</button><div class="ok" id="sOk"></div></div></div>
+    <div class="sec"><h2>STOCK</h2><div class="bd">${S.products.length
+      ? `<p>Hay <b>${S.products.length}</b> productos cargados. Compras, ventas y precios se manejan desde el menú Stock.</p>`
+      : '<p>Importá tu planilla de control de stock (.xlsx con las hojas Stock, Lista de Precios, Compras y Ventas). Se carga una sola vez para empezar.</p>'}
+      <input type="file" id="xImp" accept=".xlsx,.xlsm,.xls" hidden><button class="btn ${S.products.length ? 'ghost' : ''}" id="xBtn" ${S.products.length ? 'disabled' : ''}>Importar planilla de stock…</button><div class="ok" id="xMsg"></div></div></div>
     <div class="sec"><h2>MI CUENTA</h2><div class="bd"><p>Ingresaste como <b>${esc(S.me.name)}</b>${demo ? ' (demo)' : ''}.</p>
       ${demo ? '<button class="btn ghost" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="g2"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label></div><button class="btn ghost" id="pBtn">Cambiar contraseña</button>`}
       <div class="err" id="pErr"></div>
@@ -606,6 +771,23 @@ function renderSettings() {
     catch (e) { toast(errMsg(e)); }
   };
   $('#sOut').onclick = () => S.store.logout();
+  $('#xBtn').onclick = () => $('#xImp').click();
+  $('#xImp').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; const msg = $('#xMsg');
+    try {
+      msg.textContent = 'Leyendo planilla…';
+      if (!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), sheets = {};
+      wb.SheetNames.forEach(n => { sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }); });
+      const book = HL.parseStockBook(sheets);
+      if (!book.productos.length) { msg.textContent = 'No encontré productos: ¿es la planilla de stock?'; return; }
+      const tot = book.productos.reduce((a, p) => a + p.stock, 0), val = book.productos.reduce((a, p) => a + Math.max(0, p.stock) * p.costo, 0);
+      if (!(await confirmBox('Importar planilla', `${book.productos.length} productos, ${book.compras.length} compras y ${book.ventas.length} ventas. Stock total ${qtyFmt(tot)} unidades (valor ${usd(val)}). ¿Importar?`, 'Importar'))) { msg.textContent = ''; return; }
+      msg.textContent = 'Importando…';
+      const n = await S.store.importStock(book, (a, b) => { msg.textContent = `Importando… ${Math.round(a / b * 100)} %`; });
+      msg.textContent = ''; toast(`${n} productos importados`); openTab('stock');
+    } catch (err) { msg.textContent = errMsg(err); }
+  };
   if (demo) $('#sReset').onclick = async () => { if (await confirmBox('¿Restablecer demo?', 'Se borran los datos de prueba de este navegador.', 'Restablecer', true)) { S.store.resetDemo(); S.seen = {}; toast('Demo restablecida'); } };
   else $('#pBtn').onclick = async () => {
     const n = $('#pNew').value; $('#pErr').textContent = '';
@@ -659,7 +841,7 @@ function jobDialog(job, quote, after) {
     <label>Entrega<select id="jEnt">${ENTREGAS.map(x => `<option ${(job ? job.entrega : 'Retira en planta') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     <label>Nota<input id="jNota" value="${esc(job ? job.nota : '')}"></label>
     <p>¿Qué etapas lleva?</p>
-    <div class="ckm">${HL.STAGES.map(([k, l]) => `<label><input type="checkbox" data-on="${k}" ${chk(k) ? 'checked' : ''} ${HL.OPTIONAL_STAGES.includes(k) ? '' : 'disabled'}>${esc(l)}</label>`).join('')}</div>
+    <div class="ckm">${HL.STAGES.map(([k, l]) => `<label><input type="checkbox" data-on="${k}" ${chk(k) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>
     <div class="err" id="jErr"></div>
     <div class="acts"><button class="btn" data-ok>${isNew ? 'Crear seguimiento' : 'Guardar'}</button>${!isNew ? `<button class="btn ghost" data-arch>${job.deleted ? 'Restaurar' : 'Archivar'}</button>` : ''}<button class="btn ghost" data-no>${quote ? 'Ahora no' : 'Cancelar'}</button></div>`, (d, close) => {
       const fin = () => { close(); after && after(); if (!$('#vJobs').classList.contains('hide')) renderJobs(); };
@@ -672,6 +854,7 @@ function jobDialog(job, quote, after) {
         const on = {}; d.querySelectorAll('[data-on]').forEach(c => { on[c.dataset.on] = c.checked; });
         const base = { cliente: d.querySelector('#jCli').value.trim(), titulo: d.querySelector('#jTit').value.trim(), entrega: d.querySelector('#jEnt').value, nota: d.querySelector('#jNota').value.trim() };
         if (!base.cliente && !base.titulo) { d.querySelector('#jErr').textContent = 'Poné al menos el cliente o el trabajo'; return; }
+        if (!Object.values(on).some(Boolean)) { d.querySelector('#jErr').textContent = 'Tildá al menos una etapa'; return; }
         try {
           if (isNew) { const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null; await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Seguimiento creado'); }
           else { await S.store.updateJob(job.id, base); for (const k of HL.OPTIONAL_STAGES) if (!!(job.etapas[k] && job.etapas[k].on) !== on[k]) await S.store.setStage(job.id, k, { on: on[k] }); toast('Guardado'); }
@@ -681,15 +864,336 @@ function jobDialog(job, quote, after) {
     });
 }
 
+/* ---------- Stock (Stock · Lista de precios · Compras · Ventas) ---------- */
+const STOCK_TABS = { stock: '#vStock', precios: '#vPrecios', compras: '#vCompras', ventas: '#vVentas' };
+const usd = n => HL.money(n, 'USD');
+const qtyFmt = n => HL.fmtQty(HL.round2(n));
+const prodById = id => S.products.find(p => p.id === id);
+const prodKey = p => `${p.codigo} · ${p.nombre}`;
+function prodFromInput(v) {
+  v = String(v || '').trim(); if (!v) return null;
+  const cod = v.split(' · ')[0].trim().toLowerCase();
+  return S.products.find(p => String(p.codigo).toLowerCase() === cod) || S.products.find(p => p.nombre.toLowerCase() === v.toLowerCase())
+    || S.products.find(p => prodKey(p).toLowerCase() === v.toLowerCase()) || null;
+}
+const visible = sel => !$(sel).classList.contains('hide');
+const movDate = m => m.fecha ? HL.fmtDate(m.fecha) : (m.fechaTxt || new Date(m.at).toLocaleDateString('es-AR'));
+const movSort = (a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (b.at || 0) - (a.at || 0);
+const isLow = p => HL.num(p.stockMin) > 0 && HL.num(p.stock) <= HL.num(p.stockMin);
+const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+
+function onProducts(ps) {
+  S.products = ps;
+  $('#prodList').innerHTML = ps.filter(p => p.activo !== false).map(p => `<option value="${esc(prodKey(p))}">${esc((p.equiv ? p.equiv + ' · ' : '') + 'stock ' + qtyFmt(p.stock))}</option>`).join('');
+  refreshStockViews();
+}
+function onMovs(ms) {
+  S.movs = ms;
+  $('#provList').innerHTML = uniq(ms.map(m => m.proveedor)).map(x => `<option value="${esc(x)}">`).join('');
+  $('#cliList').innerHTML = uniq([...ms.map(m => m.cliente), ...S.lists.cotizaciones.map(d => d.cliente && d.cliente.razon)]).map(x => `<option value="${esc(x)}">`).join('');
+  refreshStockViews();
+}
+function refreshStockViews() {
+  if ($('#modal').innerHTML && $('#modal .pick')) return; // no tocar mientras elige del stock
+  if (visible('#vStock')) renderStock();
+  if (visible('#vPrecios') && !(document.activeElement && document.activeElement.closest('#lpList'))) renderPrecios();
+  if (visible('#vCompras')) renderMovList('compra');
+  if (visible('#vVentas')) renderMovList('venta');
+  if (visible('#vProd') && S.pe) renderProduct(true);
+  if (visible('#vEdit') && S.ed && S.ed.col === 'remitos' && !(document.activeElement && document.activeElement.closest('#items'))) renderItems();
+}
+function openStockTab(tab) {
+  document.querySelectorAll('[data-subnav]').forEach(n => { n.innerHTML = [['stock', 'Stock'], ['precios', 'Lista de precios'], ['compras', 'Compras'], ['ventas', 'Ventas']].map(([k, l]) => `<button class="chip ${k === tab ? 'on' : ''}" data-tabgo="${k}">${l}</button>`).join(''); });
+  if (tab === 'stock') renderStock();
+  if (tab === 'precios') renderPrecios();
+  if (tab === 'compras') { if (!$('#cFec').value) $('#cFec').value = HL.todayISO(); renderMovList('compra'); }
+  if (tab === 'ventas') { if (!$('#vFec').value) $('#vFec').value = HL.todayISO(); renderMovList('venta'); }
+  show(STOCK_TABS[tab]);
+}
+
+/* ---- Stock ---- */
+const sval = (p, k) => k === 'valor' ? Math.max(0, HL.num(p.stock)) * HL.num(p.costo) : k === 'codigo' ? String(p.codigo) : k === 'nombre' ? p.nombre.toLowerCase() : HL.num(p[k]);
+function renderStock() {
+  const all = S.products.filter(p => p.activo !== false);
+  const sinStock = all.filter(p => HL.num(p.stock) <= 0), bajos = all.filter(p => HL.num(p.stock) > 0 && isLow(p));
+  const valor = all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0);
+  $('#stTiles').innerHTML = `<div class="tile"><small>Productos</small><b>${all.length}</b><span>${S.movs.filter(m => !m.anulado).length} movimientos</span></div>
+    <div class="tile"><small>Unidades en stock</small><b>${esc(qtyFmt(all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)), 0)))}</b><span>todos los productos</span></div>
+    <div class="tile"><small>Valor del stock</small><b>${esc(usd(valor))}</b><span>a costo promedio</span></div>
+    <button class="tile ${sinStock.length ? 'warn' : ''}" data-sf="sin"><small>Sin stock / bajo mínimo</small><b>${sinStock.length} / ${bajos.length}</b><span>tocá para ver cuáles</span></button>`;
+  $('#sChips').innerHTML = [['todos', 'Todos'], ['con', 'Con stock'], ['sin', 'Sin stock'], ['bajo', 'Bajo mínimo'], ['inactivos', 'Archivados']].map(([k, l]) => `<button class="chip ${S.sFilter === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('');
+  const q = S.sq.trim().toLowerCase();
+  let rows = (S.sFilter === 'inactivos' ? S.products.filter(p => p.activo === false) : all).filter(p => {
+    if (S.sFilter === 'con') return HL.num(p.stock) > 0; if (S.sFilter === 'sin') return HL.num(p.stock) <= 0; if (S.sFilter === 'bajo') return isLow(p);
+    return true;
+  }).filter(p => !q || [p.codigo, p.nombre, p.equiv, p.notas].some(x => String(x || '').toLowerCase().includes(q)));
+  const { k, dir } = S.ssort;
+  rows = rows.slice().sort((a, b) => { const x = sval(a, k), y = sval(b, k); return (k === 'codigo' ? String(x).localeCompare(String(y), 'es', { numeric: true }) : (x > y ? 1 : x < y ? -1 : 0)) * dir; });
+  $('#sList').innerHTML = rows.map(p => {
+    const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'lowt' : '';
+    return `<button class="pc ${st <= 0 ? 'zero' : ''}" data-pid="${esc(p.id)}"><span class="nm"><b><span class="cod">${esc(p.codigo)}</span>${esc(p.nombre)}</b><small>${esc(p.equiv || p.unidad || '')}</small></span>
+      <span class="sq ${cls}"><b>${esc(qtyFmt(st))}${isLow(p) && st > 0 ? ' ⚠' : ''}</b><small>en stock</small></span>
+      <span class="mt">Compras ${esc(qtyFmt(p.comprasCant))} · Ventas ${esc(qtyFmt(p.ventasCant))} · costo ${esc(usd(p.costo))} · valor ${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</span></button>`;
+  }).join('') || `<div class="empty">${S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con “+ Producto” o importá tu planilla desde Ajustes.'}</div>`;
+  $('#sSum').innerHTML = rows.length ? `${rows.length} productos · <b>${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</b> unidades · <b>${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</b>` : '';
+  $('#sSort').value = `${k}|${dir}`;
+}
+$('#vStock').addEventListener('click', e => {
+  const f = e.target.closest('[data-sf]'); if (f) { S.sFilter = f.dataset.sf; renderStock(); return; }
+  const r = e.target.closest('[data-pid]'); if (r) openProduct(r.dataset.pid);
+});
+$('#sq').addEventListener('input', e => { S.sq = e.target.value; renderStock(); });
+$('#sSort').addEventListener('change', e => { const [k, d] = e.target.value.split('|'); S.ssort = { k, dir: +d }; renderStock(); });
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tabgo]'); if (t) { guardLeave(() => openTab(t.dataset.tabgo)); return; }
+  const g = e.target.closest('[data-go]');
+  if (g) {
+    const go = () => {
+      openTab(g.dataset.go); const p = g.dataset.pid && prodById(g.dataset.pid);
+      if (g.dataset.go === 'compras') { $('#cProd').value = p ? prodKey(p) : ''; syncCompraHint(); } else { $('#vtProd').value = p ? prodKey(p) : ''; $('#vPU').value = ''; syncVentaHint(); }
+      setTimeout(() => $(g.dataset.go === 'compras' ? '#cCant' : '#vCant').focus(), 60);
+    };
+    guardLeave(go); return;
+  }
+  const n = e.target.closest('[data-newprod]'); if (n) { newProductDialog(n.dataset.newprod === 'compra'); return; }
+  const v = e.target.closest('[data-void]'); if (v) { voidMov(v.dataset.void); return; }
+  const rr = e.target.closest('[data-rem]'); if (rr) { const d = S.lists.remitos.find(x => x.id === rr.dataset.rem); if (d) { S.tab = 'remitos'; markNav('remitos'); openEditor('remitos', d.id); } else toast('Ese remito ya no está'); }
+});
+
+/* ---- Lista de precios ---- */
+function renderPrecios() {
+  const q = String($('#lpq').value || '').trim().toLowerCase(), f = S.lpFilter || 'todos';
+  $('#lpChips').innerHTML = [['todos', 'Todos'], ['con', 'Con precio'], ['sin', 'Sin precio']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-lpf="${k}">${l}</button>`).join('');
+  const rows = S.products.filter(p => p.activo !== false).filter(p => f === 'con' ? HL.num(p.precio) > 0 : f === 'sin' ? !(HL.num(p.precio) > 0) : true)
+    .filter(p => !q || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(q)))
+    .sort((a, b) => (HL.num(b.precio) > 0) - (HL.num(a.precio) > 0) || String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true }));
+  $('#lpList').innerHTML = rows.map(p => {
+    const pr = HL.num(p.precio), c = HL.num(p.costo), m = HL.margin(c, pr);
+    return `<div class="pr" data-pid="${esc(p.id)}"><div class="l1"><span class="cod">${esc(p.codigo)}</span><b>${esc(p.nombre)}</b></div>
+      <div class="g2 keep"><label>Precio venta (USD/u)<input data-lp="precio" inputmode="decimal" value="${pr > 0 ? esc(String(pr).replace('.', ',')) : ''}" placeholder="sin precio"></label>
+        <label>Equivalencia<input data-lp="equiv" value="${esc(p.equiv || '')}" placeholder="—"></label></div>
+      <div class="l2"><span>Costo ${esc(usd(c))}</span><span>Ganancia ${pr > 0 ? esc(usd(pr - c)) : '—'}</span><span class="${m != null && m < 0 ? 'low' : ''}">Margen ${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</span><span>${p.precioFecha ? 'Act. ' + esc(p.precioFecha) : ''}</span></div></div>`;
+  }).join('') || '<div class="empty">Sin productos.</div>';
+}
+$('#lpq').addEventListener('input', renderPrecios);
+$('#vPrecios').addEventListener('click', e => { const f = e.target.closest('[data-lpf]'); if (f) { S.lpFilter = f.dataset.lpf; renderPrecios(); } });
+$('#lpList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
+$('#lpList').addEventListener('change', async e => {
+  const inpt = e.target.closest('[data-lp]'); if (!inpt) return; const p = prodById(inpt.closest('[data-pid]').dataset.pid); if (!p) return;
+  const k = inpt.dataset.lp, patch = {};
+  if (k === 'precio') { const v = HL.num(inpt.value); if (v < 0) { toast('El precio no puede ser negativo'); return; } patch.precio = v; patch.precioFecha = new Date().toLocaleDateString('es-AR'); }
+  else patch.equiv = inpt.value.trim();
+  try { await S.store.updateProduct(p.id, patch, null); toast(k === 'precio' ? `Precio de ${p.nombre} actualizado` : 'Equivalencia guardada'); } catch (err) { toast(errMsg(err)); }
+  if (!(document.activeElement && document.activeElement.closest('#lpList'))) renderPrecios();
+});
+
+/* ---- Compras / Ventas ---- */
+function renderMovList(tipo) {
+  const isC = tipo === 'compra', q = String($(isC ? '#cq' : '#vq').value || '').trim().toLowerCase();
+  const rows = S.movs.filter(m => m.tipo === tipo).filter(m => !q || [m.nombre, m.codigo, m.proveedor, m.factura, m.cliente, m.nota, m.refLabel].some(x => String(x || '').toLowerCase().includes(q))).sort(movSort);
+  const tot = m => m.precioUnit == null ? null : HL.num(m.cantidad) * HL.num(m.precioUnit);
+  const shown = rows.slice(0, 300);
+  $(isC ? '#cList' : '#vtList').innerHTML = shown.map(m => `<div class="mv ${m.anulado ? 'anul' : ''}"><span class="nm"><span class="cod">${esc(m.codigo)}</span>${esc(m.nombre)}</span>
+    <span class="q ${isC ? 'in' : 'out'}">${isC ? '+' : '−'}${esc(qtyFmt(m.cantidad))}</span>
+    <span class="mt"><span>${esc(movDate(m))}</span><span>${m.precioUnit == null ? 'precio a confirmar' : esc(usd(m.precioUnit)) + '/u · ' + esc(usd(tot(m)))}</span>
+      ${isC ? `${m.proveedor ? `<span>${esc(m.proveedor)}</span>` : ''}${m.factura ? `<span>Fact. ${esc(m.factura)}</span>` : ''}` : (m.cliente ? `<span>${esc(m.cliente)}</span>` : '')}
+      ${m.ref ? `<span class="reflink" data-rem="${esc(m.ref)}">${esc(m.refLabel || 'Remito')}</span>` : ''}${m.nota && !(m.ref && m.nota === m.refLabel) ? `<span>${esc(m.nota)}</span>` : ''}
+      <span>${esc(m.importado ? 'planilla' : m.byName || '')}</span>
+      ${m.anulado ? `<span>anulado${m.anuladoByName ? ' por ' + esc(m.anuladoByName) : ''}</span>` : m.ref ? '' : `<button class="xb" data-void="${esc(m.id)}">Anular</button>`}</span></div>`).join('')
+    || `<div class="empty">Sin ${isC ? 'compras' : 'ventas'} registradas.</div>`;
+  const ok = rows.filter(m => !m.anulado);
+  $(isC ? '#cSum' : '#vtSum').innerHTML = (ok.length ? `${ok.length} ${isC ? 'compras' : 'ventas'} · <b>${esc(qtyFmt(ok.reduce((a, m) => a + HL.num(m.cantidad), 0)))}</b> unidades · <b>${esc(usd(ok.reduce((a, m) => a + (tot(m) || 0), 0)))}</b>` : '')
+    + (rows.length > shown.length ? `<br>Mostrando los ${shown.length} más recientes: usá el buscador para ver otros.` : '');
+}
+$('#cq').addEventListener('input', () => renderMovList('compra')); $('#vq').addEventListener('input', () => renderMovList('venta'));
+async function voidMov(id) {
+  const m = S.movs.find(x => x.id === id); if (!m) return;
+  if (!(await confirmBox('¿Anular este movimiento?', `${m.tipo === 'compra' ? 'Compra' : m.tipo === 'venta' ? 'Venta' : 'Ajuste'} de ${qtyFmt(m.cantidad)} × ${m.nombre}. El stock se corrige y el registro queda tachado.`, 'Anular', true))) return;
+  try { await S.store.voidMovement(id); toast('Movimiento anulado'); } catch (e) { toast(errMsg(e)); }
+}
+const calcTot = (a, b, out) => { const c = HL.num($(a).value), p = $(b).value.trim() === '' ? null : HL.num($(b).value); $(out).value = p == null || !c ? '' : usd(c * p); };
+function syncCompraHint() {
+  const p = prodFromInput($('#cProd').value);
+  $('#cHint').textContent = p ? `Stock actual: ${qtyFmt(p.stock)} · costo promedio ${usd(p.costo)}` : '';
+  calcTot('#cCant', '#cPU', '#cTot');
+}
+function syncVentaHint() {
+  const p = prodFromInput($('#vtProd').value);
+  $('#vHint').innerHTML = p ? `Disponible: <b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b> · lista ${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'} · costo ${esc(usd(p.costo))}` : '';
+  if (p && !$('#vPU').value && HL.num(p.precio) > 0) $('#vPU').value = String(p.precio).replace('.', ',');
+  calcTot('#vCant', '#vPU', '#vTot');
+}
+$('#fCompra').addEventListener('input', syncCompraHint);
+$('#fVenta').addEventListener('input', e => { if (e.target.id === 'vtProd') $('#vPU').value = ''; syncVentaHint(); });
+$('#fCompra').addEventListener('submit', async e => {
+  e.preventDefault(); const p = prodFromInput($('#cProd').value), cant = HL.num($('#cCant').value);
+  if (!p) { toast('Elegí un producto de la lista (o creá uno nuevo)'); $('#cProd').focus(); return; }
+  if (!(cant > 0)) { toast('La cantidad tiene que ser mayor a 0'); $('#cCant').focus(); return; }
+  const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    await S.store.addMovement(p.id, { tipo: 'compra', fecha: $('#cFec').value || HL.todayISO(), cantidad: cant, precioUnit: HL.num($('#cPU').value), proveedor: $('#cProv').value.trim(), factura: $('#cFac').value.trim(), nota: $('#cNota').value.trim() });
+    toast(`Compra registrada: +${qtyFmt(cant)} ${p.nombre}`);
+    ['#cProd', '#cCant', '#cPU', '#cTot', '#cNota'].forEach(s => { $(s).value = ''; }); $('#cHint').textContent = '';
+  } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; }
+});
+$('#fVenta').addEventListener('submit', async e => {
+  e.preventDefault(); const p = prodFromInput($('#vtProd').value), cant = HL.num($('#vCant').value);
+  if (!p) { toast('Elegí un producto de la lista'); $('#vtProd').focus(); return; }
+  if (!(cant > 0)) { toast('La cantidad tiene que ser mayor a 0'); $('#vCant').focus(); return; }
+  if (cant > HL.num(p.stock) && !(await confirmBox('Stock insuficiente', `Hay ${qtyFmt(p.stock)} de ${p.nombre} y estás vendiendo ${qtyFmt(cant)}. El stock va a quedar negativo.`, 'Registrar igual', true))) return;
+  const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    await S.store.addMovement(p.id, { tipo: 'venta', fecha: $('#vFec').value || HL.todayISO(), cantidad: cant, precioUnit: $('#vPU').value.trim() === '' ? null : HL.num($('#vPU').value), cliente: $('#vCli').value.trim(), nota: $('#vNota').value.trim() });
+    toast(`Venta registrada: −${qtyFmt(cant)} ${p.nombre}`);
+    ['#vtProd', '#vCant', '#vPU', '#vTot', '#vNota'].forEach(s => { $(s).value = ''; }); $('#vHint').textContent = '';
+  } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; }
+});
+
+/* ---- Producto nuevo ---- */
+function newProductDialog(fromCompra) {
+  modal(`<h3>Producto nuevo</h3><p>El código se asigna solo si lo dejás vacío. El stock entra con las compras.</p>
+    <label>Nombre *<input id="npNom" placeholder="Ej: D28 Single Nozzle 1.5"></label>
+    <label>Equivalencia / nombre comercial<input id="npEq" placeholder="Ej: Boquilla M11 1,5 Simple"></label>
+    <div class="g2 keep"><label>Código<input id="npCod" placeholder="Automático"></label><label>Unidad<input id="npUni" value="unidades" list="unidades"></label></div>
+    <div class="g2 keep"><label>Precio venta (USD/u)<input id="npPre" inputmode="decimal" placeholder="Opcional"></label><label>Stock mínimo<input id="npMin" inputmode="decimal" placeholder="0"></label></div>
+    <div class="err" id="npErr"></div>
+    <div class="acts"><button class="btn" data-ok>Crear producto</button><button class="btn ghost" data-no>Cancelar</button></div>`, (d, close) => {
+    d.querySelector('[data-no]').onclick = close;
+    d.querySelector('[data-ok]').onclick = async () => {
+      const nombre = d.querySelector('#npNom').value.trim(), codigo = d.querySelector('#npCod').value.trim(), err = d.querySelector('#npErr');
+      if (!nombre) { err.textContent = 'Falta el nombre'; return; }
+      if (S.products.some(p => p.nombre.toLowerCase() === nombre.toLowerCase())) { err.textContent = 'Ya existe un producto con ese nombre'; return; }
+      if (codigo && S.products.some(p => String(p.codigo).toLowerCase() === codigo.toLowerCase())) { err.textContent = 'Ese código ya está usado'; return; }
+      const pre = HL.num(d.querySelector('#npPre').value);
+      try {
+        const r = await S.store.createProduct({ codigo, nombre, equiv: d.querySelector('#npEq').value.trim(), unidad: d.querySelector('#npUni').value.trim() || 'unidades', moneda: 'USD', precio: pre,
+          precioFecha: pre > 0 ? new Date().toLocaleDateString('es-AR') : '', stockMin: HL.num(d.querySelector('#npMin').value), notas: '' });
+        close(); toast(`Producto ${r.codigo} creado`);
+        if (fromCompra || visible('#vCompras')) { $('#cProd').value = `${r.codigo} · ${nombre}`; syncCompraHint(); $('#cCant').focus(); }
+      } catch (e) { err.textContent = errMsg(e); }
+    };
+  });
+}
+
+/* ---- Ficha de producto ---- */
+function openProduct(id) { S.pe = { id, dirty: false }; renderProduct(); show('#vProd'); }
+function prodBack() { S.pe = null; openTab('stock'); }
+function stockBox(p) {
+  const st = HL.num(p.stock), m = HL.margin(p.costo, p.precio);
+  return `<div class="big ${st <= 0 ? 'low' : ''}">${esc(qtyFmt(st))} <span style="font-size:16px;color:var(--mute)">${esc(p.unidad || 'unidades')}</span></div>
+    <div class="kv"><div><span>Compras totales</span><b>${esc(qtyFmt(p.comprasCant))}</b></div><div><span>Ventas totales</span><b>${esc(qtyFmt(p.ventasCant))}</b></div>
+    ${HL.num(p.ajustesCant) ? `<div><span>Ajustes por conteo</span><b>${esc(qtyFmt(p.ajustesCant))}</b></div>` : ''}
+    <div><span>Costo promedio</span><b>${esc(usd(p.costo))}</b></div><div><span>Valor del stock</span><b>${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</b></div>
+    <div><span>Margen s/ costo</span><b>${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</b></div></div>
+    ${isLow(p) ? `<p class="lowt" style="margin:0">Por debajo del mínimo (${esc(qtyFmt(p.stockMin))})</p>` : ''}`;
+}
+function renderProduct(live) {
+  const p = prodById(S.pe.id); if (!p) { toast('Ese producto ya no existe'); prodBack(); return; }
+  if (live && S.pe.dirty) { const b = $('#pStockBox'); if (b) b.innerHTML = stockBox(p); renderProdMovs(p); return; }
+  const v = (k, d = '') => esc(p[k] ?? d);
+  $('#pEd').innerHTML = `<div class="hd"><div><small>PRODUCTO ${p.activo === false ? '· ARCHIVADO' : ''}</small><span class="num">${esc(p.codigo)}</span></div><span class="sp"></span></div>
+    <div class="sec"><h2>STOCK</h2><div class="bd" id="pStockBox">${stockBox(p)}</div></div>
+    <div class="row2"><button class="btn" data-go="compras" data-pid="${esc(p.id)}">+ Compra</button><button class="btn" data-go="ventas" data-pid="${esc(p.id)}">− Venta</button></div>
+    <div class="sec"><h2>DATOS DEL PRODUCTO</h2><div class="bd">
+      <label>Nombre *<input data-pp="nombre" value="${v('nombre')}"></label>
+      <label>Equivalencia / nombre comercial<input data-pp="equiv" value="${v('equiv')}"></label>
+      <div class="g2 keep"><label>Código<input data-pp="codigo" value="${v('codigo')}"></label><label>Unidad<input data-pp="unidad" value="${v('unidad', 'unidades')}" list="unidades"></label></div>
+      <div class="g2 keep"><label>Precio venta (USD/u)<input data-pp="precio" inputmode="decimal" value="${HL.num(p.precio) > 0 ? esc(String(p.precio).replace('.', ',')) : ''}" placeholder="sin precio"></label><label>Stock mínimo<input data-pp="stockMin" inputmode="decimal" value="${v('stockMin', 0)}"></label></div>
+      <label>Notas<input data-pp="notas" value="${v('notas')}"></label></div></div>
+    <div class="row2"><button class="btn ghost" id="pCount">Ajuste por conteo</button><button class="btn ${p.activo === false ? 'ghost' : 'dang'}" id="pArch">${p.activo === false ? 'Reactivar' : 'Archivar'}</button></div>
+    <div class="sec"><h2>MOVIMIENTOS</h2><div class="bd" id="pMovs"></div></div>`;
+  renderProdMovs(p);
+  $('#pEd').oninput = e => { if (e.target.dataset.pp) S.pe.dirty = true; };
+  $('#pBar').innerHTML = '<button class="btn ghost sm" data-pb="back" aria-label="Volver">←</button><button class="btn" data-pb="save">Guardar</button>';
+  $('#pArch').onclick = async () => { try { await S.store.updateProduct(p.id, { activo: p.activo === false }, null); toast(p.activo === false ? 'Producto reactivado' : 'Producto archivado: no aparece en las listas'); S.pe.dirty = false; renderProduct(); } catch (e) { toast(errMsg(e)); } };
+  $('#pCount').onclick = () => countDialog(p);
+}
+$('#pBar').addEventListener('click', e => { const b = e.target.closest('[data-pb]'); if (!b) return; if (b.dataset.pb === 'save') saveProduct(); else guardLeave(prodBack); });
+function renderProdMovs(p) {
+  const rows = S.movs.filter(m => m.productoId === p.id).sort(movSort).slice(0, 200);
+  const tl = { compra: 'Compra', venta: 'Venta', ajuste: 'Ajuste' };
+  $('#pMovs').innerHTML = rows.map(m => { const sg = m.tipo === 'venta' ? -HL.num(m.cantidad) : HL.num(m.cantidad);
+    return `<div class="mv ${m.anulado ? 'anul' : ''}"><span class="nm">${tl[m.tipo] || m.tipo} · ${esc(movDate(m))}</span><span class="q ${sg < 0 ? 'out' : 'in'}">${sg > 0 ? '+' : sg < 0 ? '−' : ''}${esc(qtyFmt(Math.abs(sg)))}</span>
+      <span class="mt">${m.precioUnit == null ? '' : `<span>${esc(usd(m.precioUnit))}/u</span>`}${m.proveedor || m.cliente ? `<span>${esc(m.proveedor || m.cliente)}</span>` : ''}
+      ${m.ref ? `<span class="reflink" data-rem="${esc(m.ref)}">${esc(m.refLabel)}</span>` : ''}${m.nota && !(m.ref && m.nota === m.refLabel) ? `<span>${esc(m.nota)}</span>` : ''}
+      ${m.stockDespues == null ? '' : `<span>queda ${esc(qtyFmt(m.stockDespues))}</span>`}<span>${esc(m.importado ? 'planilla' : m.byName || '')}</span>${m.anulado ? '<span>anulado</span>' : ''}</span></div>`; }).join('') || '<p>Sin movimientos.</p>';
+}
+async function saveProduct() {
+  const p = S.pe && prodById(S.pe.id); if (!p) return;
+  const o = {}; document.querySelectorAll('#pEd [data-pp]').forEach(i => { o[i.dataset.pp] = i.value.trim(); });
+  if (!o.nombre) { toast('Falta el nombre'); return; }
+  if (S.products.some(x => x.id !== p.id && String(x.codigo).toLowerCase() === o.codigo.toLowerCase())) { toast('Ese código ya está usado por otro producto'); return; }
+  o.precio = HL.num(o.precio); o.stockMin = HL.num(o.stockMin);
+  if (o.precio !== HL.num(p.precio)) o.precioFecha = new Date().toLocaleDateString('es-AR');
+  try { await S.store.updateProduct(p.id, o, null); S.pe.dirty = false; toast('Producto guardado'); renderProduct(); } catch (e) { toast(errMsg(e)); }
+}
+function countDialog(p) {
+  modal(`<h3>Ajuste por conteo físico</h3><p>${esc(p.nombre)}: el sistema dice <b>${esc(qtyFmt(p.stock))}</b>. Escribí cuántos contaste y se registra la diferencia.</p>
+    <div class="g2 keep"><label>Cantidad contada<input id="ctN" inputmode="decimal"></label><label>Diferencia<input id="ctD" readonly tabindex="-1"></label></div>
+    <label>Nota<input id="ctNota" placeholder="Ej: se contaron 28 paquetes"></label>
+    <div class="acts"><button class="btn" data-ok>Registrar ajuste</button><button class="btn ghost" data-no>Cancelar</button></div>`, (d, close) => {
+    const n = d.querySelector('#ctN');
+    n.oninput = () => { const dif = HL.round2(HL.num(n.value) - HL.num(p.stock)); d.querySelector('#ctD').value = n.value.trim() ? (dif > 0 ? '+' : '') + qtyFmt(dif) : ''; };
+    d.querySelector('[data-no]').onclick = close;
+    d.querySelector('[data-ok]').onclick = async () => {
+      if (n.value.trim() === '') { n.focus(); return; }
+      const dif = HL.round2(HL.num(n.value) - HL.num(p.stock)); if (!dif) { close(); toast('Coincide: no hace falta ajustar'); return; }
+      try { await S.store.addMovement(p.id, { tipo: 'ajuste', cantidad: dif, precioUnit: null, nota: d.querySelector('#ctNota').value.trim() || `Conteo físico: ${qtyFmt(n.value)} (sistema ${qtyFmt(p.stock)})` }); close(); toast('Ajuste registrado'); }
+      catch (e) { toast(errMsg(e)); }
+    };
+  });
+}
+
+/* ---- Cotización / remito: agregar desde stock ---- */
+let tcMem = 0; try { tcMem = HL.num(localStorage.getItem('ferrox-tc')); } catch (e) {}
+function stockPicker() {
+  if (!S.ed) return; const isCot = S.ed.col === 'cotizaciones', mon = S.ed.data.moneda || 'ARS', ars = isCot && mon === 'ARS';
+  if (!S.products.length) { toast('Todavía no hay productos en stock'); return; }
+  modal(`<h3>Agregar desde stock</h3>
+    <input id="pkQ" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
+    ${ars ? `<label>Tipo de cambio (US$ 1 = $)<input id="pkTC" inputmode="decimal" value="${tcMem ? esc(String(tcMem).replace('.', ',')) : ''}" placeholder="Ej: 1200"></label><p style="font-size:13px">La lista de precios está en dólares: con el tipo de cambio se pasa a pesos.</p>` : ''}
+    <div class="pick" id="pkList"></div>
+    <div class="acts"><button class="btn ghost" data-no>Listo</button></div>`, (d, close) => {
+    const q = d.querySelector('#pkQ');
+    const draw = () => { const s = q.value.trim().toLowerCase();
+      d.querySelector('#pkList').innerHTML = S.products.filter(p => p.activo !== false && (!s || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(s)))).slice(0, 120).map(p =>
+        `<button type="button" data-pk="${esc(p.id)}"><span style="overflow:hidden"><b>${esc(p.codigo)} · ${esc(p.nombre)}</b><small>${esc(p.equiv || '')}</small></span>
+          <span class="r"><b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b><small>${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'}</small></span></button>`).join('') || '<p>Sin resultados.</p>'; };
+    q.oninput = draw; draw();
+    d.querySelector('[data-no]').onclick = close;
+    d.querySelector('#pkList').onclick = e => {
+      const b = e.target.closest('[data-pk]'); if (!b) return; const p = prodById(b.dataset.pk);
+      let fx = 1;
+      if (ars) { fx = HL.num(d.querySelector('#pkTC').value); if (!(fx > 0)) { toast('Poné el tipo de cambio para pasar el precio a pesos'); d.querySelector('#pkTC').focus(); return; } tcMem = fx; try { localStorage.setItem('ferrox-tc', String(fx)); } catch (e2) {} }
+      addStockItem(p, fx); toast(`${p.nombre} agregado`); b.style.borderColor = 'var(--ok)';
+    };
+  });
+}
+function addStockItem(p, fx) {
+  const d = S.ed.data, isCot = S.ed.col === 'cotizaciones';
+  const blank = it => isCot ? !String(it.desc || '').trim() && !HL.num(it.precio) : !String(it.desc || '').trim() && !String(it.cant || '').trim();
+  const ex = d.items.find(it => it.productoId === p.id);
+  if (ex) { if (isCot) ex.cantidad = HL.num(ex.cantidad) + 1; else { ex.qty = HL.num(ex.qty) + 1; ex.cant = `${qtyFmt(ex.qty)} ${ex.unidad || ''}`.trim(); } }
+  else {
+    const it = isCot ? { desc: p.nombre, material: p.equiv || '', unidad: p.unidad || 'unidades', cantidad: 1, precio: HL.round2(HL.num(p.precio) * fx), productoId: p.id, costo: HL.round2(HL.num(p.costo) * fx) }
+      : { item: '', desc: p.nombre + (p.equiv ? ' — ' + p.equiv : ''), qty: 1, unidad: p.unidad || 'unidades', cant: `1 ${p.unidad || 'unidades'}`, productoId: p.id };
+    if (d.items.length && blank(d.items[d.items.length - 1])) d.items.pop();
+    d.items.push(it); if (!isCot) d.items.forEach((x, i) => { if (!x.item || /^\d+$/.test(x.item)) x.item = String(i + 1); });
+  }
+  S.ed.dirty = true; renderItems(); if (isCot) renderTotals();
+}
+
 window.ferroxBack = () => {
   if ($('#modal').innerHTML) { $('#modal').innerHTML = ''; return true; }
+  if (!$('#drawer').classList.contains('hide')) { closeMenu(); return true; }
   if (S.ed && !$('#vEdit').classList.contains('hide')) { act('back'); return true; }
+  if (S.pe && !$('#vProd').classList.contains('hide')) { guardLeave(prodBack); return true; }
   if (!S.me) return false;
-  if (!$('#vSet').classList.contains('hide') || S.tab === 'remitos' || S.tab === 'produccion') { openTab('cotizaciones'); return true; }
+  if (S.tab !== 'cotizaciones') { openTab('cotizaciones'); return true; }
   if (S.q || S.filter !== 'todas') { S.q = ''; $('#q').value = ''; S.filter = 'todas'; renderChips(); renderList(); return true; }
   return false;
 };
-addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', e => { if ((S.ed && S.ed.dirty) || (S.pe && S.pe.dirty)) { e.preventDefault(); e.returnValue = ''; } });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
