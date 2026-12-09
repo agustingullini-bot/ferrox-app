@@ -120,13 +120,13 @@
 
   // ---- Seguimiento de producción ----
   const STAGES = [['diseno', 'Diseño'], ['corte', 'Corte'], ['plegado', 'Plegado'], ['pintura', 'Pintura'], ['armado', 'Armado'], ['entrega', 'Entregado / transporte']];
-  const OPTIONAL_STAGES = ['plegado', 'pintura', 'armado'];
+  const OPTIONAL_STAGES = STAGES.map(s => s[0]); // todas las etapas se tildan según el trabajo
   const stageLabel = k => (STAGES.find(s => s[0] === k) || [k, k])[1];
   // Trabajo nuevo desde una cotización; on = { plegado: true, ... } para las etapas opcionales
   function newJob(q, on, extra) {
     q = q || {}; on = on || {};
     const etapas = {};
-    STAGES.forEach(([k]) => { etapas[k] = { on: OPTIONAL_STAGES.includes(k) ? !!on[k] : true, done: false }; });
+    STAGES.forEach(([k]) => { etapas[k] = { on: k in on ? !!on[k] : ['diseno', 'corte', 'entrega'].includes(k), done: false }; });
     const first = ((q.items || []).find(it => String(it.desc || '').trim()) || {}).desc || '';
     return Object.assign({ cotId: q.id || '', cotNumero: q.numero || null, cliente: (q.cliente && q.cliente.razon) || '', titulo: String(first).slice(0, 120),
       entrega: 'Retira', nota: '', etapas, deleted: false }, extra || {});
