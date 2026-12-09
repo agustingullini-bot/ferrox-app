@@ -89,7 +89,7 @@
 .hx-help{font-size:13px;color:var(--hm);margin:0}
 @media (max-width:760px){.hx-ed .side{max-height:none;overflow:visible}.hx-ed .side .hx-vt{max-height:220px;overflow:auto}.hx-ed{grid-template-columns:1fr}.hx-ed .cv svg{height:46vh}.hx-it{grid-template-columns:64px 1fr auto}.hx-it .th{width:64px}}
 `;
-  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS; document.head.appendChild(st); }
+  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2; document.head.appendChild(st); }
 
   /* ================= Producción ================= */
   function stageInfo(e, now) {
@@ -419,10 +419,181 @@
     });
   }
 
+  /* ================= Fotos y Media ================= */
+  const CSS2 = `
+.hx-ph{display:grid;gap:8px}
+.hx-ph img{width:100%;max-height:260px;object-fit:contain;background:var(--hf);border:1px solid var(--hl);border-radius:10px;cursor:zoom-in}
+.hx-ph0{height:140px;display:grid;place-items:center;background:var(--hf);border:1px dashed var(--hl);border-radius:10px;color:var(--hm);font-size:14px}
+.hx-prog{font-size:13px;color:var(--hm);min-height:1em}
+.hx-pt{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:6px;background:var(--hf);border:1px solid var(--hl);overflow:hidden;vertical-align:middle;margin-right:8px;flex:0 0 auto}
+.hx-pt img{width:100%;height:100%;object-fit:cover}
+.hx-md{display:grid;gap:12px}
+.hx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hx-mt{position:relative;aspect-ratio:1;border:1px solid var(--hl);border-radius:10px;overflow:hidden;background:var(--hf);cursor:pointer;padding:0;color:#fff;font:inherit}
+.hx-mt img{width:100%;height:100%;object-fit:cover;display:block}
+.hx-mt .bdg{position:absolute;left:6px;top:6px;background:#000a;border-radius:99px;font-size:12px;padding:1px 8px}
+.hx-mt .cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,#000c);font-size:12px;padding:16px 8px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-mt .ck{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:#0006;display:grid;place-items:center;font-weight:800}
+.hx-mt.sel{outline:3px solid var(--ha);outline-offset:-3px}.hx-mt.sel .ck{background:var(--ha);border-color:var(--ha)}
+.hx-up{display:grid;gap:4px;font-size:13px}.hx-up div{display:flex;gap:8px;align-items:center}.hx-up i{flex:1;height:6px;border-radius:99px;background:var(--hl);overflow:hidden;display:block}.hx-up i b{display:block;height:100%;background:var(--ha)}
+.hx-selbar{position:sticky;bottom:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--hc);border:1px solid var(--ha);border-radius:10px;padding:8px 12px;z-index:5}
+.hx-view img,.hx-view video{width:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:8px;display:block}
+`;
+  function pickFiles(accept, capture, multiple) {
+    return new Promise(res => {
+      const i = document.createElement('input'); i.type = 'file'; i.accept = accept; if (capture) i.setAttribute('capture', capture); if (multiple) i.multiple = true;
+      i.style.display = 'none'; document.body.appendChild(i);
+      i.onchange = () => { res([...i.files]); i.remove(); }; i.addEventListener('cancel', () => { res([]); i.remove(); }); i.click();
+    });
+  }
+  function loadImg(file) { return new Promise((ok, ko) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => ok({ im, u }); im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('No se pudo leer la imagen')); }; im.src = u; }); }
+  async function shrink(file, max, q) {
+    const { im, u } = await loadImg(file), k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    return new Promise(r => c.toBlob(b => r(b), 'image/jpeg', q));
+  }
+  function videoInfo(file) {
+    return new Promise(res => {
+      const v = document.createElement('video'), u = URL.createObjectURL(file); let fin = false;
+      const done = (b, d) => { if (fin) return; fin = true; URL.revokeObjectURL(u); res({ thumb: b, dur: d || 0 }); };
+      v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = u;
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { done(null, v.duration); } };
+      v.onseeked = () => { try { const k = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.max(1, v.videoWidth * k); c.height = Math.max(1, v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); c.toBlob(b => done(b, v.duration), 'image/jpeg', .75); } catch (e) { done(null, v.duration); } };
+      v.onerror = () => done(null, 0); setTimeout(() => done(null, v.duration), 10000);
+    });
+  }
+  const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const pct = x => Math.round((x || 0) * 100) + ' %';
+  const fmtSec = s => { s = Math.round(s || 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const fmtMB = b => (b / 1048576).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' MB';
+
+  // Foto de referencia de un producto de stock
+  const prodThumb = p => `<span class="hx-pt">${p && p.fotoThumb ? `<img src="${esc(p.fotoThumb)}" alt="" loading="lazy">` : ''}</span>`;
+  function prodPhoto(el, p) {
+    el.innerHTML = `<div class="hx hx-ph">${p.foto ? `<img src="${esc(p.foto)}" alt="Foto de ${esc(p.nombre)}" data-ph-view>` : '<div class="hx-ph0">Sin foto de referencia</div>'}
+      <div class="hx-row"><button class="hx-b" data-ph="cam">Sacar foto</button><button class="hx-b" data-ph="gal">Elegir de la galería</button>${p.foto ? '<button class="hx-b hxdn" data-ph="del">Quitar</button>' : ''}</div>
+      <div class="hx-prog" data-ph-st></div></div>`;
+    const st = el.querySelector('[data-ph-st]');
+    const v = el.querySelector('[data-ph-view]'); if (v) v.onclick = () => A.modal(`<div class="hx hx-view"><img src="${esc(p.foto)}" alt="Foto de ${esc(p.nombre)}"></div>`, `<button class="${A.btn.sec}" data-x>Cerrar</button>`, (d, cl) => { d.style.width = 'min(900px,100%)'; d.querySelector('[data-x]').onclick = cl; });
+    el.querySelectorAll('[data-ph]').forEach(b => b.onclick = async () => {
+      const a = b.dataset.ph, s = A.store();
+      try {
+        if (a === 'del') {
+          if (!(await A.confirm('¿Quitar la foto?', `Se borra la foto de ${p.nombre} para los 3.`, 'Quitar', true))) return;
+          await s.updateProduct(p.id, { foto: '', fotoThumb: '', fotoPath: '', fotoThumbPath: '' }, null);
+          await s.deleteFile(p.fotoPath); await s.deleteFile(p.fotoThumbPath); A.toast('Foto quitada'); return;
+        }
+        const [f] = await pickFiles('image/*', a === 'cam' ? 'environment' : '', false); if (!f) return;
+        st.textContent = 'Preparando la foto…';
+        const big = await shrink(f, 1600, .82), th = await shrink(f, 360, .75), base = `productos/${p.id}/${rid()}`;
+        const r1 = await s.uploadFile(base + '.jpg', big, x => { st.textContent = 'Subiendo… ' + pct(x * 0.9); });
+        const r2 = await s.uploadFile(base + '-th.jpg', th, () => {});
+        await s.updateProduct(p.id, { foto: r1.url, fotoPath: r1.path, fotoThumb: r2.url, fotoThumbPath: r2.path }, null);
+        if (p.fotoPath) { s.deleteFile(p.fotoPath).catch(() => {}); s.deleteFile(p.fotoThumbPath).catch(() => {}); }
+        st.textContent = ''; A.toast('Foto guardada');
+      } catch (x) { st.textContent = A.errMsg(x); }
+    });
+  }
+
+  // Media: fotos y videos de los trabajos (para armar contenido de Instagram)
+  const MD = { list: [], el: null, f: 'todo', job: '', sel: new Set(), up: [] };
+  const jobLabel = j => `${j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : ''}${j.cliente || j.titulo || 'Trabajo'}`;
+  function mediaSet(l) { MD.list = l; if (MD.el && MD.el.isConnected && !MD.el.closest('.hide') && !(document.activeElement && MD.el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) renderMedia(); }
+  function mediaMount(el) { MD.el = el; renderMedia(); }
+  function renderMedia() {
+    const el = MD.el; if (!el) return;
+    const jobs = A.jobs().filter(j => !j.deleted), withMedia = new Set(MD.list.map(m => m.jobId).filter(Boolean));
+    const rows = MD.list.filter(m => MD.f === 'todo' || m.tipo === MD.f).filter(m => !MD.job || (MD.job === '-' ? !m.jobId : m.jobId === MD.job));
+    const nF = MD.list.filter(m => m.tipo === 'foto').length, nV = MD.list.length - nF;
+    el.innerHTML = `<div class="hx hx-md">
+      <div class="hx-tools"><button class="hx-b hxpri" data-mu="foto">Sacar foto</button><button class="hx-b hxpri" data-mu="video">Grabar video</button><button class="hx-b" data-mu="gal">Subir desde la galería</button>
+        <span class="hx-m" style="margin-left:auto;font-size:14px">${nF} fotos · ${nV} videos</span></div>
+      <div class="hx-tools"><div class="hx-seg">${[['todo', 'Todo'], ['foto', 'Fotos'], ['video', 'Videos']].map(([k, l]) => `<button class="${MD.f === k ? 'on' : ''}" data-mf="${k}">${l}</button>`).join('')}</div>
+        <select data-mj aria-label="Trabajo"><option value="">Todos los trabajos</option><option value="-" ${MD.job === '-' ? 'selected' : ''}>Sin trabajo asignado</option>${jobs.filter(j => withMedia.has(j.id)).map(j => `<option value="${esc(j.id)}" ${MD.job === j.id ? 'selected' : ''}>${esc(jobLabel(j))}</option>`).join('')}</select></div>
+      ${MD.up.length ? `<div class="hx-up hx-card">${MD.up.map(u => `<div><span>${esc(u.name)}</span><i><b style="width:${Math.round(u.p * 100)}%"></b></i><span>${u.err ? `<span class="hx-r">${esc(u.err)}</span>` : u.p >= 1 ? 'listo' : pct(u.p)}</span></div>`).join('')}</div>` : ''}
+      <div class="hx-grid">${rows.map(m => `<button type="button" class="hx-mt ${MD.sel.has(m.id) ? 'sel' : ''}" data-md="${esc(m.id)}">
+        ${m.thumb ? `<img src="${esc(m.thumb)}" alt="${esc(m.nota || m.nombre || '')}" loading="lazy">` : `<span style="display:grid;place-items:center;height:100%;color:var(--hm)">${m.tipo === 'video' ? 'Video' : 'Foto'}</span>`}
+        ${m.tipo === 'video' ? `<span class="bdg">▶ ${esc(fmtSec(m.dur))}</span>` : ''}<span class="ck" data-msel="${esc(m.id)}" role="checkbox" aria-checked="${MD.sel.has(m.id)}" aria-label="Seleccionar">${MD.sel.has(m.id) ? '✓' : ''}</span>
+        <span class="cap">${esc(m.jobLabel || m.nota || m.byName || '')}</span></button>`).join('') || `<p class="hx-help">${MD.list.length ? 'Nada en este filtro.' : 'Todavía no hay fotos ni videos. Subí los de los trabajos terminados para armar el contenido de Instagram.'}</p>`}</div>
+      ${MD.sel.size ? `<div class="hx-selbar"><b>${MD.sel.size} seleccionado${MD.sel.size > 1 ? 's' : ''}</b><button class="hx-b hxpri" data-mig>Copiar pedido para Instagram</button><button class="hx-b" data-mclr>Deseleccionar</button></div>` : ''}
+    </div>`;
+    el.querySelectorAll('[data-mu]').forEach(b => b.onclick = () => startUpload(b.dataset.mu));
+    el.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => { MD.f = b.dataset.mf; renderMedia(); });
+    el.querySelector('[data-mj]').onchange = e => { MD.job = e.target.value; renderMedia(); };
+    el.querySelectorAll('[data-md]').forEach(b => b.onclick = ev => {
+      const id = b.dataset.md;
+      if (ev.target.closest('[data-msel]') || MD.sel.size) { MD.sel.has(id) ? MD.sel.delete(id) : MD.sel.add(id); renderMedia(); return; }
+      viewMedia(MD.list.find(m => m.id === id));
+    });
+    const ig = el.querySelector('[data-mig]'); if (ig) ig.onclick = () => igBrief(MD.list.filter(m => MD.sel.has(m.id)));
+    const clr = el.querySelector('[data-mclr]'); if (clr) clr.onclick = () => { MD.sel.clear(); renderMedia(); };
+  }
+  async function startUpload(kind) {
+    const files = kind === 'foto' ? await pickFiles('image/*', 'environment') : kind === 'video' ? await pickFiles('video/*', 'environment') : await pickFiles('image/*,video/*', '', true);
+    if (!files.length) return;
+    const big = files.filter(f => f.size > 500 * 1048576); if (big.length) { A.toast(`${big[0].name} pesa ${fmtMB(big[0].size)}: el máximo es 500 MB`); return; }
+    const jobs = A.jobs().filter(j => !j.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    A.modal(`<div class="hx hx-dlg"><h3>Subir ${files.length} archivo${files.length > 1 ? 's' : ''}</h3>
+      <p class="hx-help">${files.map(f => esc(f.name) + ' (' + fmtMB(f.size) + ')').slice(0, 6).join(' · ')}${files.length > 6 ? ' …' : ''}</p>
+      <div class="hx-row"><label>¿De qué trabajo es?<select data-uj><option value="">— Sin trabajo —</option>${jobs.map(j => `<option value="${esc(j.id)}">${esc(jobLabel(j))}</option>`).join('')}</select></label></div>
+      <textarea class="hx-ta" data-un placeholder="Nota para el contenido (qué se hizo, material, medidas, para quién…)"></textarea></div>`,
+      `<button class="${A.btn.pri}" data-ok>Subir</button><button class="${A.btn.sec}" data-no>Cancelar</button>`, (d, close) => {
+        d.querySelector('[data-no]').onclick = close;
+        d.querySelector('[data-ok]').onclick = () => {
+          const jid = d.querySelector('[data-uj]').value, j = jobs.find(x => x.id === jid), nota = d.querySelector('[data-un]').value.trim();
+          close(); uploadAll(files, { jobId: jid, jobLabel: j ? jobLabel(j) : '', cotId: j ? j.cotId || '' : '', nota });
+        };
+      });
+  }
+  async function uploadAll(files, meta) {
+    const s = A.store();
+    for (const f of files) {
+      const u = { name: f.name, p: 0, err: '' }; MD.up.push(u); renderMedia();
+      try {
+        const isV = /^video\//.test(f.type), key = `media/${rid()}`, ext = (f.name.split('.').pop() || (isV ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '');
+        let main, th, extra = {};
+        if (isV) { const info = await videoInfo(f); main = f; th = info.thumb; extra.dur = info.dur; }
+        else { main = await shrink(f, 2048, .86); th = await shrink(f, 480, .72); }
+        const r1 = await s.uploadFile(`${key}.${isV ? ext : 'jpg'}`, main, x => { u.p = x * 0.95; renderMedia(); });
+        const r2 = th ? await s.uploadFile(`${key}-th.jpg`, th, () => {}) : { url: '', path: '' };
+        await s.addMedia(Object.assign({ tipo: isV ? 'video' : 'foto', url: r1.url, path: r1.path, thumb: r2.url, thumbPath: r2.path, nombre: f.name, size: main.size }, extra, meta));
+        u.p = 1;
+      } catch (x) { u.err = A.errMsg(x); }
+      renderMedia();
+    }
+    const ok = MD.up.filter(u => !u.err).length; A.toast(`${ok} archivo${ok === 1 ? '' : 's'} subido${ok === 1 ? '' : 's'}`);
+    setTimeout(() => { MD.up = MD.up.filter(u => u.err); renderMedia(); }, 2500);
+  }
+  function viewMedia(m) {
+    if (!m) return; const me = A.me();
+    A.modal(`<div class="hx hx-dlg hx-view">${m.tipo === 'video' ? `<video src="${esc(m.url)}" controls playsinline preload="metadata" poster="${esc(m.thumb || '')}"></video>` : `<img src="${esc(m.url)}" alt="${esc(m.nota || m.nombre || '')}">`}
+      <div class="hx-kv"><span>Trabajo</span><b>${esc(m.jobLabel || '—')}</b><span>Subido</span><b>${esc(m.byName || '')} · ${esc(fmtT(m.at))}</b>${m.tipo === 'video' ? `<span>Duración</span><b>${esc(fmtSec(m.dur))}</b>` : ''}<span>Tamaño</span><b>${esc(fmtMB(m.size || 0))}</b></div>
+      <textarea class="hx-ta" data-vn placeholder="Nota para el contenido">${esc(m.nota || '')}</textarea><div class="hx-err" data-ve></div></div>`,
+      `<button class="${A.btn.pri}" data-vs>Guardar nota</button><button class="${A.btn.sec}" data-vi>Copiar para Instagram</button><a class="${A.btn.sec}" href="${esc(m.url)}" target="_blank" rel="noopener" download="${esc(m.nombre || 'archivo')}" style="text-decoration:none;display:inline-grid;place-items:center">Abrir / bajar</a>${me && m.by === me.uid ? `<button class="${A.btn.sec}" data-vd style="color:#e5534b">Borrar</button>` : ''}<button class="${A.btn.sec}" data-vx>Cerrar</button>`, (d, close) => {
+        d.style.width = 'min(860px,100%)';
+        d.querySelector('[data-vx]').onclick = close;
+        d.querySelector('[data-vs]').onclick = async () => { try { await A.store().updateMedia(m.id, { nota: d.querySelector('[data-vn]').value.trim() }); A.toast('Nota guardada'); close(); } catch (x) { d.querySelector('[data-ve]').textContent = A.errMsg(x); } };
+        d.querySelector('[data-vi]').onclick = () => { close(); igBrief([Object.assign({}, m, { nota: d.querySelector('[data-vn]').value.trim() })]); };
+        const del = d.querySelector('[data-vd]'); if (del) del.onclick = async () => { if (!(await A.confirm('¿Borrar este archivo?', 'Se borra para los 3 y no se puede recuperar.', 'Borrar', true))) return; try { await A.store().deleteMedia(m); A.toast('Archivo borrado'); } catch (x) { A.toast(A.errMsg(x)); } };
+      });
+  }
+  // Pedido listo para pegar en el chat con Claude (equipo de contenido de Ferrox)
+  function igBrief(items) {
+    const byJob = {}; items.forEach(m => { const k = m.jobLabel || 'Sin trabajo asignado'; (byJob[k] = byJob[k] || []).push(m); });
+    const txt = 'Armá contenido para el Instagram de Ferrox (posteo o reel con texto, hashtags y llamado a la acción) con estos trabajos y archivos:\n\n'
+      + Object.entries(byJob).map(([k, ms]) => `• ${k}\n` + ms.map(m => `  - ${m.tipo === 'video' ? 'Video' : 'Foto'}${m.nota ? ' — ' + m.nota : ''}: ${m.url}`).join('\n')).join('\n\n');
+    const done = () => A.toast('Pedido copiado: pegalo en el chat con Claude');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => show());
+    else show();
+    function show() { A.modal(`<div class="hx hx-dlg"><h3>Pedido para Instagram</h3><p class="hx-help">Copiá este texto y pegalo en el chat con Claude.</p><textarea class="hx-ta" style="min-height:220px" readonly>${esc(txt)}</textarea></div>`, `<button class="${A.btn.sec}" data-x>Cerrar</button>`, (d, cl) => { d.querySelector('[data-x]').onclick = cl; const t = d.querySelector('textarea'); t.focus(); t.select(); }); }
+  }
+
   root.HT = {
     init(adapter) { A = adapter; injectCss(); },
     stageInfo, icon, stageDialog, jobDetail, renderJobDetail, jobsChanged, closeJobDetail,
     chapasSet, chapasMount, chapasBack, renderChapas, svg,
+    pickFiles, shrink, prodThumb, prodPhoto, mediaSet, mediaMount, renderMedia,
     get jobDetailId() { return jd && jd.el && jd.el.isConnected ? jd.id : null }
   };
 })(this);
