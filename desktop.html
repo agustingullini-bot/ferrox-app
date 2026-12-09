@@ -1151,6 +1151,7 @@ function jobDialog(job, quote, after) {
         const on = {}; d.querySelectorAll('[data-on]').forEach(c => { on[c.dataset.on] = c.checked; });
         const base = { cliente: d.querySelector('#jCli').value.trim(), titulo: d.querySelector('#jTit').value.trim(), entrega: d.querySelector('#jEnt').value, nota: d.querySelector('#jNota').value.trim() };
         if (!base.cliente && !base.titulo) { d.querySelector('#jErr').textContent = 'Poné al menos el cliente o el trabajo'; return; }
+        if (!Object.values(on).some(Boolean)) { d.querySelector('#jErr').textContent = 'Tildá al menos una etapa'; return; }
         try {
           if (isNew) {
             const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null;
