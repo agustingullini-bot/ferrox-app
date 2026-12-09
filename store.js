@@ -36,7 +36,8 @@
     const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => {
       const n = {}; Object.entries((v && v.notas) || {}).forEach(([nid, x]) => { if (x) n[nid] = Object.assign({}, x, { at: x.at ? ms(x.at) : null }); });
       et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null, start: v && v.start ? ms(v.start) : null, notas: n }); }); j.etapas = et; return j; };
-    const chCol = db.collection('chapas');
+    const chCol = db.collection('chapas'), mediaCol = db.collection('media');
+    const mediaFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at) }); };
     const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
     // Efecto de un movimiento sobre el producto (signo +1 = aplicar, -1 = revertir)
@@ -264,6 +265,18 @@
         const o = strip(patch); ['codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         await chCol.doc(id).update(Object.assign(o, stamp()));
       },
+      // ---- Archivos (Firebase Storage): fotos de productos y Media ----
+      async uploadFile(path, blob, onProgress) {
+        const ref = firebase.storage().ref(path);
+        const task = ref.put(blob, { contentType: blob.type || 'application/octet-stream', cacheControl: 'public,max-age=31536000' });
+        await new Promise((ok, ko) => task.on('state_changed', s => onProgress && onProgress(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0), ko, ok));
+        return { url: await ref.getDownloadURL(), path };
+      },
+      async deleteFile(path) { if (!path) return; try { await firebase.storage().ref(path).delete(); } catch (e) { if (e.code !== 'storage/object-not-found') throw e; } },
+      watchMedia(cb, onErr) { return mediaCol.orderBy('at', 'desc').onSnapshot(qs => cb(qs.docs.map(mediaFrom)), onErr); },
+      async addMedia(d) { const ref = mediaCol.doc(); await ref.set(Object.assign(strip(d), { at: FV.serverTimestamp(), by: me.uid, byName: me.name })); return { id: ref.id }; },
+      async updateMedia(id, patch) { const o = strip(patch); ['by', 'byName', 'at'].forEach(k => delete o[k]); await mediaCol.doc(id).update(o); },
+      async deleteMedia(m) { await mediaCol.doc(m.id).delete(); for (const p of [m.path, m.thumbPath]) { try { await this.deleteFile(p); } catch (e) {} } },
       onConnection(cb) {
         const f = () => cb(navigator.onLine);
         addEventListener('online', f); addEventListener('offline', f); f();
@@ -441,6 +454,12 @@
         m.chapas[id] = Object.assign(clone(data), { id, codigo, estado: data.estado || 'disponible', createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
         persist(); return { id, codigo };
       },
+      async uploadFile(path, blob, onProgress) { onProgress && onProgress(1); return { url: URL.createObjectURL(blob), path }; },
+      async deleteFile() {},
+      watchMedia(cb) { return sub(() => cb(Object.values(load().media || {}).map(clone).sort((a, b) => b.at - a.at))); },
+      async addMedia(d) { const m = load(); m.media = m.media || {}; const id = uid(); m.media[id] = Object.assign(clone(d), { id, at: Date.now(), by: me.uid, byName: me.name }); persist(); return { id }; },
+      async updateMedia(id, patch) { const x = (load().media || {})[id]; if (!x) return; const o = clone(patch); ['id', 'by', 'byName', 'at'].forEach(k => delete o[k]); Object.assign(x, o); persist(); },
+      async deleteMedia(x) { const m = load(); if (m.media) delete m.media[x.id]; persist(); },
       async updateChapa(id, patch) {
         const c = (load().chapas || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' });
         const o = clone(patch); ['id', 'codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
