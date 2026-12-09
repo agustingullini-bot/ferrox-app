@@ -89,7 +89,7 @@
 .hx-help{font-size:13px;color:var(--hm);margin:0}
 @media (max-width:760px){.hx-ed .side{max-height:none;overflow:visible}.hx-ed .side .hx-vt{max-height:220px;overflow:auto}.hx-ed{grid-template-columns:1fr}.hx-ed .cv svg{height:46vh}.hx-it{grid-template-columns:64px 1fr auto}.hx-it .th{width:64px}}
 `;
-  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2; document.head.appendChild(st); }
+  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2 + CSS3; document.head.appendChild(st); }
 
   /* ================= Producción ================= */
   function stageInfo(e, now) {
@@ -189,7 +189,7 @@
     jd.el.innerHTML = `<div class="hx hx-jd">
       <div class="hx-jh"><button class="hx-b" data-hx-back aria-label="Volver">← Volver</button><div class="t"><h2>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</h2>
         <p>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}</p></div>
-        ${j.cotId && q ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-edit>Editar</button></div>
+        ${j.cotId && q ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-chat>Comentar en el chat</button><button class="hx-b" data-hx-edit>Editar</button></div>
       <div class="hx-card" style="display:grid;gap:8px">
         <div class="hx-pb ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div>
         <div>${p.finished ? '<b class="hx-g">Terminado</b>' : `<b>${p.done} de ${p.total} etapas</b>${p.curso.length ? ` · <span class="${p.curso.some(c => c.late) ? 'hx-r' : 'hx-y'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : ''}${p.next ? ` · sigue ${esc(p.next.label)}` : ''}`}</div>
@@ -202,6 +202,7 @@
     jd.el.querySelector('[data-hx-back]').onclick = () => A.jobBack();
     jd.el.querySelector('[data-hx-edit]').onclick = () => A.editJob(j);
     const qb = jd.el.querySelector('[data-hx-quote]'); if (qb) qb.onclick = () => A.openQuote(j.cotId);
+    jd.el.querySelector('[data-hx-chat]').onclick = () => chatWith(jobRef(j));
     jd.el.querySelectorAll('[data-hx-st]').forEach(b => b.onclick = () => stageDialog(j, b.dataset.hxSt));
   }
   function jobsChanged() { refreshStage(); if (jd && jd.el.isConnected && !jd.el.closest('.hide')) renderJobDetail(); }
@@ -589,11 +590,184 @@
     function show() { A.modal(`<div class="hx hx-dlg"><h3>Pedido para Instagram</h3><p class="hx-help">Copiá este texto y pegalo en el chat con Claude.</p><textarea class="hx-ta" style="min-height:220px" readonly>${esc(txt)}</textarea></div>`, `<button class="${A.btn.sec}" data-x>Cerrar</button>`, (d, cl) => { d.querySelector('[data-x]').onclick = cl; const t = d.querySelector('textarea'); t.focus(); t.select(); }); }
   }
 
+
+  /* ================= Chat del equipo ================= */
+  const CSS3 = `
+.hx-chat{display:grid;grid-template-rows:minmax(0,1fr) auto;height:var(--hx-chat-h,70vh);min-height:320px;border:1px solid var(--hl);border-radius:12px;background:var(--hc);overflow:hidden}
+.hx-cl{overflow:auto;padding:12px 12px 4px;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.hx-day{align-self:center;font-size:12px;color:var(--hm);border:1px solid var(--hl);border-radius:99px;padding:1px 10px;margin:8px 0 2px}
+.hx-msg{display:block;max-width:min(78%,560px);align-self:flex-start;background:var(--hf);border:1px solid var(--hl);border-radius:12px 12px 12px 3px;padding:6px 10px 5px}
+.hx-msg.mine{align-self:flex-end;border-radius:12px 12px 3px 12px;background:color-mix(in srgb,var(--ha) 16%,var(--hc));border-color:color-mix(in srgb,var(--ha) 40%,var(--hl))}
+.hx-msg .w{font-size:12px;font-weight:700;color:var(--ha);margin-bottom:1px}.hx-msg.mine .w{display:none}
+.hx-msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.hx-msg .h{display:block;text-align:right;font-size:11px;color:var(--hm);margin-top:2px}
+.hx-msg.sys{align-self:center;max-width:min(92%,620px);border-radius:10px;border-left:4px solid var(--hg);background:var(--hc)}
+.hx-msg.sys .w{color:var(--hg)}
+.hx-refs{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.hx-ref{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hl);background:var(--hc);color:inherit;border-radius:8px;padding:3px 9px;font:inherit;font-size:13px;cursor:pointer;text-align:left;max-width:100%}
+.hx-ref:hover{border-color:var(--ha)}.hx-ref b{white-space:nowrap;flex:0 0 auto}.hx-ref span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}.hx-ref .hx-qs{flex:0 0 auto}
+.hx-ref .x{border:0;background:none;color:var(--hm);cursor:pointer;padding:0 0 0 4px;font-size:14px}
+.hx-hash{border:0;background:none;padding:0;color:var(--ha);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.hx-cc{border-top:1px solid var(--hl);padding:8px;display:grid;gap:6px;background:var(--hc)}
+.hx-cc .row{display:flex;gap:6px;align-items:flex-end}
+.hx-cc textarea{flex:1;min-height:44px;max-height:140px;resize:none;border:1px solid var(--hl);border-radius:10px;background:var(--hf);padding:10px 12px;color:inherit;font:inherit;font-size:16px;width:auto}
+.hx-cc .hx-b{min-height:44px;flex:0 0 auto}
+.hx-pk{display:grid;gap:6px;max-height:52vh;overflow:auto}
+.hx-pk button{display:flex;gap:10px;align-items:center;border:1px solid var(--hl);background:var(--hc);color:inherit;border-radius:9px;padding:8px 10px;font:inherit;text-align:left;cursor:pointer;width:100%}
+.hx-pk button:hover{border-color:var(--ha)}.hx-pk small{color:var(--hm);display:block}
+.hx-qs{font-weight:800;width:18px;text-align:center;flex:0 0 auto}
+.hx-bdg[hidden]{display:none!important}.hx-bdg{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:99px;background:var(--hr,#e5534b);color:#fff;font-size:11px;font-weight:800;padding:0 5px;line-height:1}
+.hx-push[hidden]{display:none}.hx-push{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--hm);border-bottom:1px solid var(--hl);padding:6px 12px}
+.hx-push .hx-b{min-height:32px;font-size:13px;padding:0 10px}
+`;
+  const CT = { list: [], el: null, refs: [], init: false, draft: '', seenIds: new Set() };
+  const readKey = () => 'hx-chat-read-' + ((A.me() || {}).uid || '');
+  const getRead = () => { try { return +localStorage.getItem(readKey()) || 0; } catch (e) { return CT.readMem || 0; } };
+  const setRead = t => { CT.readMem = t; try { localStorage.setItem(readKey(), String(t)); } catch (e) {} };
+  const qMark = d => { const e = (d && d.estado) || 'Pendiente'; return e === 'Aceptada' ? '<span class="hx-qs hx-g" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="hx-qs hx-r" title="Rechazada">✕</span>' : `<span class="hx-qs hx-y" title="${esc(e)}">–</span>`; };
+  const cotRef = q => ({ tipo: 'cot', id: q.id, label: `${HL.cotLabel(q.numero)}${q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : ''}` });
+  const jobRef = j => ({ tipo: 'job', id: j.id, label: jobLabel(j) });
+  function chatVisible() { return !!(CT.el && CT.el.isConnected && !CT.el.closest('.hide') && document.visibilityState === 'visible'); }
+  function unreadCount() { const me = A.me(), r = getRead(); return me ? CT.list.filter(m => m.by !== me.uid && (m.at || 0) > r).length : 0; }
+  function markRead() { const last = CT.list.reduce((a, m) => Math.max(a, m.at || 0), 0); if (last > getRead()) setRead(last); }
+  function updUnread() { A.onUnread && A.onUnread(unreadCount()); }
+  function chatReset() { CT.list = []; CT.init = false; CT.t0 = 0; CT.seenIds = new Set(); CT.refs = []; CT.draft = ''; }
+  function chatSet(list) {
+    const me = A.me() || {};
+    if (!CT.t0) CT.t0 = Date.now();
+    const nuevos = CT.init ? list.filter(m => !CT.seenIds.has(m.id) && m.by !== me.uid && (m.at || 0) > Math.max(getRead(), CT.t0 - 120000)) : [];
+    list.forEach(m => CT.seenIds.add(m.id));
+    CT.list = list; CT.init = true;
+    if (chatVisible()) { markRead(); renderMsgs(); }
+    else if (nuevos.length) alertNew(nuevos[nuevos.length - 1], nuevos.length);
+    updUnread();
+  }
+  function snippet(m) { return String(m.t || '').replace(/\s+/g, ' ').slice(0, 140); }
+  function beep() {
+    try { const C = root.AudioContext || root.webkitAudioContext; if (!C) return; const c = CT.ac || (CT.ac = new C()); const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(880, c.currentTime); o.frequency.setValueAtTime(1320, c.currentTime + .09);
+      g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(.18, c.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .32);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .34); } catch (e) {}
+  }
+  function alertNew(m, n) {
+    const who = m.sys ? (m.title || 'Ferrox') : (m.byName || 'Alguien');
+    if (!A.nativePush) beep();
+    A.toast(`${n > 1 ? n + ' mensajes nuevos · ' : ''}${who}: ${snippet(m).slice(0, 90)}`);
+    if (document.visibilityState !== 'visible' || !document.hasFocus()) {
+      try { if (!A.nativePush && root.Notification && Notification.permission === 'granted') { const nt = new Notification(who, { body: snippet(m), tag: 'ferrox-chat', renotify: true, icon: 'icon-192.png' }); nt.onclick = () => { try { root.focus(); } catch (e) {} A.openChat(); nt.close(); }; } } catch (e) {}
+    }
+  }
+  function chatMount(el) {
+    CT.el = el;
+    el.innerHTML = `<div class="hx hx-chat"><div><div class="hx-push" data-cpush hidden></div><div class="hx-cl" data-cl style="height:100%"></div></div>
+      <div class="hx-cc"><div class="hx-refs" data-crefs></div>
+        <div class="row"><button class="hx-b" data-cpick title="Referenciar una cotización o un trabajo" aria-label="Referenciar">#</button>
+        <textarea data-ct rows="1" placeholder="${A.mobile ? 'Mensaje… (#313 = cotización 313)' : 'Escribí un mensaje… (#313 nombra la cotización 313)'}" aria-label="Mensaje"></textarea>
+        <button class="hx-b hxpri" data-csend>Enviar</button></div></div></div>`;
+    el.querySelector('.hx-chat > div').style.cssText = 'display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0';
+    const ta = el.querySelector('[data-ct]');
+    ta.value = CT.draft;
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; };
+    ta.oninput = () => { CT.draft = ta.value; grow(); };
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !A.mobile) { e.preventDefault(); send(); } };
+    el.querySelector('[data-csend]').onclick = send;
+    el.querySelector('[data-cpick]').onclick = () => pickRef(r => { addRef(r); ta.focus(); });
+    renderRefs(); renderMsgs(true); pushBar(); markRead(); updUnread(); grow();
+    setTimeout(() => { if (!A.mobile) ta.focus(); }, 50);
+  }
+  function pushBar() {
+    const b = CT.el && CT.el.querySelector('[data-cpush]'); if (!b) return;
+    const can = !A.nativePush && root.Notification && Notification.permission === 'default';
+    b.hidden = !can; if (!can) return;
+    b.innerHTML = `<span>Activá los avisos para enterarte de los mensajes aunque estés en otra ventana.</span><button class="hx-b" data-cpok>Activar avisos</button>`;
+    b.querySelector('[data-cpok]').onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} pushBar(); };
+  }
+  function addRef(r) { if (!r || CT.refs.some(x => x.tipo === r.tipo && x.id === r.id)) return; CT.refs.push(r); renderRefs(); }
+  function renderRefs() {
+    const box = CT.el && CT.el.querySelector('[data-crefs]'); if (!box) return;
+    box.innerHTML = CT.refs.map((r, i) => `<span class="hx-ref"><b>${r.tipo === 'cot' ? 'Cotización' : 'Trabajo'}</b><span>${esc(r.label)}</span><button class="x" data-crx="${i}" aria-label="Quitar">✕</button></span>`).join('');
+    box.hidden = !CT.refs.length;
+    box.querySelectorAll('[data-crx]').forEach(b => b.onclick = () => { CT.refs.splice(+b.dataset.crx, 1); renderRefs(); });
+  }
+  function quotes() { return (A.quotes ? A.quotes() : []).filter(d => !d.deleted && d.numero); }
+  function msgHtml(m, me) {
+    const mine = m.by === me.uid;
+    const body = esc(m.t || '').replace(/#(\d{1,6})\b/g, (all, n) => quotes().some(q => String(q.numero) === n) ? `<button class="hx-hash" data-cn="${n}">#${n}</button>` : all);
+    const refs = (m.refs || []).map(r => { const q = r.tipo === 'cot' ? A.quote(r.id) : null;
+      return `<button class="hx-ref" data-rt="${esc(r.tipo)}" data-ri="${esc(r.id)}">${q ? qMark(q) : r.tipo === 'job' ? '<span class="hx-qs hx-m">⚙</span>' : ''}<b>${r.tipo === 'cot' ? 'Cotización' : 'Trabajo'}</b><span>${esc(r.label)}</span></button>`; }).join('');
+    return `<div class="hx-msg ${m.sys ? 'sys' : mine ? 'mine' : ''}"><div class="w">${esc(m.sys ? (m.title || 'Aviso') : m.byName || '')}</div>${m.t ? `<p>${body}</p>` : ''}${refs ? `<div class="hx-refs">${refs}</div>` : ''}<span class="h">${m.sys && m.byName ? esc(m.byName) + ' · ' : ''}${m._pending ? 'enviando…' : esc(fmtH(m.at))}</span></div>`;
+  }
+  function renderMsgs(force) {
+    const cl = CT.el && CT.el.querySelector('[data-cl]'); if (!cl) return;
+    const atBottom = force || cl.scrollHeight - cl.scrollTop - cl.clientHeight < 80, me = A.me() || {};
+    let day = '', h = '';
+    CT.list.forEach(m => { const d = new Date(m.at || Date.now()).toDateString(); if (d !== day) { day = d; h += `<div class="hx-day">${esc(sameDay(m.at || Date.now(), Date.now()) ? 'Hoy' : new Date(m.at).toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' }))}</div>`; } h += msgHtml(m, me); });
+    cl.innerHTML = h || `<p class="hx-help" style="text-align:center;margin:auto">Todavía no hay mensajes. Escribí acá para hablar de cotizaciones y producción con el equipo; con # referenciás una cotización o un trabajo.</p>`;
+    cl.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => openRef(b.dataset.rt, b.dataset.ri));
+    cl.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { const q = quotes().find(x => String(x.numero) === b.dataset.cn); if (q) A.openQuote(q.id); });
+    if (atBottom) cl.scrollTop = cl.scrollHeight;
+  }
+  function openRef(tipo, id) {
+    if (tipo === 'cot') { if (A.quote(id)) A.openQuote(id); else A.toast('Esa cotización ya no está'); return; }
+    const j = A.jobs().find(x => x.id === id); if (j) A.openJob(id); else A.toast('Ese trabajo ya no está');
+  }
+  async function send() {
+    const ta = CT.el && CT.el.querySelector('[data-ct]'); if (!ta) return;
+    const t = ta.value.trim(); if (!t && !CT.refs.length) return;
+    const refs = CT.refs.slice();
+    (t.match(/#(\d{1,6})\b/g) || []).forEach(h => { const q = quotes().find(x => String(x.numero) === h.slice(1)); if (q && !refs.some(r => r.tipo === 'cot' && r.id === q.id)) refs.push(cotRef(q)); });
+    const btn = CT.el.querySelector('[data-csend]'); btn.disabled = true;
+    try { await A.store().sendChat({ t, refs }); ta.value = ''; CT.draft = ''; CT.refs = []; renderRefs(); ta.style.height = 'auto'; }
+    catch (x) { A.toast(A.errMsg(x)); }
+    btn.disabled = false; if (!A.mobile) ta.focus();
+  }
+  function pickRef(cb) {
+    const qs = quotes().sort((a, b) => b.numero - a.numero), js = A.jobs().filter(j => !j.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    let tab = 'cot';
+    A.modal(`<div class="hx hx-dlg"><h3>Referenciar</h3><div class="hx-seg"><button class="on" data-pt="cot">Cotizaciones</button><button data-pt="job">Producción</button></div>
+      <input type="search" class="hx-ta" style="min-height:42px" data-pq placeholder="Buscar por número o cliente"><div class="hx-pk" data-pl></div></div>`,
+      `<button class="${A.btn.sec}" data-px>Cancelar</button>`, (d, close) => {
+        const list = d.querySelector('[data-pl]'), inp = d.querySelector('[data-pq]');
+        const draw = () => {
+          const f = inp.value.trim().toLowerCase().replace(/^#/, '');
+          const rows = tab === 'cot'
+            ? qs.filter(q => !f || String(q.numero).includes(f) || String((q.cliente && q.cliente.razon) || '').toLowerCase().includes(f)).slice(0, 60)
+              .map(q => `<button data-pc="${esc(q.id)}">${qMark(q)}<span><b>${esc(HL.cotLabel(q.numero))}</b> · ${esc((q.cliente && q.cliente.razon) || 'sin cliente')}<small>${esc(q.estado || 'Pendiente')}${q.fecha ? ' · ' + esc(q.fecha) : ''}</small></span></button>`)
+            : js.filter(j => !f || jobLabel(j).toLowerCase().includes(f) || String(j.titulo || '').toLowerCase().includes(f)).slice(0, 60)
+              .map(j => { const p = HL.jobProgress(j); return `<button data-pj="${esc(j.id)}"><span class="hx-qs ${p.finished ? 'hx-g' : 'hx-y'}">${p.finished ? '✓' : '⚙'}</span><span><b>${esc(jobLabel(j))}</b><small>${esc(j.titulo || '')} · ${p.finished ? 'terminado' : p.done + ' de ' + p.total + ' etapas'}</small></span></button>`; });
+          list.innerHTML = rows.join('') || '<p class="hx-help">Nada con ese filtro.</p>';
+          list.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { close(); cb(cotRef(qs.find(q => q.id === b.dataset.pc))); });
+          list.querySelectorAll('[data-pj]').forEach(b => b.onclick = () => { close(); cb(jobRef(js.find(j => j.id === b.dataset.pj))); });
+        };
+        d.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; d.querySelectorAll('[data-pt]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+        inp.oninput = draw; d.querySelector('[data-px]').onclick = close; draw(); if (!A.mobile) inp.focus();
+      });
+  }
+  // Abre el chat con una referencia ya cargada (desde una cotización o un trabajo)
+  function chatWith(ref) { A.openChat(); setTimeout(() => { addRef(ref); const ta = CT.el && CT.el.querySelector('[data-ct]'); if (ta && !A.mobile) ta.focus(); }, 80); }
+  function quoteChat(q) { if (q && q.id && q.numero) chatWith(cotRef(q)); }
+  // Aviso automático en el chat (llega como push a los otros dos)
+  function announce(title, t, refs) { return A.store().sendChat({ sys: true, title, t, refs: refs || [] }).catch(() => {}); }
+  // Cotización aceptada: pasa sola a producción y avisa a todos
+  async function quoteAccepted(q) {
+    if (!q || !q.id) return null;
+    const ex = A.jobs().find(j => j.cotId === q.id && !j.deleted);
+    if (ex) return { id: ex.id, existed: true };
+    const r = await A.store().createJob(HL.newJob(q, HL.stagesFromQuote(q), { entrega: A.defaultEntrega || 'Retira en planta' }));
+    const me = A.me() || {}, j = { id: r.id, cotNumero: q.numero, cliente: (q.cliente && q.cliente.razon) || '' };
+    const pz = HL.piezasText(HL.quotePieces(q));
+    announce(`${HL.cotLabel(q.numero)} aceptada`, `${me.name || ''} dio el OK${q.cliente && q.cliente.razon ? ' de ' + q.cliente.razon : ''}. Pasó a producción: hay que arrancar${pz ? ' (' + pz + ')' : ''}.`, [cotRef(q), jobRef(j)]);
+    return { id: r.id, existed: false };
+  }
+  function jobCreated(job, id) { announce('Nuevo trabajo en producción', `${(A.me() || {}).name || ''} cargó ${jobLabel(job)}${job.titulo ? ': ' + job.titulo : ''}.`, [jobRef(Object.assign({}, job, { id }))]); }
+  document.addEventListener('visibilitychange', () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } });
+
   root.HT = {
     init(adapter) { A = adapter; injectCss(); },
     stageInfo, icon, stageDialog, jobDetail, renderJobDetail, jobsChanged, closeJobDetail,
     chapasSet, chapasMount, chapasBack, renderChapas, svg,
     pickFiles, shrink, prodThumb, prodPhoto, mediaSet, mediaMount, renderMedia,
+    chatSet, chatReset, chatMount, chatWith, quoteChat, quoteAccepted, jobCreated, announce, unreadCount, chatSeen: () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } },
     get jobDetailId() { return jd && jd.el && jd.el.isConnected ? jd.id : null }
   };
 })(this);
