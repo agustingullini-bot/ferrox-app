@@ -36,7 +36,7 @@
     const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => {
       const n = {}; Object.entries((v && v.notas) || {}).forEach(([nid, x]) => { if (x) n[nid] = Object.assign({}, x, { at: x.at ? ms(x.at) : null }); });
       et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null, start: v && v.start ? ms(v.start) : null, notas: n }); }); j.etapas = et; return j; };
-    const chCol = db.collection('chapas'), mediaCol = db.collection('media');
+    const chCol = db.collection('chapas'), mediaCol = db.collection('media'), chatCol = db.collection('chat'), tokCol = db.collection('tokens');
     const mediaFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at) }); };
     const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
@@ -265,6 +265,18 @@
         const o = strip(patch); ['codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         await chCol.doc(id).update(Object.assign(o, stamp()));
       },
+      // ---- Chat del equipo + avisos push ----
+      watchChat(cb, onErr) {
+        return chatCol.orderBy('at', 'desc').limit(300).onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(d => {
+          const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), _pending: d.metadata.hasPendingWrites }); }).reverse()), onErr);
+      },
+      async sendChat(m) {
+        const ref = chatCol.doc();
+        await ref.set({ t: String(m.t || '').slice(0, 3900), refs: (m.refs || []).slice(0, 10), sys: !!m.sys, title: String(m.title || '').slice(0, 80), by: me.uid, byName: me.name, at: FV.serverTimestamp() });
+        if (cfg.pushUrl) { try { const tok = await auth.currentUser.getIdToken(); fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ chatId: ref.id }) }).catch(() => {}); } catch (e) {} }
+        return { id: ref.id };
+      },
+      async registerPush(token, platform) { if (token) await tokCol.doc(token).set({ uid: me.uid, name: me.name, platform: platform || '', at: FV.serverTimestamp() }); },
       // ---- Archivos (Firebase Storage): fotos de productos y Media ----
       async uploadFile(path, blob, onProgress) {
         const ref = firebase.storage().ref(path);
@@ -287,7 +299,7 @@
 
   /* ---------------- Demo ---------------- */
   function DemoStore() {
-    const KEY = 'hornero-demo-v4';
+    const KEY = 'hornero-demo-v5';
     const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo' };
     let mem = null, me = null;
     const listeners = new Set();
@@ -328,7 +340,10 @@
         notas: { n1: { t: 'Faltan 10 piezas por falta de matriz de 30 mm', at: t - 40 * 60000, by: 'usuario2', byName: 'Usuario2' } } };
       j1.etapas.diseno.notas = { n0: { t: 'Plano revisado con el cliente', at: t - 75 * 60000, by: 'usuario2', byName: 'Usuario2' } };
       const j2 = Object.assign(HL.newJob(c2, { pintura: true, armado: true }, { entrega: 'Transporte', nota: 'Pintura negro mate' }), { id: 'd2' }, mk('usuario3', 15));
-      return { config: Object.assign({ nextProd: st.n + 1, nextChapa: 5 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, seguimiento: { d1: j1, d2: j2 }, chapas: demoChapas(mk), cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
+      return { config: Object.assign({ nextProd: st.n + 1, nextChapa: 5 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, seguimiento: { d1: j1, d2: j2 }, chapas: demoChapas(mk), chat: [
+        { id: 'c1', t: '¿Ya está el plano de #313?', refs: [], by: 'usuario3', byName: 'Usuario3', at: t - 50 * 60000 },
+        { id: 'c2', t: 'Sí, lo subo hoy. Arranco plegado de COT-312.', refs: [{ tipo: 'job', id: 'd1', label: 'COT-312 · Metalúrgica Ejemplo SA' }], by: 'usuario2', byName: 'Usuario2', at: t - 45 * 60000 }],
+      cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
         d1: [{ at: c1.createdAt, byName: 'Usuario2', accion: 'Creó' }], d2: [{ at: c2.createdAt, byName: 'Usuario3', accion: 'Creó' }], r1: [{ at: r1.createdAt, byName: 'Agustin', accion: 'Creó' }] } };
     }
     const sub = f => { listeners.add(f); f(); return () => listeners.delete(f); };
@@ -454,6 +469,9 @@
         m.chapas[id] = Object.assign(clone(data), { id, codigo, estado: data.estado || 'disponible', createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
         persist(); return { id, codigo };
       },
+      watchChat(cb) { return sub(() => cb((load().chat || []).map(clone))); },
+      async sendChat(x) { const m = load(); m.chat = m.chat || []; const id = uid(); m.chat.push({ id, t: String(x.t || ''), refs: x.refs || [], sys: !!x.sys, title: x.title || '', by: me.uid, byName: me.name, at: Date.now() }); persist(); return { id }; },
+      async registerPush() {},
       async uploadFile(path, blob, onProgress) { onProgress && onProgress(1); return { url: URL.createObjectURL(blob), path }; },
       async deleteFile() {},
       watchMedia(cb) { return sub(() => cb(Object.values(load().media || {}).map(clone).sort((a, b) => b.at - a.at))); },
