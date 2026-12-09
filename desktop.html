@@ -76,6 +76,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><kbd>Alt+6</kbd></button>
   <button class="nv" data-tab="ventas" title="Ventas (Alt+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Ventas</span><kbd>Alt+7</kbd></button>
   <button class="nv" data-tab="chapas" title="Stock de chapa (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span class="lbl">Stock de chapa</span><kbd>Alt+8</kbd></button>
+  <button class="nv" data-tab="media" title="Media: fotos y videos (Alt+0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span class="lbl">Media</span><kbd>Alt+0</kbd></button>
   <span class="sp"></span>
   <button class="nv" data-tab="ajustes" title="Ajustes (Alt+9)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+9</kbd></button>
   <div class="me"><span class="av" id="meAv"></span><div class="meinfo"><b id="meName"></b><small><span class="live" id="live"><i></i><span>Sincronizado</span></span></small></div></div>
@@ -361,6 +362,11 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div id="chBox"></div>
 </section>
 <section id="vJob" class="page hide"><div id="jdBox"></div></section>
+<section id="vMedia" class="page hide">
+  <div class="hdr"><div><h1>Media</h1><p class="sub">Fotos y videos de los trabajos. Elegí varios y copiá el pedido para que Claude arme el contenido de Instagram.</p></div></div>
+  <div id="mdBox"></div>
+</section>
+<style>.pcol{display:grid;gap:14px;align-content:start}</style>
 
 <section id="vSet" class="page hide"><h1 style="margin-bottom:16px">Ajustes</h1><div class="set" id="set"></div></section>
 
@@ -400,7 +406,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos', jobs: [], jFilter: 'curso', chapas: [] };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos', jobs: [], jFilter: 'curso', chapas: [], media: [] };
 const clone = o => JSON.parse(JSON.stringify(o));
 if (CFG.windowsSim) document.body.classList.add('sim');
 ['#tbIcon', '#navIcon', '#toastIcon'].forEach(s => { $(s).src = window.FERROX_HEX; }); $('#lgLogo').src = window.FERROX_LOGO;
@@ -423,7 +429,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -438,7 +444,7 @@ function errMsg(e) {
 /* ---------- Boot ---------- */
 async function boot() {
   if (CFG.firebase) {
-    try { const b = 'https://cdn.jsdelivr.net/npm/firebase@10.14.1/'; await loadScript(b + 'firebase-app-compat.js'); await Promise.all([loadScript(b + 'firebase-auth-compat.js'), loadScript(b + 'firebase-firestore-compat.js')]); }
+    try { const b = 'https://cdn.jsdelivr.net/npm/firebase@10.14.1/'; await loadScript(b + 'firebase-app-compat.js'); await Promise.all([loadScript(b + 'firebase-auth-compat.js'), loadScript(b + 'firebase-firestore-compat.js'), loadScript(b + 'firebase-storage-compat.js')]); }
     catch (e) { $('#boot').textContent = 'No se pudo conectar con el servidor. Revisá internet y volvé a abrir la app.'; return; }
   }
   S.store = HornStore.create(CFG);
@@ -456,6 +462,7 @@ async function boot() {
     S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -481,6 +488,7 @@ function openTab(tab) {
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'produccion') { HT.closeJobDetail(); renderJobs(); show('#vTrab'); return; }
   if (tab === 'chapas') { HT.chapasMount($('#chBox')); show('#vChapas'); return; }
+  if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
@@ -865,7 +873,7 @@ function renderStock() {
   $('#sHead').innerHTML = '<tr>' + SCOLS.map(([key, l, c]) => `<th data-ss="${key}" class="${c || ''}">${l}${k === key ? `<span class="ar">${dir < 0 ? '▼' : '▲'}</span>` : ''}</th>`).join('') + '</tr>';
   $('#sBody').innerHTML = rows.map(p => {
     const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'low' : '';
-    return `<tr class="link" tabindex="0" data-pid="${esc(p.id)}"><td class="n">${esc(p.codigo)}</td><td title="${esc(p.nombre)}">${esc(p.nombre)}${p.equiv ? `<span class="muted"> · ${esc(p.equiv)}</span>` : ''}</td>
+    return `<tr class="link" tabindex="0" data-pid="${esc(p.id)}"><td class="n" style="white-space:nowrap">${HT.prodThumb(p)}${esc(p.codigo)}</td><td title="${esc(p.nombre)}">${esc(p.nombre)}${p.equiv ? `<span class="muted"> · ${esc(p.equiv)}</span>` : ''}</td>
       <td class="r">${esc(qtyFmt(p.comprasCant))}</td><td class="r">${esc(qtyFmt(p.ventasCant))}</td><td class="r ${cls}"><b>${esc(qtyFmt(st))}</b>${isLow(p) && st > 0 ? ' ⚠' : ''}</td>
       <td class="r">${esc(usd(p.costo))}</td><td class="r">${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</td></tr>`;
   }).join('');
@@ -1011,7 +1019,7 @@ function prodBack() { S.pe = null; openTab('stock'); }
 $('#pBack').addEventListener('click', prodBack);
 function renderProduct(live) {
   const p = prodById(S.pe.id); if (!p) { toast('Ese producto ya no existe'); prodBack(); return; }
-  if (live && S.pe.dirty) { const ok = $('#pStockBox'); if (ok) ok.innerHTML = stockBox(p); renderProdMovs(p); return; }
+  if (live && S.pe.dirty) { const ok = $('#pStockBox'); if (ok) ok.innerHTML = stockBox(p); const pp = $('#pPhoto'); if (pp) HT.prodPhoto(pp, p); renderProdMovs(p); return; }
   $('#pCur').textContent = `${p.codigo} · ${p.nombre}`;
   const v = (k, d = '') => esc(p[k] ?? d);
   $('#pEd').innerHTML = `<div class="ebar"><button class="btn acc" id="pSave" title="Ctrl+S">${ic.save}Guardar</button>
@@ -1024,10 +1032,10 @@ function renderProduct(live) {
       <label>Precio de venta (USD/u)<input data-pp="precio" inputmode="decimal" value="${HL.num(p.precio) > 0 ? esc(String(p.precio).replace('.', ',')) : ''}" placeholder="sin precio"></label>
       <label>Stock mínimo (alerta)<input data-pp="stockMin" inputmode="decimal" value="${v('stockMin', 0)}"></label><label>Costo promedio (USD)<input readonly tabindex="-1" value="${esc(usd(p.costo))}"></label>
       <label class="span3">Notas<input data-pp="notas" value="${v('notas')}"></label></div></div>
-      <div class="card" id="pStockBox">${stockBox(p)}</div></div>
+      <div class="pcol"><div class="card" id="pStockBox">${stockBox(p)}</div><div class="card"><h2>Foto de referencia</h2><div id="pPhoto"></div></div></div></div>
     <h2 class="sect">Movimientos de este producto</h2>
     <div class="tcard"><div class="tscroll" style="max-height:420px"><table class="stbl"><thead><tr><th>Fecha</th><th>Tipo</th><th class="r">Cantidad</th><th class="r">P. unit. (USD)</th><th>Proveedor / cliente</th><th>Nota / origen</th><th class="r">Stock después</th><th>Cargó</th></tr></thead><tbody id="pMovs"></tbody></table></div></div>`;
-  renderProdMovs(p);
+  renderProdMovs(p); HT.prodPhoto($('#pPhoto'), p);
   $('#pEd').oninput = e => { if (e.target.dataset.pp) S.pe.dirty = true; };
   $('#pSave').onclick = saveProduct;
   $('#pArch').onclick = async () => { try { await S.store.updateProduct(p.id, { activo: p.activo === false }, null); toast(p.activo === false ? 'Producto reactivado' : 'Producto archivado: no aparece en las listas'); S.pe.dirty = false; renderProduct(); } catch (e) { toast(errMsg(e)); } };
@@ -1350,7 +1358,7 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
   if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } if (S.tab === 'produccion') { jobDialog(null); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
   if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vTrab': '#jq', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
-  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key - 1])); }
+  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['media', 'cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key])); }
 });
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
