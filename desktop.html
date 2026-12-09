@@ -76,6 +76,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><kbd>Alt+6</kbd></button>
   <button class="nv" data-tab="ventas" title="Ventas (Alt+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Ventas</span><kbd>Alt+7</kbd></button>
   <button class="nv" data-tab="chapas" title="Stock de chapa (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span class="lbl">Stock de chapa</span><kbd>Alt+8</kbd></button>
+  <button class="nv" data-tab="chat" title="Chat del equipo (Alt+C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="lbl">Chat</span><span class="hx-bdg nbdg" id="chatBdg" hidden></span><kbd>Alt+C</kbd></button>
   <button class="nv" data-tab="media" title="Media: fotos y videos (Alt+0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span class="lbl">Media</span><kbd>Alt+0</kbd></button>
   <span class="sp"></span>
   <button class="nv" data-tab="ajustes" title="Ajustes (Alt+9)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+9</kbd></button>
@@ -362,6 +363,11 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div id="chBox"></div>
 </section>
 <section id="vJob" class="page hide"><div id="jdBox"></div></section>
+<section id="vChat" class="page hide">
+  <div class="hdr"><div><h1>Chat del equipo</h1><p class="sub">Hablá de cotizaciones y producción. Con <b>#</b> referenciás una cotización o un trabajo; los avisos de cotizaciones aceptadas llegan acá y al celular.</p></div></div>
+  <div id="ctBox" style="--hx-chat-h:calc(100vh - 170px)"></div>
+</section>
+<style>.nv .nbdg{position:absolute;left:24px;top:3px}@media(min-width:1101px){.nv .nbdg{position:static;margin-left:auto}.nv .nbdg~kbd{margin-left:6px}}</style>
 <section id="vMedia" class="page hide">
   <div class="hdr"><div><h1>Media</h1><p class="sub">Fotos y videos de los trabajos. Elegí varios y copiá el pedido para que Claude arme el contenido de Instagram.</p></div></div>
   <div id="mdBox"></div>
@@ -429,7 +435,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -454,7 +460,7 @@ async function boot() {
   S.store.onAuth(me => {
     S.unsubs.forEach(u => u && u()); S.unsubs = [];
     S.me = me;
-    if (!me) { S.ed = null; show('#vLogin'); setTimeout(() => $('#lgUser').focus(), 50); return; }
+    if (!me) { S.ed = null; HT.chatReset(); document.title = 'Ferrox'; show('#vLogin'); setTimeout(() => $('#lgUser').focus(), 50); return; }
     $('#meName').textContent = me.name; $('#meAv').textContent = (me.name || '?').charAt(0).toUpperCase();
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (!$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => onList(col, docs), e => toast(errMsg(e)))));
@@ -463,6 +469,7 @@ async function boot() {
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
+    HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -489,6 +496,7 @@ function openTab(tab) {
   if (tab === 'produccion') { HT.closeJobDetail(); renderJobs(); show('#vTrab'); return; }
   if (tab === 'chapas') { HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
+  if (tab === 'chat') { show('#vChat'); HT.chatMount($('#ctBox')); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
@@ -601,6 +609,7 @@ function setPath(o, p, v) { const ks = p.split('.'); const last = ks.pop(); cons
 const val = p => esc(getPath(S.ed.data, p) ?? '');
 const inp = (label, path, attrs = '', cls = '') => `<label class="${cls}">${esc(label)}<input data-p="${path}" value="${val(path)}" ${attrs}></label>`;
 const ic = {
+  chat: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 3h12v8H6l-4 3z"/></svg>',
   save: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 2h8l3 3v9H2V2z"/><path d="M5 2v4h6V2M5 14v-4h6v4"/></svg>',
   pdf: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9 1.5V5h4M6 9h5M6 11.5h5"/></svg>',
   rem: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4h8v7h-8zM9.5 6.5h3l2 2v2.5h-5"/><circle cx="4.5" cy="12.5" r="1.3"/><circle cx="12" cy="12.5" r="1.3"/></svg>',
@@ -616,6 +625,7 @@ function renderEditorBar() {
     <button class="btn sub2" data-act="pdf" title="Ctrl+P">${ic.pdf}PDF</button>
     ${isCot && !d.deleted ? (id && jobOfQuote(id) ? `<button class="btn sub2" data-act="prod">${ic.prod}Ver producción</button>` : `<button class="btn sub2" data-act="prod" title="Pasa la cotización a Aceptada y crea el seguimiento">${ic.prod}Iniciar producción</button>`) : ''}
     ${isCot ? `<button class="btn sub2" data-act="rem">${ic.rem}Generar remito</button><button class="btn sub2" data-act="dup" ${id ? '' : 'disabled'}>${ic.dup}Duplicar</button>` : ''}
+    ${isCot && id ? `<button class="btn sub2" data-act="chat" title="Comentar esta cotización en el chat del equipo">${ic.chat}Chat</button>` : ''}
     <button class="btn sub2" data-act="hist" ${id ? '' : 'disabled'}>${ic.hist}Historial</button>
     ${id ? (d.deleted ? `<button class="btn sub2" data-act="restore">Restaurar</button>` : `<button class="btn sub2 dang" data-act="del">${ic.del}Eliminar</button>`) : ''}
     <span class="sp"></span>
@@ -776,6 +786,7 @@ async function act(a) {
   const ed = S.ed; if (!ed) return;
   if (a === 'back') { if (ed.dirty && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar'))) return; openTab(ed.col); return; }
   if (a === 'save') { await save(); return; }
+  if (a === 'chat') { HT.quoteChat(Object.assign({}, ed.data, { id: ed.id, numero: ed.orig && ed.orig.numero || ed.data.numero })); return; }
   if (a === 'prod') {
     const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
     if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } renderEditor(); return; }
@@ -1157,7 +1168,9 @@ function initTaller() {
   HT.init({ modal: (html, acts, bind) => modal(html, acts, bind), btn: { pri: 'btn acc', sec: 'btn' }, toast, confirm: (t, x, ok) => confirmBox(t, x, ok), prompt: promptBox,
     store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
-    openQuote: id => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); } });
+    openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); }),
+    quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: false,
+    onUnread: n => { const b = $('#chatBdg'); b.hidden = !n; b.textContent = n > 99 ? '99+' : n; document.title = (n ? `(${n}) ` : '') + 'Ferrox'; } });
 }
 function jobOfQuote(id) { return S.jobs.find(j => j.cotId === id && !j.deleted); }
 function renderJobs() {
@@ -1229,7 +1242,7 @@ function jobDialog(job, quote, after) {
         try {
           if (isNew) {
             const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null;
-            const r = await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Producción iniciada'); S.lastJob = r.id;
+            const nj = HL.newJob(q || {}, on, base), r = await S.store.createJob(nj); toast('Producción iniciada'); S.lastJob = r.id; HT.jobCreated(nj, r.id);
           } else {
             await S.store.updateJob(job.id, base);
             for (const k of HL.OPTIONAL_STAGES) if (!!(job.etapas[k] && job.etapas[k].on) !== on[k]) await S.store.setStage(job.id, k, { on: on[k] });
@@ -1241,11 +1254,13 @@ function jobDialog(job, quote, after) {
     });
 }
 // Cotización aceptada: primero el seguimiento (si no tiene), después el remito
-function afterAccepted() {
+async function afterAccepted() {
   const ed = S.ed; if (!ed || !ed.id) { offerRemito(); return; }
   if (jobOfQuote(ed.id)) { offerRemito(); return; }
-  const q = Object.assign({ id: ed.id, numero: ed.orig && ed.orig.numero }, ed.data);
-  setTimeout(() => jobDialog(null, q, () => setTimeout(offerRemito, 200)), 350);
+  const q = Object.assign({}, ed.data, { id: ed.id, numero: (ed.orig && ed.orig.numero) || ed.data.numero });
+  try { const r = await HT.quoteAccepted(q); if (r) { S.lastJob = r.id; toast(`${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); renderEditorBar(); } }
+  catch (e) { toast(errMsg(e)); }
+  setTimeout(offerRemito, 600);
 }
 
 /* ---------- PDF ---------- */
@@ -1358,6 +1373,7 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
   if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } if (S.tab === 'produccion') { jobDialog(null); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
   if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vTrab': '#jq', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
+  if (e.altKey && !e.ctrlKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); guardLeave(() => openTab('chat')); return; }
   if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['media', 'cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key])); }
 });
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
