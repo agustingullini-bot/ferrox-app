@@ -129,15 +129,91 @@
     STAGES.forEach(([k]) => { etapas[k] = { on: k in on ? !!on[k] : ['diseno', 'corte', 'entrega'].includes(k), done: false }; });
     const first = ((q.items || []).find(it => String(it.desc || '').trim()) || {}).desc || '';
     return Object.assign({ cotId: q.id || '', cotNumero: q.numero || null, cliente: (q.cliente && q.cliente.razon) || '', titulo: String(first).slice(0, 120),
-      entrega: 'Retira', nota: '', etapas, deleted: false }, extra || {});
+      entrega: 'Retira', nota: '', etapas, deleted: false }, q.items ? { piezas: quotePieces(q) } : {}, extra || {});
   }
   function jobProgress(j) {
     const et = (j && j.etapas) || {};
     const act = STAGES.filter(([k]) => et[k] && et[k].on);
     const done = act.filter(([k]) => et[k].done).length;
     const nx = act.find(([k]) => !et[k].done);
+    const now = Date.now(), cur = act.filter(([k]) => ['curso', 'late'].includes(stageState(et[k], now)));
     return { total: act.length, done, pct: act.length ? Math.round(done / act.length * 100) : 0, finished: act.length > 0 && done === act.length,
-      next: nx ? { key: nx[0], label: nx[1] } : null };
+      next: nx ? { key: nx[0], label: nx[1] } : null, curso: cur.map(([k, l]) => ({ key: k, label: l, late: stageState(et[k], now) === 'late' })) };
+  }
+
+  // ---- Etapas con avance parcial: pendiente → en curso (inicio + horas estimadas) → terminada ----
+  const stageEnd = e => e && e.start && num(e.estH) > 0 ? e.start + num(e.estH) * 3600000 : null;
+  function stageState(e, now) {
+    if (!e || !e.on) return 'off';
+    if (e.done) return 'done';
+    if (e.start) { const end = stageEnd(e); return end && (now || Date.now()) > end ? 'late' : 'curso'; }
+    return 'pend';
+  }
+  function fmtDur(ms) {
+    const t = Math.max(0, Math.round(ms / 60000)), d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = t % 60;
+    return d ? `${d} d${h ? ' ' + h + ' h' : ''}` : h ? `${h} h${m ? ' ' + m + ' min' : ''}` : `${m} min`;
+  }
+  const stageNotes = e => Object.entries((e && e.notas) || {}).filter(([, n]) => n && n.t).map(([id, n]) => Object.assign({ id }, n)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  // ---- Procesos por ítem de la cotización (uso interno, no sale en el PDF) ----
+  const PROCS = [['', 'Sin definir'], ['corte', 'Solo corte'], ['corte_plegado', 'Corte + plegado'], ['plegado', 'Solo plegado'], ['otro', 'Otro proceso']];
+  function quotePieces(q) {
+    const r = { corte: 0, corte_plegado: 0, plegado: 0, otro: 0, sin: 0 };
+    ((q && q.items) || []).forEach(it => {
+      if (!String(it.desc || '').trim() && !num(it.cantidad)) return;
+      if (it.productoId && !it.proc) return; // reventa de stock: no pasa por el taller
+      const k = it.proc && r[it.proc] != null ? it.proc : 'sin'; r[k] = round2(r[k] + (num(it.cantidad) || 1));
+    });
+    return r;
+  }
+  function piezasText(p) {
+    if (!p) return '';
+    return [['corte_plegado', 'corte + plegado'], ['corte', 'solo corte'], ['plegado', 'solo plegado'], ['otro', 'otro proceso'], ['sin', 'sin definir']]
+      .filter(([k]) => num(p[k]) > 0).map(([k, l]) => `${fmtQty(p[k])} ${l}`).join(' · ');
+  }
+  function stagesFromQuote(q) {
+    const p = quotePieces(q), corte = p.corte + p.corte_plegado, pleg = p.corte_plegado + p.plegado;
+    return { diseno: true, corte: corte > 0 || pleg === 0, plegado: pleg > 0, pintura: false, armado: false, entrega: true };
+  }
+  // ---- Stock de chapa: chapas enteras y recortes (polígono en mm, eje Y hacia arriba) ----
+  const MATERIALES = ['Hierro DD (decapado)', 'Hierro LAF (laminado en frío)', 'Hierro LAC (laminado en caliente)', 'Galvanizado', 'Inoxidable 304', 'Inoxidable 430', 'Aluminio', 'Otro'];
+  const densidad = m => /alum/i.test(m || '') ? 2700 : /inox/i.test(m || '') ? 7900 : 7850;
+  const chapaLabel = (tipo, n) => (tipo === 'recorte' ? 'R-' : 'CH-') + String(n).padStart(3, '0');
+  function ptsOf(c) { const f = (c && c.pts) || [], o = []; for (let i = 0; i + 1 < f.length; i += 2) o.push([num(f[i]), num(f[i + 1])]); return o; }
+  const flatPts = p => p.reduce((a, [x, y]) => a.concat([round2(x), round2(y)]), []);
+  const rectPts = (w, h) => [[0, 0], [num(w), 0], [num(w), num(h)], [0, num(h)]];
+  function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1; } return Math.abs(a) / 2; }
+  function polyBox(p) {
+    if (!p.length) return { x: 0, y: 0, w: 0, h: 0 };
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
+  const normPts = p => { const b = polyBox(p); return p.map(([x, y]) => [round2(x - b.x), round2(y - b.y)]); };
+  function segCross(a, b, c, d) {
+    const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+    return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  }
+  function polyError(p) {
+    if (p.length < 3) return 'El recorte necesita al menos 3 puntos';
+    if (polyArea(p) < 1) return 'El recorte no tiene superficie';
+    for (let i = 0; i < p.length; i++) for (let j = i + 2; j < p.length; j++) {
+      if (i === 0 && j === p.length - 1) continue;
+      if (segCross(p[i], p[(i + 1) % p.length], p[j], p[(j + 1) % p.length])) return 'Los lados se cruzan: revisá el orden de los puntos';
+    }
+    return '';
+  }
+  const chapaShape = c => c && c.tipo === 'entera' ? rectPts(c.largo, c.ancho) : ptsOf(c);
+  const chapaKg = c => round2(polyArea(chapaShape(c)) / 1e6 * num(c.espesor) / 1000 * densidad(c.material));
+  const chapaM2 = c => round2(polyArea(chapaShape(c)) / 1e6);
+  // DXF R12 (el formato que abre cualquier programa de CAD/CAM): un contorno cerrado en mm
+  function chapaDxf(c) {
+    const p = normPts(chapaShape(c)), f = v => String(round2(v)), L = [];
+    const add = (...a) => a.forEach(x => L.push(String(x)));
+    add(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, 4, 0, 'ENDSEC');
+    add(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LAYER', 70, 1, 0, 'LAYER', 2, 'CONTORNO', 70, 0, 62, 7, 6, 'CONTINUOUS', 0, 'ENDTAB', 0, 'ENDSEC');
+    add(0, 'SECTION', 2, 'ENTITIES', 0, 'POLYLINE', 8, 'CONTORNO', 66, 1, 10, '0.0', 20, '0.0', 30, '0.0', 70, 1);
+    p.forEach(([x, y]) => add(0, 'VERTEX', 8, 'CONTORNO', 10, f(x), 20, f(y), 30, '0.0'));
+    add(0, 'SEQEND', 8, 'CONTORNO', 0, 'ENDSEC', 0, 'EOF');
+    return L.join('\r\n') + '\r\n';
   }
 
   // Build a remito draft from a quote (cliente + ítems)
@@ -234,7 +310,8 @@
     'cond.pago': 'Forma de pago', 'cond.sena': 'Seña', 'cond.plazo': 'Plazo', 'cond.lugar': 'Lugar de entrega', 'cond.flete': 'Flete', fecha: 'Fecha', transporte: 'Transporte', deleted: 'Eliminada' };
   const fieldName = k => FIELD_NAMES[k] || k;
 
-  const api = { STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
+  const api = { STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
+    MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;
 })(this);
