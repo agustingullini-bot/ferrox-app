@@ -75,8 +75,9 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button class="nv" data-tab="precios" title="Lista de precios (Alt+5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="lbl">Lista de precios</span><kbd>Alt+5</kbd></button>
   <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><kbd>Alt+6</kbd></button>
   <button class="nv" data-tab="ventas" title="Ventas (Alt+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Ventas</span><kbd>Alt+7</kbd></button>
+  <button class="nv" data-tab="chapas" title="Stock de chapa (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span class="lbl">Stock de chapa</span><kbd>Alt+8</kbd></button>
   <span class="sp"></span>
-  <button class="nv" data-tab="ajustes" title="Ajustes (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+8</kbd></button>
+  <button class="nv" data-tab="ajustes" title="Ajustes (Alt+9)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg><span class="lbl">Ajustes</span><kbd>Alt+9</kbd></button>
   <div class="me"><span class="av" id="meAv"></span><div class="meinfo"><b id="meName"></b><small><span class="live" id="live"><i></i><span>Sincronizado</span></span></small></div></div>
 </nav>
 
@@ -343,6 +344,24 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div class="tcard"><div class="tscroll"><table class="stbl jt"><thead id="jHead"></thead><tbody id="jBody"></tbody></table><div class="empty hide" id="jEmpty"></div></div></div>
 </section>
 
+<style>
+.sb.curso{border-color:#e2a614;color:#e2a614;background:transparent;font-size:22px}
+.sb.late{border-color:#e5534b;color:#e5534b;background:transparent;font-size:22px}
+.sb.off{cursor:pointer}
+.sw.y{color:#c98f00}.sw.r{color:#e5534b}
+.jt .jname{cursor:pointer}.jt .jname:hover b{text-decoration:underline}
+.qs{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;margin-right:8px;font-size:12px;font-weight:800;vertical-align:-3px;line-height:1}
+.qs.ok{background:var(--ok);color:#fff}.qs.wait{color:#d99a00;font-size:20px;font-weight:900}.qs.no{color:#e5534b;font-size:15px}
+.it select.proc{min-height:30px;width:100%;border:1px solid var(--stroke);border-radius:4px;background:var(--field);font-size:13px;padding:2px 4px}
+.pzline{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:10px;font-size:13px;color:var(--ink2)}
+.pzline b{color:var(--ink)}.pzline .chip{border:1px solid var(--stroke2);border-radius:99px;padding:1px 9px}
+</style>
+<section id="vChapas" class="page hide">
+  <div class="hdr"><div><h1>Stock de chapa</h1><p class="sub">Chapas enteras y recortes. Dibujá el contorno del recorte, miralo en detalle y bajá el DXF para ubicar piezas.</p></div></div>
+  <div id="chBox"></div>
+</section>
+<section id="vJob" class="page hide"><div id="jdBox"></div></section>
+
 <section id="vSet" class="page hide"><h1 style="margin-bottom:16px">Ajustes</h1><div class="set" id="set"></div></section>
 
 <div id="boot" style="height:100%;display:grid;place-items:center;color:var(--ink2)">Cargando…</div>
@@ -374,13 +393,14 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
 <script src="logic.js"></script>
 <script src="store.js"></script>
 <script src="pdf.js"></script>
+<script src="taller.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
 const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
-const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos', jobs: [], jFilter: 'curso' };
+const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos', jobs: [], jFilter: 'curso', chapas: [] };
 const clone = o => JSON.parse(JSON.stringify(o));
 if (CFG.windowsSim) document.body.classList.add('sim');
 ['#tbIcon', '#navIcon', '#toastIcon'].forEach(s => { $(s).src = window.FERROX_HEX; }); $('#lgLogo').src = window.FERROX_LOGO;
@@ -403,7 +423,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -422,6 +442,7 @@ async function boot() {
     catch (e) { $('#boot').textContent = 'No se pudo conectar con el servidor. Revisá internet y volvé a abrir la app.'; return; }
   }
   S.store = HornStore.create(CFG);
+  initTaller();
   if (S.store.mode === 'demo') $('#lgDemo').classList.remove('hide');
   S.store.onConnection(on => { $('#live').classList.toggle('off', !on); $('#live span').textContent = on ? 'Sincronizado' : 'Sin conexión'; });
   S.store.onAuth(me => {
@@ -434,6 +455,7 @@ async function boot() {
     S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -457,7 +479,8 @@ function openTab(tab) {
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch();
   document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
-  if (tab === 'produccion') { renderJobs(); show('#vTrab'); return; }
+  if (tab === 'produccion') { HT.closeJobDetail(); renderJobs(); show('#vTrab'); return; }
+  if (tab === 'chapas') { HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
@@ -502,7 +525,7 @@ function renderList(flash) {
     const by = d.historica ? 'importada' : `${esc(d.updatedByName || d.createdByName)} · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>`;
     const cls = `${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}`;
     const cli = `<td title="${esc(d.cliente && d.cliente.razon)}">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</td>`;
-    if (isCot) return `<tr tabindex="0" data-id="${esc(d.id)}" class="${cls}"><td class="n">${esc(HL.cotLabel(d.numero))}</td>${cli}<td class="r">${esc(HL.money(total(d), d.moneda))}</td>
+    if (isCot) return `<tr tabindex="0" data-id="${esc(d.id)}" class="${cls}"><td class="n">${qMark(d)}${esc(HL.cotLabel(d.numero))}</td>${cli}<td class="r">${esc(HL.money(total(d), d.moneda))}</td>
       <td><span class="pill ${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</span></td><td class="muted">${by}${d._pending ? ' · guardando…' : ''}</td><td class="muted">${esc(new Date(d.createdAt).toLocaleDateString('es-AR'))}</td></tr>`;
     return `<tr tabindex="0" data-id="${esc(d.id)}" class="${cls}"><td class="n">${esc(HL.remLabel(d.numero))}</td>${cli}<td>${esc(HL.fmtDate(d.fecha))}</td><td class="muted">${esc(d.cotRef || '—')}</td><td class="muted">${by}</td></tr>`;
   }).join('');
@@ -576,20 +599,26 @@ const ic = {
   dup: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="9" height="9" rx="1"/><path d="M11 5V2H2v9h3"/></svg>',
   hist: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>',
   box: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg>',
+  prod: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M6 3.5h8M6 8h8M6 12.5h8"/><path d="M1.8 3.5l1 1 1.7-1.8M1.8 8l1 1 1.7-1.8"/><circle cx="3" cy="12.5" r="1"/></svg>',
   del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 10h6.6L12 4"/></svg>'
 };
-function renderEditor() {
+function renderEditorBar() {
   const { col, data: d, id } = S.ed, isCot = col === 'cotizaciones';
-  const num = id ? (isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero)) : (isCot ? HL.cotLabel(S.config.nextCot) : HL.remLabel(S.config.nextRem));
-  $('#crumbBack').textContent = isCot ? 'Cotizaciones' : 'Remitos';
-  $('#crumbCur').textContent = id ? num : (isCot ? 'Nueva cotización' : 'Nuevo remito');
   $('#ebar').innerHTML = `<button class="btn acc" data-act="save" title="Ctrl+S">${ic.save}${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn sub2" data-act="pdf" title="Ctrl+P">${ic.pdf}PDF</button>
+    ${isCot && !d.deleted ? (id && jobOfQuote(id) ? `<button class="btn sub2" data-act="prod">${ic.prod}Ver producción</button>` : `<button class="btn sub2" data-act="prod" title="Pasa la cotización a Aceptada y crea el seguimiento">${ic.prod}Iniciar producción</button>`) : ''}
     ${isCot ? `<button class="btn sub2" data-act="rem">${ic.rem}Generar remito</button><button class="btn sub2" data-act="dup" ${id ? '' : 'disabled'}>${ic.dup}Duplicar</button>` : ''}
     <button class="btn sub2" data-act="hist" ${id ? '' : 'disabled'}>${ic.hist}Historial</button>
     ${id ? (d.deleted ? `<button class="btn sub2" data-act="restore">Restaurar</button>` : `<button class="btn sub2 dang" data-act="del">${ic.del}Eliminar</button>`) : ''}
     <span class="sp"></span>
     ${isCot ? `<div class="seg" role="group" aria-label="Moneda"><button data-mon="ARS" class="${d.moneda !== 'USD' ? 'on' : ''}">$ Pesos</button><button data-mon="USD" class="${d.moneda === 'USD' ? 'on' : ''}">US$ Dólares</button></div>` : ''}`;
+}
+function renderEditor() {
+  const { col, data: d, id } = S.ed, isCot = col === 'cotizaciones';
+  const num = id ? (isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero)) : (isCot ? HL.cotLabel(S.config.nextCot) : HL.remLabel(S.config.nextRem));
+  $('#crumbBack').textContent = isCot ? 'Cotizaciones' : 'Remitos';
+  $('#crumbCur').textContent = id ? num : (isCot ? 'Nueva cotización' : 'Nuevo remito');
+  renderEditorBar();
   const meta = `<div class="meta"><span class="n" style="font-size:20px">${esc(num)}</span>${id ? '' : '<span>(número provisorio: se asigna al generar)</span>'}
     ${id ? `<span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(new Date(d.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</span>${d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}` : ''}
     ${d.deleted ? '<span style="color:var(--acc)">ELIMINADA</span>' : ''}${/^https:\/\//.test(d.pdfUrl || '') ? `<a href="${esc(d.pdfUrl)}" target="_blank" rel="noopener">Ver PDF original</a>` : ''}</div>`;
@@ -628,11 +657,12 @@ function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones', box = $('#items'); if (!box) return;
   const cell = (p, attrs = '') => `<input data-p="${p}" value="${val(p)}" ${attrs}>`;
   if (isCot) {
-    box.innerHTML = `<div style="overflow-x:auto"><table class="it"><thead><tr><th style="width:34px">#</th><th>Descripción del servicio</th><th style="width:22%">Material</th><th style="width:96px">Unidad</th><th class="r" style="width:74px">Cant.</th><th class="r" style="width:112px">P. unit. (${d.moneda === 'USD' ? 'US$' : '$'})</th><th class="r" style="width:128px">Subtotal</th><th style="width:38px"></th></tr></thead><tbody>
+    box.innerHTML = `<div style="overflow-x:auto"><table class="it"><thead><tr><th style="width:34px">#</th><th>Descripción del servicio</th><th style="width:22%">Material</th><th style="width:96px">Unidad</th><th class="r" style="width:74px">Cant.</th><th class="r" style="width:112px">P. unit. (${d.moneda === 'USD' ? 'US$' : '$'})</th><th class="r" style="width:128px">Subtotal</th><th style="width:132px" title="Uso interno: no sale en el PDF">Proceso (interno)</th><th style="width:38px"></th></tr></thead><tbody>
       ${d.items.map((it, i) => `<tr><td class="idx">${it.productoId ? `<span class="stk" title="Producto de stock ${esc((prodById(it.productoId) || {}).codigo || '')}: al hacer el remito se descuenta">S</span>` : i + 1}</td><td>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td><td>${cell(`items.${i}.material`, 'aria-label="Material"')}</td><td>${cell(`items.${i}.unidad`, 'aria-label="Unidad"')}</td>
         <td class="r">${cell(`items.${i}.cantidad`, 'inputmode="decimal" aria-label="Cantidad"')}</td><td class="r">${cell(`items.${i}.precio`, 'inputmode="decimal" aria-label="Precio unitario"')}</td>
-        <td class="subt" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</td><td>${d.items.length > 1 ? `<button class="x" data-rm="${i}" title="Quitar fila" aria-label="Quitar fila">✕</button>` : ''}</td></tr>`).join('')}
-      </tbody></table></div><div class="row2 addrow"><button class="btn" data-add>+ Agregar servicio</button><button class="btn" data-pick>${ic.box}Agregar desde stock</button></div>`;
+        <td class="subt" data-sub="${i}">${esc(HL.money(HL.num(it.cantidad) * HL.num(it.precio), d.moneda))}</td><td><select class="proc" data-p="items.${i}.proc" aria-label="Proceso (interno)">${HL.PROCS.map(([k, l]) => `<option value="${k}" ${(it.proc || '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></td><td>${d.items.length > 1 ? `<button class="x" data-rm="${i}" title="Quitar fila" aria-label="Quitar fila">✕</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div><div class="pzline" id="pzLine"></div><div class="row2 addrow"><button class="btn" data-add>+ Agregar servicio</button><button class="btn" data-pick>${ic.box}Agregar desde stock</button></div>`;
+    renderPiezas();
   } else {
     box.innerHTML = `<table class="it" style="min-width:0"><thead><tr><th style="width:70px">Ítem</th><th>Descripción del producto</th><th style="width:170px">Cantidad</th><th style="width:38px"></th></tr></thead><tbody>
       ${d.items.map((it, i) => `<tr><td>${cell(`items.${i}.item`, 'aria-label="Ítem"')}</td><td>${it.productoId ? `<div class="qtyc"><span class="stk" title="Se descuenta del stock">S</span>${cell(`items.${i}.desc`, 'aria-label="Descripción"')}</div>` : cell(`items.${i}.desc`, 'aria-label="Descripción"')}</td>
@@ -673,8 +703,9 @@ $('#ed').addEventListener('input', e => {
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
   if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
+  if (m && m[2] === 'cantidad') renderPiezas();
 });
-$('#ed').addEventListener('change', e => { if (e.target.tagName === 'SELECT' && S.ed) { setPath(S.ed.data, e.target.dataset.p, e.target.value); S.ed.dirty = true; } });
+$('#ed').addEventListener('change', e => { if (e.target.tagName === 'SELECT' && S.ed) { setPath(S.ed.data, e.target.dataset.p, e.target.value); S.ed.dirty = true; if (/\.proc$/.test(e.target.dataset.p || '')) renderPiezas(); } });
 $('#ed').addEventListener('keydown', e => {
   // Enter en la última celda de una fila agrega otra fila
   if (e.key === 'Enter' && e.target.matches('.it input')) {
@@ -737,6 +768,12 @@ async function act(a) {
   const ed = S.ed; if (!ed) return;
   if (a === 'back') { if (ed.dirty && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar'))) return; openTab(ed.col); return; }
   if (a === 'save') { await save(); return; }
+  if (a === 'prod') {
+    const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
+    if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } renderEditor(); return; }
+    if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
+    afterAccepted(); return;
+  }
   if (a === 'takeRemote') { const r = ed.remote; ed.data = clone(r); ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = false; renderEditor(); return; }
   if (a === 'keepMine') { const r = ed.remote; ed.data = ed.merged; ed.orig = clone(r); ed.base = r.version; ed.remote = null; ed.dirty = true; renderEditor(); toast('Al guardar quedan tus valores en esos campos'); return; }
   if (a === 'pdf') {
@@ -1084,7 +1121,36 @@ function addStockItem(p, fx) {
 /* ---------- Producción (seguimiento de trabajos) ---------- */
 const ENTREGAS = ['Retira en planta', 'Transporte propio', 'Expreso / transporte', 'Envío'];
 const jobAgo = j => HL.ago(j.updatedAt);
-function onJobs(js) { S.jobs = js; if (!$('#vTrab').classList.contains('hide')) renderJobs(); }
+function onJobs(js) { S.jobs = js; if (!$('#vTrab').classList.contains('hide')) renderJobs(); HT.jobsChanged(); if (S.ed && S.ed.col === 'cotizaciones' && !$('#vEdit').classList.contains('hide') && !S.ed.dirty) renderEditorBar(); }
+function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'produccion')); show('#vJob'); HT.jobDetail($('#jdBox'), id); }
+setInterval(() => { if (!$('#vTrab').classList.contains('hide')) renderJobs(); }, 60000);
+// Estado de la cotización antes del número: ✓ aceptada · — a la espera · ✕ rechazada
+function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}: a la espera">–</span>`; }
+function renderPiezas() {
+  const box = $('#pzLine'); if (!box || !S.ed || S.ed.col !== 'cotizaciones') return;
+  const p = HL.quotePieces(S.ed.data), t = HL.piezasText(p);
+  box.innerHTML = t ? `<b>Producción (interno, no sale en el PDF):</b>${t.split(' · ').map(x => `<span class="chip">${esc(x)}</span>`).join('')}` : '<span>Marcá en “Proceso” qué piezas llevan solo corte y cuáles corte + plegado: queda listo para producción.</span>';
+}
+function promptBox(title, text, placeholder, okLabel, def) {
+  return new Promise(res => modal(`<h3>${esc(title)}</h3><p>${esc(text)}</p><input id="pbIn" value="${esc(def || '')}" placeholder="${esc(placeholder || '')}" style="width:100%">`,
+    `<button class="btn acc" data-ok>${esc(okLabel || 'Aceptar')}</button><button class="btn" data-no>Cancelar</button>`, (d, close) => {
+      const i = d.querySelector('#pbIn'); setTimeout(() => i.focus(), 30);
+      i.onkeydown = e => { if (e.key === 'Enter') { close(); res(i.value.trim()); } };
+      d.querySelector('[data-ok]').onclick = () => { close(); res(i.value.trim()); }; d.querySelector('[data-no]').onclick = () => { close(); res(null); };
+    }));
+}
+async function saveFile(blob, filename) {
+  const dl = await claudeDownloads();
+  if (dl) { try { await dl.save({ filename, data: blob }); } catch (e) { if (e.code !== 'declined') toast('No se pudo descargar acá'); } return; }
+  const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
+  toast(`${filename} descargado`);
+}
+function initTaller() {
+  HT.init({ modal: (html, acts, bind) => modal(html, acts, bind), btn: { pri: 'btn acc', sec: 'btn' }, toast, confirm: (t, x, ok) => confirmBox(t, x, ok), prompt: promptBox,
+    store: () => S.store, me: () => S.me, jobs: () => S.jobs, quote: id => S.lists.cotizaciones.find(d => d.id === id), errMsg, saveFile,
+    jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
+    openQuote: id => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); } });
+}
 function jobOfQuote(id) { return S.jobs.find(j => j.cotId === id && !j.deleted); }
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase();
@@ -1098,15 +1164,16 @@ function renderJobs() {
   $('#jBody').innerHTML = rows.map(j => {
     const p = HL.jobProgress(j);
     const cells = HL.STAGES.map(([k, l]) => {
-      const e = (j.etapas || {})[k] || {};
-      if (!e.on) return `<td class="stg"><button class="sb off" data-st="${esc(j.id)}|${k}" title="${esc(l)}: no corresponde (cambialo en Editar)" disabled>–</button></td>`;
-      const tip = e.done ? `${l}: hecho por ${e.byName || ''} ${e.at ? '· ' + new Date(e.at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : ''}` : `${l}: pendiente — clic para marcar`;
-      return `<td class="stg"><button class="sb ${e.done ? 'done' : ''} ${p.next && p.next.key === k ? 'next' : ''}" data-st="${esc(j.id)}|${k}" title="${esc(tip)}" aria-label="${esc(tip)}">${e.done ? '✓' : ''}</button>${e.done ? `<span class="sw">${esc(e.byName || '')}</span>` : ''}</td>`;
+      const e = (j.etapas || {})[k] || {}, i = HT.stageInfo(e), nn = HL.stageNotes(e).length;
+      if (i.st === 'off') return `<td class="stg"><button class="sb off" data-st="${esc(j.id)}|${k}" title="${esc(l)}: no corresponde">–</button></td>`;
+      const tip = `${l}: ${i.title.toLowerCase()} · ${i.sub}${nn ? ` · ${nn} nota${nn > 1 ? 's' : ''}` : ''} — clic para ver o cambiar`;
+      const sub = i.st === 'done' ? esc(e.byName || '') : i.st === 'curso' ? esc(i.sub.replace('termina ', '→ ').replace('hoy ', '')) : i.st === 'late' ? 'atrasada' : '';
+      return `<td class="stg"><button class="sb ${i.st === 'done' ? 'done' : i.st} ${p.next && p.next.key === k && i.st === 'pend' ? 'next' : ''}" data-st="${esc(j.id)}|${k}" title="${esc(tip)}" aria-label="${esc(tip)}">${i.icon}</button>${sub ? `<span class="sw ${i.st === 'curso' ? 'y' : i.st === 'late' ? 'r' : ''}">${sub}</span>` : ''}${nn ? `<span class="sw">✎ ${nn}</span>` : ''}</td>`;
     }).join('');
     return `<tr class="${p.finished ? 'fin' : ''}" data-jid="${esc(j.id)}"><td class="jname"><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b><small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small></td>${cells}
-      <td><div class="pbar ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div><small class="muted">${p.finished ? 'Terminado' : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`}</small></td>
+      <td><div class="pbar ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div><small class="muted">${p.finished ? 'Terminado' : p.curso.length ? `<span style="color:${p.curso.some(c => c.late) ? '#e5534b' : '#c98f00'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`}</small></td>
       <td class="muted">${esc(j.updatedByName || '')} · <span data-ago="${Number(j.updatedAt) || 0}">${esc(jobAgo(j))}</span>${j._pending ? ' · guardando…' : ''}</td>
-      <td><button class="btn sub2" data-jed="${esc(j.id)}">Editar</button></td></tr>`;
+      <td style="white-space:nowrap"><button class="btn sub2" data-jd="${esc(j.id)}">Detalle</button> <button class="btn sub2" data-jed="${esc(j.id)}">Editar</button></td></tr>`;
   }).join('');
   $('#jEmpty').classList.toggle('hide', !!rows.length);
   $('#jEmpty').textContent = S.jobs.length ? 'No hay trabajos en este filtro.' : 'Todavía no hay seguimientos. Se crean desde una cotización aceptada o con “Nuevo seguimiento”.';
@@ -1114,11 +1181,9 @@ function renderJobs() {
 $('#vTrab').addEventListener('click', async e => {
   const f = e.target.closest('[data-jf]'); if (f) { S.jFilter = f.dataset.jf; renderJobs(); return; }
   const ed = e.target.closest('[data-jed]'); if (ed) { jobDialog(S.jobs.find(j => j.id === ed.dataset.jed)); return; }
-  const b = e.target.closest('[data-st]'); if (!b || b.disabled) return;
-  const [id, k] = b.dataset.st.split('|'), j = S.jobs.find(x => x.id === id), cur = j && j.etapas[k];
-  if (!cur) return;
-  if (cur.done && !(await confirmBox('¿Desmarcar etapa?', `${HL.stageLabel(k)} de ${j.cliente || 'este trabajo'} vuelve a quedar pendiente.`, 'Desmarcar'))) return;
-  try { await S.store.setStage(id, k, { done: !cur.done }); if (!cur.done) toast(`${HL.stageLabel(k)} ✓ · ${j.cliente || ''}`); } catch (err) { toast(errMsg(err)); }
+  const jdb = e.target.closest('[data-jd]') || (e.target.closest('.jname') && e.target.closest('[data-jid]')); if (jdb) { openJobDetail(jdb.dataset.jd || jdb.dataset.jid); return; }
+  const b = e.target.closest('[data-st]'); if (!b) return;
+  const [id, k] = b.dataset.st.split('|'), j = S.jobs.find(x => x.id === id); if (j) HT.stageDialog(j, k);
 });
 $('#jq').addEventListener('input', renderJobs);
 $('#jNew').addEventListener('click', () => jobDialog(null));
@@ -1129,22 +1194,23 @@ function jobDialog(job, quote, after) {
   const quotes = S.lists.cotizaciones.filter(d => !d.deleted && !d.historica && !jobOfQuote(d.id))
     .sort((a, b) => ((b.estado === 'Aceptada') - (a.estado === 'Aceptada')) || b.numero - a.numero).slice(0, 200);
   const optQ = quotes.map(d => `<option value="${esc(d.id)}" ${quote && quote.id === d.id ? 'selected' : ''}>${esc(HL.cotLabel(d.numero))} · ${esc((d.cliente && d.cliente.razon) || '')}${d.estado === 'Aceptada' ? ' ✓ aceptada' : ''}</option>`).join('');
-  const chk = k => isNew ? (k === 'diseno' || k === 'corte' || k === 'entrega') : !!(et[k] && et[k].on);
+  const pre = quote ? HL.stagesFromQuote(quote) : null, pz = quote ? HL.piezasText(HL.quotePieces(quote)) : '';
+  const chk = k => isNew ? (pre ? !!pre[k] : (k === 'diseno' || k === 'corte' || k === 'entrega')) : !!(et[k] && et[k].on);
   modal(`<h3>${isNew ? 'Nuevo seguimiento' : 'Editar seguimiento'}</h3>
     ${isNew ? `<label>Cotización<select id="jqSel"><option value="">— Sin cotización —</option>${optQ}</select></label>` : `<p>${esc(job.cotNumero ? HL.cotLabel(job.cotNumero) + ' · ' : '')}${esc(job.cliente || '')}</p>`}
     <div class="f2"><label>Cliente<input id="jCli" value="${esc(job ? job.cliente : quote ? (quote.cliente && quote.cliente.razon) || '' : '')}"></label>
       <label>Entrega<select id="jEnt">${ENTREGAS.map(x => `<option ${(job ? job.entrega : 'Retira en planta') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="span2">Trabajo / pieza<input id="jTit" value="${esc(job ? job.titulo : quote ? HL.newJob(quote).titulo : '')}" placeholder="Ej: Baranda entrepiso 12 m"></label>
       <label class="span2">Nota<input id="jNota" value="${esc(job ? job.nota : '')}" placeholder="Ej: pintura negro mate, entregar viernes"></label></div>
-    <p>Etapas que lleva este trabajo:</p>
-    <div class="ckl">${HL.STAGES.map(([k, l]) => `<label><input type="checkbox" data-on="${k}" ${chk(k) ? 'checked' : ''} ${HL.OPTIONAL_STAGES.includes(k) ? '' : 'disabled'}>${esc(l)}</label>`).join('')}</div>
+    <p>Etapas que lleva este trabajo:${pz ? ` <span class="muted" id="jPz">(${esc(pz)})</span>` : ' <span class="muted" id="jPz"></span>'}</p>
+    <div class="ckl">${HL.STAGES.map(([k, l]) => `<label><input type="checkbox" data-on="${k}" ${chk(k) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>
     <div class="err" id="jErr"></div>`,
     `<button class="btn acc" data-ok>${isNew ? 'Crear seguimiento' : 'Guardar'}</button>${!isNew ? `<button class="btn" data-arch>${job.deleted ? 'Restaurar' : 'Archivar'}</button>` : ''}<button class="btn" data-no>${quote ? 'Ahora no' : 'Cancelar'}</button>`, (d, close) => {
       d.style.width = 'min(620px,100%)';
       const fin = () => { close(); after && after(); };
       d.querySelector('[data-no]').onclick = fin;
       const sel = d.querySelector('#jqSel');
-      if (sel) sel.onchange = () => { const q = S.lists.cotizaciones.find(x => x.id === sel.value); if (q) { d.querySelector('#jCli').value = (q.cliente && q.cliente.razon) || ''; d.querySelector('#jTit').value = HL.newJob(q).titulo; } };
+      if (sel) sel.onchange = () => { const q = S.lists.cotizaciones.find(x => x.id === sel.value); if (q) { d.querySelector('#jCli').value = (q.cliente && q.cliente.razon) || ''; d.querySelector('#jTit').value = HL.newJob(q).titulo; const o = HL.stagesFromQuote(q); d.querySelectorAll('[data-on]').forEach(c => { c.checked = !!o[c.dataset.on]; }); d.querySelector('#jPz').textContent = HL.piezasText(HL.quotePieces(q)) ? `(${HL.piezasText(HL.quotePieces(q))})` : ''; } };
       const arch = d.querySelector('[data-arch]');
       if (arch) arch.onclick = async () => { try { await S.store.updateJob(job.id, { deleted: !job.deleted }); toast(job.deleted ? 'Seguimiento restaurado' : 'Seguimiento archivado'); fin(); } catch (e) { d.querySelector('#jErr').textContent = errMsg(e); } };
       d.querySelector('[data-ok]').onclick = async () => {
@@ -1155,7 +1221,7 @@ function jobDialog(job, quote, after) {
         try {
           if (isNew) {
             const q = sel && sel.value ? S.lists.cotizaciones.find(x => x.id === sel.value) : null;
-            await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Seguimiento creado');
+            const r = await S.store.createJob(HL.newJob(q || {}, on, base)); toast('Producción iniciada'); S.lastJob = r.id;
           } else {
             await S.store.updateJob(job.id, base);
             for (const k of HL.OPTIONAL_STAGES) if (!!(job.etapas[k] && job.etapas[k].on) !== on[k]) await S.store.setStage(job.id, k, { on: on[k] });
@@ -1284,7 +1350,7 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
   if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } if (S.tab === 'produccion') { jobDialog(null); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
   if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vTrab': '#jq', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
-  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'ajustes'][+e.key - 1])); }
+  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key - 1])); }
 });
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
