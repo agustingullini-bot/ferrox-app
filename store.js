@@ -33,7 +33,11 @@
     const stamp = () => ({ updatedAt: FV.serverTimestamp(), updatedBy: me.uid, updatedByName: me.name });
     /* ---- Stock: productos + movimientos (compras / ventas / ajustes) ---- */
     const prodCol = db.collection('productos'), movCol = db.collection('movimientos'), jobCol = db.collection('seguimiento');
-    const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => { et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null }); }); j.etapas = et; return j; };
+    const jobFrom = d => { const j = fromSnap(d); const et = {}; Object.entries(j.etapas || {}).forEach(([k, v]) => {
+      const n = {}; Object.entries((v && v.notas) || {}).forEach(([nid, x]) => { if (x) n[nid] = Object.assign({}, x, { at: x.at ? ms(x.at) : null }); });
+      et[k] = Object.assign({}, v, { at: v && v.at ? ms(v.at) : null, start: v && v.start ? ms(v.start) : null, notas: n }); }); j.etapas = et; return j; };
+    const chCol = db.collection('chapas');
+    const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const movFrom = d => { const x = d.data({ serverTimestamps: 'estimate' }); return Object.assign({}, x, { id: d.id, at: ms(x.at), anuladoAt: x.anuladoAt ? ms(x.anuladoAt) : null }); };
     // Efecto de un movimiento sobre el producto (signo +1 = aplicar, -1 = revertir)
     const effect = (p, m, sign) => {
@@ -232,6 +236,34 @@
         const o = strip(patch); delete o.etapas;
         await jobCol.doc(id).update(Object.assign(o, stamp()));
       },
+      // Etapa en curso: quién la inició, cuándo y cuántas horas estima
+      async startStage(id, key, estH) {
+        const e = `etapas.${key}.`;
+        await jobCol.doc(id).update(Object.assign({ [e + 'start']: FV.serverTimestamp(), [e + 'estH']: HL.num(estH) > 0 ? HL.round2(HL.num(estH)) : null,
+          [e + 'startBy']: me.uid, [e + 'startByName']: me.name, [e + 'done']: false, [e + 'on']: true }, stamp()));
+      },
+      async setStageEst(id, key, estH) { await jobCol.doc(id).update(Object.assign({ [`etapas.${key}.estH`]: HL.num(estH) > 0 ? HL.round2(HL.num(estH)) : null }, stamp())); },
+      async cancelStart(id, key) { const e = `etapas.${key}.`; await jobCol.doc(id).update(Object.assign({ [e + 'start']: null, [e + 'estH']: null, [e + 'startBy']: null, [e + 'startByName']: null }, stamp())); },
+      async addStageNote(id, key, text) {
+        await jobCol.doc(id).update(Object.assign({ [`etapas.${key}.notas.${nid()}`]: { t: String(text).slice(0, 2000), at: FV.serverTimestamp(), by: me.uid, byName: me.name } }, stamp()));
+      },
+      async delStageNote(id, key, noteId) { await jobCol.doc(id).update(Object.assign({ [`etapas.${key}.notas.${noteId}`]: FV.delete() }, stamp())); },
+      // ---- Stock de chapa ----
+      watchChapas(cb, onErr) { return chCol.onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(fromSnap)), onErr); },
+      async createChapa(data) {
+        const ref = chCol.doc(); let codigo = '';
+        await db.runTransaction(async tx => {
+          const cs = await tx.get(cfgRef), conf = Object.assign({}, DEFAULT_CONFIG, cs.exists ? cs.data() : {}), n = Number(conf.nextChapa) || 1;
+          codigo = HL.chapaLabel(data.tipo, n);
+          tx.set(cfgRef, { nextCot: Number(conf.nextCot) || 1, nextRem: Number(conf.nextRem) || 1, nextChapa: n + 1 }, { merge: true });
+          tx.set(ref, Object.assign(strip(data), { codigo, estado: data.estado || 'disponible', createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()));
+        });
+        return { id: ref.id, codigo };
+      },
+      async updateChapa(id, patch) {
+        const o = strip(patch); ['codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
+        await chCol.doc(id).update(Object.assign(o, stamp()));
+      },
       onConnection(cb) {
         const f = () => cb(navigator.onLine);
         addEventListener('online', f); addEventListener('offline', f); f();
@@ -242,7 +274,7 @@
 
   /* ---------------- Demo ---------------- */
   function DemoStore() {
-    const KEY = 'hornero-demo-v3';
+    const KEY = 'hornero-demo-v4';
     const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo' };
     let mem = null, me = null;
     const listeners = new Set();
@@ -279,11 +311,28 @@
       const j1 = Object.assign(HL.newJob(c1, { plegado: true }, { titulo: 'Corte láser + plegado 50 piezas' }), { id: 'd1' }, mk('usuario2', 80));
       j1.etapas.diseno = { on: true, done: true, at: t - 70 * 60000, by: 'usuario2', byName: 'Usuario2' };
       j1.etapas.corte = { on: true, done: true, at: t - 25 * 60000, by: 'agustin', byName: 'Agustin' };
+      j1.etapas.plegado = { on: true, done: false, start: t - 2 * 3600000, estH: 5, startBy: 'usuario2', startByName: 'Usuario2',
+        notas: { n1: { t: 'Faltan 10 piezas por falta de matriz de 30 mm', at: t - 40 * 60000, by: 'usuario2', byName: 'Usuario2' } } };
+      j1.etapas.diseno.notas = { n0: { t: 'Plano revisado con el cliente', at: t - 75 * 60000, by: 'usuario2', byName: 'Usuario2' } };
       const j2 = Object.assign(HL.newJob(c2, { pintura: true, armado: true }, { entrega: 'Transporte', nota: 'Pintura negro mate' }), { id: 'd2' }, mk('usuario3', 15));
-      return { config: Object.assign({ nextProd: st.n + 1 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, seguimiento: { d1: j1, d2: j2 }, cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
+      return { config: Object.assign({ nextProd: st.n + 1, nextChapa: 5 }, DEFAULT_CONFIG), productos: st.productos, movimientos: st.movimientos, seguimiento: { d1: j1, d2: j2 }, chapas: demoChapas(mk), cotizaciones: { d1: c1, d2: c2 }, remitos: { r1 }, historial: {
         d1: [{ at: c1.createdAt, byName: 'Usuario2', accion: 'Creó' }], d2: [{ at: c2.createdAt, byName: 'Usuario3', accion: 'Creó' }], r1: [{ at: r1.createdAt, byName: 'Agustin', accion: 'Creó' }] } };
     }
     const sub = f => { listeners.add(f); f(); return () => listeners.delete(f); };
+    const stg = (id, key, fn) => {
+      const j = (load().seguimiento || {})[id]; if (!j) throw Object.assign(new Error('missing'), { code: 'missing' });
+      const e = j.etapas[key] = j.etapas[key] || { on: true, done: false }; fn(e);
+      Object.assign(j, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+    };
+    function demoChapas(mk) {
+      const c = (id, n, o, by, mins) => Object.assign({ id, codigo: HL.chapaLabel(o.tipo, n), estado: 'disponible', ubicacion: '', nota: '' }, o, mk(by, mins));
+      return {
+        ch1: c('ch1', 1, { tipo: 'entera', material: 'Hierro DD (decapado)', espesor: 2, largo: 3000, ancho: 1500, cantidad: 8, ubicacion: 'Rack 1' }, 'agustin', 300),
+        ch2: c('ch2', 2, { tipo: 'entera', material: 'Inoxidable 304', espesor: 1.5, largo: 2440, ancho: 1220, cantidad: 3, ubicacion: 'Rack 2' }, 'agustin', 280),
+        ch3: c('ch3', 3, { tipo: 'recorte', material: 'Hierro DD (decapado)', espesor: 2, pts: HL.flatPts([[0, 0], [1200, 0], [1200, 450], [700, 450], [700, 900], [0, 900]]), ubicacion: 'Rack recortes', nota: 'Sobró del pedido COT-312' }, 'usuario2', 60),
+        ch4: c('ch4', 4, { tipo: 'recorte', material: 'Galvanizado', espesor: 1.25, pts: HL.flatPts([[0, 0], [900, 0], [900, 320], [0, 320]]), ubicacion: 'Rack recortes' }, 'usuario3', 30)
+      };
+    }
     function demoImport(book, t) {
       const productos = {}, movimientos = [], ids = {}, run = {};
       book.productos.forEach((p, i) => { const id = 'p' + (i + 1); ids[p.nombre] = id;
@@ -379,6 +428,23 @@
         const j = (load().seguimiento || {})[id]; if (!j) throw Object.assign(new Error('missing'), { code: 'missing' });
         const o = clone(patch); ['etapas', 'id', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         Object.assign(j, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+      },
+      async startStage(id, key, estH) { stg(id, key, e => Object.assign(e, { on: true, done: false, start: Date.now(), estH: HL.num(estH) > 0 ? HL.round2(HL.num(estH)) : null, startBy: me.uid, startByName: me.name })); },
+      async setStageEst(id, key, estH) { stg(id, key, e => { e.estH = HL.num(estH) > 0 ? HL.round2(HL.num(estH)) : null; }); },
+      async cancelStart(id, key) { stg(id, key, e => Object.assign(e, { start: null, estH: null, startBy: null, startByName: null })); },
+      async addStageNote(id, key, text) { stg(id, key, e => { e.notas = e.notas || {}; e.notas[uid()] = { t: String(text).slice(0, 2000), at: Date.now(), by: me.uid, byName: me.name }; }); },
+      async delStageNote(id, key, noteId) { stg(id, key, e => { if (e.notas) delete e.notas[noteId]; }); },
+      watchChapas(cb) { return sub(() => cb(Object.values(load().chapas || {}).map(clone))); },
+      async createChapa(data) {
+        const m = load(); m.chapas = m.chapas || {}; const n = Number(m.config.nextChapa) || 1; m.config.nextChapa = n + 1;
+        const id = uid(), t = Date.now(), codigo = HL.chapaLabel(data.tipo, n);
+        m.chapas[id] = Object.assign(clone(data), { id, codigo, estado: data.estado || 'disponible', createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name });
+        persist(); return { id, codigo };
+      },
+      async updateChapa(id, patch) {
+        const c = (load().chapas || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' });
+        const o = clone(patch); ['id', 'codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
+        Object.assign(c, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
       },
       watchProducts(cb) { return sub(() => cb(Object.values(ensureStock(load()).productos).map(clone).sort((a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true })))); },
       watchMovs(cb) { return sub(() => cb(clone(ensureStock(load()).movimientos))); },
