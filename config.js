@@ -23,5 +23,7 @@ window.HORNERO_CONFIG = {
   */
   // Los usuarios se crean en Firebase como  usuario@ferrox.app
   // y en la app se entra solo con "usuario" + contraseña.
-  userDomain: "ferrox.app"
+  userDomain: "ferrox.app",
+  // Servicio que manda los avisos push del chat a los celulares (Google Cloud Run)
+  pushUrl: "https://ferrox-push-232884303158.us-central1.run.app/"
 };
