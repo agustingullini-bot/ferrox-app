@@ -265,6 +265,27 @@
         const o = strip(patch); ['codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         await chCol.doc(id).update(Object.assign(o, stamp()));
       },
+      // ---- Colecciones simples: servicios, pedidos a proveedores, eventos del calendario, preferencias por usuario ----
+      watchCol(name, cb, onErr) { return db.collection(name).onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(fromSnap)), onErr); },
+      async addDoc(name, data) { const ref = db.collection(name).doc(); await ref.set(Object.assign(strip(data), { deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp())); return { id: ref.id }; },
+      async patchDoc(name, id, patch) { const o = strip(patch); await db.collection(name).doc(id).update(Object.assign(o, stamp())); },
+      async createServicio(data) {
+        const ref = db.collection('servicios').doc();
+        return db.runTransaction(async tx => {
+          const c = await tx.get(cfgRef); const conf = Object.assign({}, DEFAULT_CONFIG, c.exists ? c.data() : {});
+          const n = Number(conf.nextSrv) || 1;
+          tx.set(cfgRef, { nextCot: Number(conf.nextCot) || 1, nextRem: Number(conf.nextRem) || 1, nextSrv: n + 1 }, { merge: true });
+          tx.set(ref, Object.assign(strip(data), { numero: n, deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp()));
+          return { id: ref.id, numero: n };
+        });
+      },
+      watchUsers(cb, onErr) { return db.collection('usuarios').onSnapshot(qs => cb(qs.docs.map(d => Object.assign({}, d.data(), { id: d.id }))), onErr); },
+      async setMine(patch) { await db.collection('usuarios').doc(me.uid).set(Object.assign({}, patch, { name: me.name }), { merge: true }); },
+      async markRead(hilo, t) { await db.collection('usuarios').doc(me.uid).set({ name: me.name, leido: { [hilo]: t } }, { merge: true }); },
+      async push(aviso) {
+        if (!cfg.pushUrl) return;
+        try { const tok = await auth.currentUser.getIdToken(); await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ aviso }) }); } catch (e) {}
+      },
       // ---- Clientes ----
       watchClientes(cb, onErr) { return cliCol.onSnapshot({ includeMetadataChanges: true }, qs => cb(qs.docs.map(fromSnap)), onErr); },
       async createCliente(data) { const ref = cliCol.doc(); await ref.set(Object.assign(strip(data), { deleted: false, createdAt: FV.serverTimestamp(), createdBy: me.uid, createdByName: me.name }, stamp())); return { id: ref.id }; },
@@ -280,7 +301,7 @@
       },
       async sendChat(m) {
         const ref = chatCol.doc();
-        await ref.set({ t: String(m.t || '').slice(0, 3900), refs: (m.refs || []).slice(0, 10), sys: !!m.sys, title: String(m.title || '').slice(0, 80), by: me.uid, byName: me.name, at: FV.serverTimestamp() });
+        await ref.set({ t: String(m.t || '').slice(0, 3900), refs: (m.refs || []).slice(0, 10), sys: !!m.sys, title: String(m.title || '').slice(0, 80), hilo: String(m.hilo || 'g').slice(0, 60), hiloLabel: String(m.hiloLabel || '').slice(0, 120), by: me.uid, byName: me.name, at: FV.serverTimestamp() });
         if (cfg.pushUrl) { try { const tok = await auth.currentUser.getIdToken(); fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ chatId: ref.id }) }).catch(() => {}); } catch (e) {} }
         return { id: ref.id };
       },
@@ -479,10 +500,18 @@
       },
       watchChat(cb) { return sub(() => cb((load().chat || []).map(clone))); },
       watchClientes(cb) { return sub(() => cb(Object.values(load().clientes || {}).map(clone))); },
+      watchCol(name, cb) { return sub(() => cb(Object.values(load()[name] || {}).map(clone))); },
+      async addDoc(name, d) { const m = load(); m[name] = m[name] || {}; const id = uid(), t = Date.now(); m[name][id] = Object.assign(clone(d), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); persist(); return { id }; },
+      async patchDoc(name, id, patch) { const x = (load()[name] || {})[id]; if (!x) throw Object.assign(new Error('missing'), { code: 'missing' }); const o = clone(patch); ['id', 'createdAt', 'createdBy', 'createdByName', 'numero'].forEach(k => delete o[k]); Object.assign(x, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist(); },
+      async createServicio(d) { const m = load(); m.servicios = m.servicios || {}; const n = (m.config.nextSrv || 1); m.config.nextSrv = n + 1; const id = uid(), t = Date.now(); m.servicios[id] = Object.assign(clone(d), { id, numero: n, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); persist(); return { id, numero: n }; },
+      watchUsers(cb) { return sub(() => cb(Object.entries(load().usuarios || {}).map(([id, u]) => Object.assign(clone(u), { id })))); },
+      async setMine(patch) { const m = load(); m.usuarios = m.usuarios || {}; m.usuarios[me.uid] = Object.assign(m.usuarios[me.uid] || {}, clone(patch), { name: me.name }); persist(); },
+      async markRead(hilo, t) { const m = load(); m.usuarios = m.usuarios || {}; const u = m.usuarios[me.uid] = m.usuarios[me.uid] || { name: me.name }; u.leido = Object.assign(u.leido || {}, { [hilo]: t }); persist(); },
+      async push() {},
       async createCliente(d) { const m = load(); m.clientes = m.clientes || {}; const id = uid(), t = Date.now(); m.clientes[id] = Object.assign(clone(d), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); persist(); return { id }; },
       async updateCliente(id, patch) { const c = (load().clientes || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' }); const o = clone(patch); ['id', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]); Object.assign(c, o, { updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist(); },
       async importClientes(list) { const m = load(); m.clientes = m.clientes || {}; const t = Date.now(); list.forEach(d => { const id = uid(); m.clientes[id] = Object.assign(clone(d), { id, deleted: false, createdAt: t, createdBy: me.uid, createdByName: me.name, updatedAt: t, updatedBy: me.uid, updatedByName: me.name }); }); persist(); return list.length; },
-      async sendChat(x) { const m = load(); m.chat = m.chat || []; const id = uid(); m.chat.push({ id, t: String(x.t || ''), refs: x.refs || [], sys: !!x.sys, title: x.title || '', by: me.uid, byName: me.name, at: Date.now() }); persist(); return { id }; },
+      async sendChat(x) { const m = load(); m.chat = m.chat || []; const id = uid(); m.chat.push({ id, t: String(x.t || ''), refs: x.refs || [], sys: !!x.sys, title: x.title || '', hilo: x.hilo || 'g', hiloLabel: x.hiloLabel || '', by: me.uid, byName: me.name, at: Date.now() }); persist(); return { id }; },
       async registerPush() {},
       async uploadFile(path, blob, onProgress) { onProgress && onProgress(1); return { url: URL.createObjectURL(blob), path }; },
       async deleteFile() {},
