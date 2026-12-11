@@ -310,8 +310,62 @@
     'cond.pago': 'Forma de pago', 'cond.sena': 'Seña', 'cond.plazo': 'Plazo', 'cond.lugar': 'Lugar de entrega', 'cond.flete': 'Flete', fecha: 'Fecha', transporte: 'Transporte', deleted: 'Eliminada' };
   const fieldName = k => FIELD_NAMES[k] || k;
 
+
+  // ===== Calendario, servicios y recordatorios =====
+  const CAL_TIPOS = {
+    limite: { label: 'Fecha límite de entrega', short: 'Límite', color: '#e5484d' },
+    entrega: { label: 'Entrega estimada', short: 'Entrega', color: '#3e9bff' },
+    proveedor: { label: 'Pedido de proveedor', short: 'Proveedor', color: '#f5a524' },
+    servicio: { label: 'Servicio técnico', short: 'Servicio', color: '#a970ff' },
+    otro: { label: 'Otro', short: 'Otro', color: '#8b949e' }
+  };
+  const srvLabel = n => 'S-' + String(n || 0).padStart(3, '0');
+  const REM_OPTS = [['d1', 'El día anterior a las 18:00'], ['d0', 'El mismo día a las 8:00'], ['h1', '1 hora antes (si tiene hora)']];
+  const REM_DEFAULT = { limite: ['d1', 'd0'], entrega: ['d1', 'd0'], proveedor: ['d0'], servicio: ['d1', 'd0', 'h1'], otro: ['d0'] };
+  // Fecha local de Argentina (UTC-3, sin horario de verano) → milisegundos
+  const arMs = (fecha, hora) => Date.parse(`${fecha}T${hora || '00:00'}:00-03:00`);
+  function remTimes(item, opts) {
+    if (!item || !item.fecha) return [];
+    const out = [], day = arMs(item.fecha, '00:00');
+    (opts || []).forEach(o => {
+      if (o === 'd1') out.push([o, day - 6 * 3600e3]);            // 18:00 del día anterior
+      else if (o === 'd0') out.push([o, day + 8 * 3600e3]);       // 08:00 del día
+      else if (o === 'h1' && item.hora) out.push([o, arMs(item.fecha, item.hora) - 3600e3]);
+    });
+    return out;
+  }
+  // Junta en una sola lista todo lo que va al calendario
+  function calItems(src) {
+    const out = [], jobs = src.jobs || [], srvs = src.servicios || [], peds = src.pedidos || [], evs = src.eventos || [];
+    jobs.filter(j => !j.deleted).forEach(j => {
+      const lab = (j.cotNumero ? cotLabel(j.cotNumero) : 'Trabajo') + (j.cliente ? ' · ' + j.cliente : '');
+      const done = jobProgress(j).finished, a = j.entregaAsig || {};
+      if (j.fechaLimite) out.push({ key: 'jl_' + j.id, tipo: 'limite', fecha: j.fechaLimite, hora: j.horaLimite || '', titulo: lab, sub: j.titulo || '', asignado: a.uid || '', asignadoName: a.name || '', src: { col: 'seguimiento', id: j.id }, cotId: j.cotId || '', done, at: j.fechasAt || 0, by: j.fechasBy || '' });
+      if (j.fechaEntrega) out.push({ key: 'je_' + j.id, tipo: 'entrega', fecha: j.fechaEntrega, hora: j.horaEntrega || '', titulo: lab, sub: j.titulo || '', asignado: a.uid || '', asignadoName: a.name || '', src: { col: 'seguimiento', id: j.id }, cotId: j.cotId || '', done, at: j.fechasAt || 0, by: j.fechasBy || '' });
+    });
+    srvs.filter(x => !x.deleted && x.fecha).forEach(x => out.push({ key: 'sv_' + x.id, tipo: 'servicio', fecha: x.fecha, hora: x.hora || '', titulo: srvLabel(x.numero) + (x.cliente ? ' · ' + x.cliente : ''), sub: x.titulo || '',
+      asignado: x.asignado || '', asignadoName: x.asignadoName || '', src: { col: 'servicios', id: x.id }, cotId: x.cotId || '', done: x.estado === 'hecho' || x.estado === 'cancelado', at: x.createdAt || 0, by: x.createdBy || '' }));
+    peds.filter(x => !x.deleted && x.fecha).forEach(x => out.push({ key: 'pd_' + x.id, tipo: 'proveedor', fecha: x.fecha, hora: x.hora || '', titulo: 'Pedido · ' + (x.proveedor || 'proveedor'), sub: (x.items || []).map(i => `${fmtQty(i.cantidad)} ${i.nombre}`).join(', ').slice(0, 120),
+      asignado: x.asignado || '', asignadoName: x.asignadoName || '', src: { col: 'pedidos', id: x.id }, cotId: '', done: x.estado === 'recibido' || x.estado === 'cancelado', at: x.createdAt || 0, by: x.createdBy || '' }));
+    evs.filter(x => !x.deleted && x.fecha).forEach(x => out.push({ key: 'ev_' + x.id, tipo: CAL_TIPOS[x.tipo] ? x.tipo : 'otro', fecha: x.fecha, hora: x.hora || '', titulo: x.titulo || 'Evento', sub: x.notas || '',
+      asignado: x.asignado || '', asignadoName: x.asignadoName || '', src: { col: 'eventos', id: x.id }, cotId: x.cotId || '', done: !!x.done, at: x.createdAt || 0, by: x.createdBy || '' }));
+    return out.sort((a, b) => (a.fecha + (a.hora || '99')).localeCompare(b.fecha + (b.hora || '99')));
+  }
+  // Insumos reservados por servicio (en curso) y por cotizaciones de servicio todavía no aceptadas
+  function reservas(servicios, quotes) {
+    const r = {};
+    const add = (pid, cant, ref) => { if (!pid || !(num(cant) > 0)) return; const x = r[pid] = r[pid] || { cant: 0, refs: [] }; x.cant = round2(x.cant + num(cant)); x.refs.push(Object.assign({ cant: num(cant) }, ref)); };
+    const conSrv = new Set();
+    (servicios || []).filter(x => !x.deleted && x.estado !== 'cancelado').forEach(x => {
+      if (x.cotId) conSrv.add(x.cotId);
+      (x.insumos || []).filter(i => (i.estado || 'reservado') === 'reservado').forEach(i => add(i.productoId, i.cantidad, { tipo: 'srv', id: x.id, label: srvLabel(x.numero) + (x.cliente ? ' · ' + x.cliente : '') }));
+    });
+    (quotes || []).filter(q => !q.deleted && q.tipo === 'servicio' && q.estado !== 'Rechazada' && !conSrv.has(q.id)).forEach(q =>
+      (q.insumos || []).forEach(i => add(i.productoId, i.cantidad, { tipo: 'cot', id: q.id, label: cotLabel(q.numero) + ' (cotizando)' + (q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : '') })));
+    return r;
+  }
   const api = { STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
     MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
-    remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty };
+    remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty, CAL_TIPOS, srvLabel, REM_OPTS, REM_DEFAULT, arMs, remTimes, calItems, reservas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;
 })(this);
