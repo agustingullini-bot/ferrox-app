@@ -126,8 +126,9 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(js, null);
     }
 
-    @Override protected void onResume() { super.onResume(); visible = true; FerroxMessagingService.clearAll(this); }
-    @Override protected void onPause() { super.onPause(); visible = false; }
+    // Batería: en segundo plano la página se duerme (timers y conexión); los avisos llegan por push
+    @Override protected void onResume() { super.onResume(); visible = true; FerroxMessagingService.clearAll(this); if (web != null) { web.onResume(); web.resumeTimers(); } }
+    @Override protected void onPause() { super.onPause(); visible = false; if (web != null) { web.evaluateJavascript("window.HornBg&&window.HornBg()", null); web.onPause(); web.pauseTimers(); } }
 
     /** Selector de archivos: cámara (foto o video) y galería. */
     private boolean openChooser(WebChromeClient.FileChooserParams p) {
@@ -260,6 +261,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setBadge(int n) { if (n == 0) FerroxMessagingService.clearAll(MainActivity.this); }
         @JavascriptInterface
-        public int appVersion() { return 5; }
+        public int appVersion() { return 6; }
     }
 }
