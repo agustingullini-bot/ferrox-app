@@ -415,7 +415,6 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
 <div id="modal"></div>
 <div id="toast" class="toast hide"><img id="toastIcon" alt=""><div><b>Ferrox</b><span id="toastMsg"></span></div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
 <script src="assets.js"></script>
 <script src="logic.js"></script>
@@ -434,6 +433,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 if (CFG.windowsSim) document.body.classList.add('sim');
 ['#tbIcon', '#navIcon', '#toastIcon'].forEach(s => { $(s).src = window.FERROX_HEX; }); $('#lgLogo').src = window.FERROX_LOGO;
 
+const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; // se carga recién al hacer el primer PDF
 function loadScript(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error(src)); document.head.appendChild(s); }); }
 
 /* ---------- UI helpers ---------- */
@@ -575,7 +575,7 @@ function renderList(flash) {
   }).join('');
 }
 $('#thead').addEventListener('click', e => { const th = e.target.closest('[data-sort]'); if (!th) return; const k = th.dataset.sort; S.sort = { k, dir: S.sort.k === k ? -S.sort.dir : (k === 'cliente' || k === 'estado' ? 1 : -1) }; renderList(); });
-setInterval(() => document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
+setInterval(() => !document.hidden && document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
 function openRow(id) { const h = S.tab === 'cotizaciones' && S.lists.cotizaciones.find(d => d.id === id && d.historica); if (h) openHist(h); else openEditor(S.tab, id); }
 $('#tbody').addEventListener('dblclick', e => { const r = e.target.closest('[data-id]'); if (r) openRow(r.dataset.id); });
 $('#tbody').addEventListener('click', e => { const r = e.target.closest('[data-id]'); if (r) r.focus(); });
@@ -829,6 +829,7 @@ async function act(a) {
   if (a === 'pdf') {
     if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
     const cur = S.ed; if (!cur || !cur.id) return;
+    if (!window.jspdf) { try { await loadScript(JSPDF); } catch (x) { toast('Sin conexión para armar el PDF'); return; } }
     deliverPDF(cur.col === 'cotizaciones' ? HornPDF.quotePDF(cur.data, S.config) : HornPDF.remitoPDF(cur.data, S.config)); return;
   }
   if (a === 'rem') {
