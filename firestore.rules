@@ -23,6 +23,122 @@ service cloud.firestore {
           && d.version is int;
     }
 
+    // ---- Stock (productos + compras/ventas/ajustes) ----
+    function prodValido() {
+      let p = request.resource.data;
+      return p.nombre is string && p.nombre.size() > 0 && p.nombre.size() < 200
+          && p.stock is number && p.costo is number && p.precio is number && p.version is int;
+    }
+    match /productos/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && prodValido() && sello()
+        && request.resource.data.version == 1 && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && prodValido() && sello()
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+    // Cada compra/venta queda registrada: no se borra; solo se puede marcar como anulada
+    match /movimientos/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && request.resource.data.by == request.auth.uid
+        && request.resource.data.cantidad is number && request.resource.data.productoId is string
+        && request.resource.data.tipo in ['compra', 'venta', 'ajuste'];
+      allow update: if equipo() && resource.data.anulado == false && request.resource.data.anulado == true
+        && request.resource.data.anuladoBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulado', 'anuladoBy', 'anuladoByName', 'anuladoAt']);
+      allow delete: if false;
+    }
+
+    // ---- Seguimiento de producción: cualquiera del equipo tilda etapas; nada se borra ----
+    match /seguimiento/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && request.resource.data.etapas is map
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && sello() && request.resource.data.etapas is map
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+
+    // ---- Stock de chapa: chapas enteras y recortes; no se borran (se marcan como usados) ----
+    function chapaValida() {
+      let c = request.resource.data;
+      return c.tipo in ['entera', 'recorte'] && c.material is string && c.material.size() < 100
+          && c.espesor is number && c.espesor > 0 && c.pts is list && c.pts.size() <= 400
+          && c.codigo is string;
+    }
+    match /chapas/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && chapaValida() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && sello() && chapaValida()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.codigo == resource.data.codigo;
+      allow delete: if false;
+    }
+
+    // ---- Media: fotos y videos de trabajos; cada uno edita o borra lo que subió ----
+    match /media/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && request.resource.data.by == request.auth.uid
+        && request.resource.data.tipo in ['foto', 'video'] && request.resource.data.url is string;
+      allow update: if equipo() && request.resource.data.by == resource.data.by
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nota', 'jobId', 'jobLabel', 'cotId', 'clienteId', 'clienteLabel', 'docTipo', 'docId', 'docLabel']);
+      allow delete: if equipo() && resource.data.by == request.auth.uid;
+    }
+
+    // ---- Clientes: cualquiera del equipo los carga y edita; no se borran ----
+    match /clientes/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && request.resource.data.razon is string
+        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && sello() && request.resource.data.razon is string
+        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+
+    // ---- Agenda: servicios técnicos, pedidos a proveedores y eventos del calendario (no se borran: se marcan) ----
+    match /servicios/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid && request.resource.data.numero is int;
+      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.numero == resource.data.numero;
+      allow delete: if false;
+    }
+    match /pedidos/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+    match /eventos/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+    // Preferencias de cada uno (avisos, confirmaciones de lectura) y hasta dónde leyó cada chat
+    match /usuarios/{uid} {
+      allow read: if equipo();
+      allow write: if equipo() && uid == request.auth.uid;
+    }
+
+    // ---- Chat del equipo (no se edita ni se borra) y celulares para los avisos push ----
+    match /chat/{id} {
+      allow read: if equipo();
+      allow create: if equipo() && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.t is string && request.resource.data.t.size() < 4000
+        && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
+        && request.resource.data.keys().hasOnly(['t', 'refs', 'sys', 'title', 'by', 'byName', 'at', 'hilo', 'hiloLabel']);
+      allow update, delete: if false;
+    }
+    match /tokens/{tok} {
+      allow read: if false;
+      allow create, update: if equipo() && request.resource.data.uid == request.auth.uid && tok.size() < 400;
+      allow delete: if equipo() && resource.data.uid == request.auth.uid;
+    }
+
     match /config/general {
       allow read: if equipo();
       allow write: if equipo()
