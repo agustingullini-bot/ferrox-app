@@ -29,6 +29,24 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/mipmap
           cp icon-192.png android/app/src/main/res/mipmap/ic_launcher.png
+      - name: Icono de notificaciones (blanco, desde el logo)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import os
+          im = Image.open('icon-512.png').convert('RGBA'); w, h = im.size
+          out = Image.new('RGBA', (w, h), (0, 0, 0, 0)); px = im.load(); po = out.load()
+          for y in range(h):
+              for x in range(w):
+                  r, g, b, a = px[x, y]
+                  if a > 128 and ((r + g + b) / 3 < 110 or (r > 120 and g < 90 and b < 90)): po[x, y] = (255, 255, 255, 255)
+          crop = out.crop(out.getbbox()); cw, ch = crop.size; side = int(max(cw, ch) * 1.12)
+          sq = Image.new('RGBA', (side, side), (0, 0, 0, 0)); sq.paste(crop, ((side - cw) // 2, (side - ch) // 2))
+          for d, sz in [('mdpi', 24), ('hdpi', 36), ('xhdpi', 48), ('xxhdpi', 72), ('xxxhdpi', 96)]:
+              os.makedirs(f'android/app/src/main/res/drawable-{d}', exist_ok=True)
+              sq.resize((sz, sz), Image.LANCZOS).save(f'android/app/src/main/res/drawable-{d}/ic_stat_ferrox.png')
+          PY
       - name: Compilar APK
         run: gradle -p android assembleRelease --no-daemon
       - name: Preparar archivo
