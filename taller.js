@@ -89,7 +89,7 @@
 .hx-help{font-size:13px;color:var(--hm);margin:0}
 @media (max-width:760px){.hx-ed .side{max-height:none;overflow:visible}.hx-ed .side .hx-vt{max-height:220px;overflow:auto}.hx-ed{grid-template-columns:1fr}.hx-ed .cv svg{height:46vh}.hx-it{grid-template-columns:64px 1fr auto}.hx-it .th{width:64px}}
 `;
-  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2 + CSS3 + CSS4; document.head.appendChild(st); }
+  function injectCss() { if (document.getElementById('hx-css')) return; const st = document.createElement('style'); st.id = 'hx-css'; st.textContent = CSS + CSS2 + CSS3 + CSS3b + CSS4; document.head.appendChild(st); }
 
   /* ================= Producción ================= */
   function stageInfo(e, now) {
@@ -197,6 +197,7 @@
         ${j.nota ? `<div><span class="hx-m">Nota:</span> ${esc(j.nota)}</div>` : ''}
         <div class="hx-m" style="font-size:13px">Creado por ${esc(j.createdByName || '')} · ${esc(fmtT(j.createdAt))} · última novedad ${esc(j.updatedByName || '')} ${esc(HL.ago(j.updatedAt))}</div>
       </div>
+      <div data-hx-dates></div>
       <p class="hx-help">Tocá una etapa para iniciarla (con horas estimadas), terminarla o dejar notas. Amarillo = en curso · rojo = pasó el tiempo estimado · verde = terminada.</p>
       <div class="hx-stages">${cards}</div></div>`;
     jd.el.querySelector('[data-hx-back]').onclick = () => A.jobBack();
@@ -204,6 +205,7 @@
     const qb = jd.el.querySelector('[data-hx-quote]'); if (qb) qb.onclick = () => A.openQuote(j.cotId);
     jd.el.querySelector('[data-hx-chat]').onclick = () => chatWith(jobRef(j));
     jd.el.querySelectorAll('[data-hx-st]').forEach(b => b.onclick = () => stageDialog(j, b.dataset.hxSt));
+    if (root.HA) root.HA.jobDatesMount(jd.el.querySelector('[data-hx-dates]'), j);
   }
   function jobsChanged() { refreshStage(); if (jd && jd.el.isConnected && !jd.el.closest('.hide')) renderJobDetail(); }
   function closeJobDetail() { jd = null; }
@@ -624,26 +626,93 @@
 .hx-push[hidden]{display:none}.hx-push{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--hm);border-bottom:1px solid var(--hl);padding:6px 12px}
 .hx-push .hx-b{min-height:32px;font-size:13px;padding:0 10px}
 `;
-  const CT = { list: [], el: null, refs: [], init: false, draft: '', seenIds: new Set() };
-  const readKey = () => 'hx-chat-read-' + ((A.me() || {}).uid || '');
-  const getRead = () => { try { return +localStorage.getItem(readKey()) || 0; } catch (e) { return CT.readMem || 0; } };
-  const setRead = t => { CT.readMem = t; try { localStorage.setItem(readKey(), String(t)); } catch (e) {} };
+  const CSS3b = `
+.hx-cw{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;height:var(--hx-chat-h,70vh);min-height:340px}
+.hx-cw .hx-chat{height:100%}
+.hx-th{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;border:1px solid var(--hl);border-radius:12px;background:var(--hc);padding:10px;min-height:0}
+.hx-fl{display:flex;gap:6px;flex-wrap:wrap}
+.hx-fl button{position:relative;border:1px solid var(--hl);background:var(--hf);color:inherit;border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.hx-fl button.on{background:var(--ha);border-color:var(--ha);color:#fff}
+.hx-dot[hidden]{display:none!important}.hx-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hr,#e5534b);box-shadow:0 0 0 2px var(--hc)}
+.hx-fl .hx-dot{position:absolute;top:-2px;right:-2px}
+.hx-tl{overflow:auto;display:grid;align-content:start;gap:4px;min-height:0}
+.hx-ti{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;border:1px solid transparent;background:none;color:inherit;border-radius:9px;padding:8px 10px;text-align:left;font:inherit;cursor:pointer;width:100%}
+.hx-ti:hover{background:var(--hf)}.hx-ti.on{border-color:var(--ha);background:color-mix(in srgb,var(--ha) 10%,var(--hc))}
+.hx-ti b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.hx-ti small{grid-column:1/2;color:var(--hm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.hx-ti .tm{font-size:11px;color:var(--hm);text-align:right}.hx-ti .hx-bdg{justify-self:end}
+.hx-ch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--hl);min-height:48px}
+.hx-ch b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hx-ch .hx-b{min-height:34px;font-size:13px;padding:0 10px}
+.hx-tk{font-size:12px;letter-spacing:-3px;margin-left:5px;color:var(--hm)}.hx-tk.rd{color:#34b7f1}.hx-tk.one{letter-spacing:0}
+.hx-new{animation:hxNew 3.2s ease-out 1}
+@keyframes hxNew{0%,35%{background-color:color-mix(in srgb,#3e9bff 28%,transparent);box-shadow:inset 3px 0 0 #3e9bff}100%{background-color:transparent;box-shadow:inset 3px 0 0 transparent}}
+.hx-pop{position:fixed;z-index:9999;top:14px;right:14px;width:min(360px,calc(100vw - 28px));display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:#17171a;color:#f2f2f2;border:1px solid #333;border-radius:14px;padding:10px 12px;box-shadow:0 14px 40px #000a;cursor:pointer;animation:hxPop .28s ease-out}
+.hx-pop img{width:44px;height:44px;border-radius:10px;background:#fff}.hx-pop b{display:block;font-size:14px}.hx-pop span{display:block;font-size:13px;color:#c9c9c9;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.hx-pop .x{border:0;background:none;color:#aaa;font-size:16px;cursor:pointer;align-self:start}
+@keyframes hxPop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:760px){.hx-cw{grid-template-columns:1fr}.hx-cw.thr .hx-th{display:none}.hx-cw:not(.thr) .hx-chat{display:none}}
+`;
+  const CT = { list: [], el: null, refs: [], init: false, draft: '', seenIds: new Set(), hilo: 'g', filtro: 'todos', open: false };
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const myUid = () => (A.me() || {}).uid || '';
+  const readKey = () => 'hx-chat-read2-' + myUid();
+  const legacyRead = () => { try { return +localStorage.getItem('hx-chat-read-' + myUid()) || 0; } catch (e) { return 0; } };
+  const USERS = { list: [] };
+  const userDoc = uid => USERS.list.find(u => u.id === uid) || {};
+  const receiptsOn = () => userDoc(myUid()).receipts !== false;
+  function getReadH(h) { const loc = LS.get(readKey(), {}); return Math.max(loc[h] || 0, ((userDoc(myUid()).leido || {})[h]) || 0, legacyRead()); }
+  function setReadH(h, t) {
+    const loc = LS.get(readKey(), {}); if ((loc[h] || 0) >= t) return; loc[h] = t; LS.set(readKey(), loc);
+    if (receiptsOn() && A.store().markRead) A.store().markRead(h, t).catch(() => {});
+  }
   const qMark = d => { const e = (d && d.estado) || 'Pendiente'; return e === 'Aceptada' ? '<span class="hx-qs hx-g" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="hx-qs hx-r" title="Rechazada">✕</span>' : `<span class="hx-qs hx-y" title="${esc(e)}">–</span>`; };
   const cotRef = q => ({ tipo: 'cot', id: q.id, label: `${HL.cotLabel(q.numero)}${q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : ''}` });
   const jobRef = j => ({ tipo: 'job', id: j.id, label: jobLabel(j) });
+  const hiloOfMsg = m => m.hilo || 'g';
+  // Cada cotización tiene su chat; su trabajo de producción y su servicio comparten ese mismo chat
+  function hiloOf(ref) {
+    if (!ref) return 'g';
+    if (ref.tipo === 'cot') return 'c_' + ref.id;
+    if (ref.tipo === 'job') { const j = A.jobs().find(x => x.id === ref.id); return j && j.cotId ? 'c_' + j.cotId : 'j_' + ref.id; }
+    if (ref.tipo === 'srv') { const v = (A.servicios ? A.servicios() : []).find(x => x.id === ref.id); return v && v.cotId ? 'c_' + v.cotId : 's_' + ref.id; }
+    return 'g';
+  }
+  function hiloInfo(h) {
+    if (h === 'g') return { id: 'g', label: 'Chat general', sub: 'Todo el equipo', estado: 'general' };
+    const [t, id] = [h.slice(0, 1), h.slice(2)];
+    const srvs = A.servicios ? A.servicios() : [];
+    let label = '', estado = 'curso', q = null, job = null, srv = null;
+    if (t === 'c') { q = A.quote(id); job = A.jobs().find(j => j.cotId === id && !j.deleted); srv = srvs.find(x => x.cotId === id && !x.deleted); label = q ? cotRef(q).label : (CT.list.find(m => m.hilo === h && m.hiloLabel) || {}).hiloLabel || 'Cotización'; }
+    else if (t === 'j') { job = A.jobs().find(j => j.id === id); label = job ? jobLabel(job) : 'Trabajo'; }
+    else if (t === 's') { srv = srvs.find(x => x.id === id); label = srv ? HL.srvLabel(srv.numero) + (srv.cliente ? ' · ' + srv.cliente : '') : 'Servicio'; }
+    if ((job && HL.jobProgress(job).finished) || (srv && (srv.estado === 'hecho' || srv.estado === 'cancelado')) || (q && q.estado === 'Rechazada')) estado = 'fin';
+    const sub = srv ? `Servicio ${HL.srvLabel(srv.numero)}${srv.estado === 'hecho' ? ' · terminado' : ''}` : job ? (HL.jobProgress(job).finished ? 'Producción terminada' : 'En producción') : q ? (q.estado || 'Pendiente') : '';
+    return { id: h, label, sub, estado, q, job, srv };
+  }
+  function threads() {
+    const by = {};
+    CT.list.forEach(m => { const h = hiloOfMsg(m); const x = by[h] = by[h] || { id: h, last: null, unread: 0 }; x.last = m; });
+    if (!by.g) by.g = { id: 'g', last: null, unread: 0 };
+    (CT.extra || []).forEach(h => { if (!by[h]) by[h] = { id: h, last: null, unread: 0 }; });
+    const me = myUid();
+    Object.values(by).forEach(x => { const r = getReadH(x.id); x.unread = CT.list.filter(m => hiloOfMsg(m) === x.id && m.by !== me && (m.at || 0) > r).length; Object.assign(x, hiloInfo(x.id)); });
+    return Object.values(by).sort((a, b) => (a.id === 'g' ? -1 : b.id === 'g' ? 1 : ((b.last && b.last.at) || 0) - ((a.last && a.last.at) || 0)));
+  }
   function chatVisible() { return !!(CT.el && CT.el.isConnected && !CT.el.closest('.hide') && document.visibilityState === 'visible'); }
-  function unreadCount() { const me = A.me(), r = getRead(); return me ? CT.list.filter(m => m.by !== me.uid && (m.at || 0) > r).length : 0; }
-  function markRead() { const last = CT.list.reduce((a, m) => Math.max(a, m.at || 0), 0); if (last > getRead()) setRead(last); }
+  function threadVisible() { return chatVisible() && (!A.mobile || CT.open); }
+  function unreadCount() { return threads().reduce((a, t) => a + t.unread, 0); }
+  function markRead() { if (!threadVisible()) return; const last = CT.list.filter(m => hiloOfMsg(m) === CT.hilo).reduce((a, m) => Math.max(a, m.at || 0), 0); if (last) setReadH(CT.hilo, last); }
   function updUnread() { A.onUnread && A.onUnread(unreadCount()); }
-  function chatReset() { CT.list = []; CT.init = false; CT.t0 = 0; CT.seenIds = new Set(); CT.refs = []; CT.draft = ''; }
+  function chatReset() { CT.list = []; CT.init = false; CT.t0 = 0; CT.seenIds = new Set(); CT.refs = []; CT.draft = ''; CT.hilo = 'g'; CT.open = false; CT.extra = []; }
+  function usersSet(l) { USERS.list = l || []; if (chatVisible()) renderMsgs(); }
   function chatSet(list) {
-    const me = A.me() || {};
+    const me = myUid();
     if (!CT.t0) CT.t0 = Date.now();
-    const nuevos = CT.init ? list.filter(m => !CT.seenIds.has(m.id) && m.by !== me.uid && (m.at || 0) > Math.max(getRead(), CT.t0 - 120000)) : [];
+    const nuevos = CT.init ? list.filter(m => !CT.seenIds.has(m.id) && m.by !== me && (m.at || 0) > Math.max(getReadH(hiloOfMsg(m)), CT.t0 - 120000)) : [];
     list.forEach(m => CT.seenIds.add(m.id));
     CT.list = list; CT.init = true;
-    if (chatVisible()) { markRead(); renderMsgs(); }
-    else if (nuevos.length) alertNew(nuevos[nuevos.length - 1], nuevos.length);
+    if (chatVisible()) { markRead(); renderChat(); }
+    const otros = nuevos.filter(m => !(threadVisible() && hiloOfMsg(m) === CT.hilo));
+    if (otros.length) alertNew(otros[otros.length - 1], otros.length);
     updUnread();
   }
   function snippet(m) { return String(m.t || '').replace(/\s+/g, ' ').slice(0, 140); }
@@ -653,22 +722,32 @@
       g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(.18, c.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .32);
       o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .34); } catch (e) {}
   }
-  function alertNew(m, n) {
-    const who = m.sys ? (m.title || 'Ferrox') : (m.byName || 'Alguien');
+  // Aviso emergente con el logo de Ferrox (dentro de la app) y notificación del sistema si la ventana no está a la vista
+  function popup(title, body, onClick) {
+    const old = document.querySelector('.hx-pop'); if (old) old.remove();
+    const p = document.createElement('div'); p.className = 'hx-pop'; p.setAttribute('role', 'status');
+    p.innerHTML = `<img src="${esc(A.logo || 'icon-192.png')}" alt="Ferrox"><div><b>${esc(title)}</b><span>${esc(body)}</span></div><button class="x" aria-label="Cerrar">✕</button>`;
+    p.onclick = e => { p.remove(); if (!e.target.closest('.x') && onClick) onClick(); };
+    document.body.appendChild(p); setTimeout(() => p.remove(), 7000);
     if (!A.nativePush) beep();
-    A.toast(`${n > 1 ? n + ' mensajes nuevos · ' : ''}${who}: ${snippet(m).slice(0, 90)}`);
     if (document.visibilityState !== 'visible' || !document.hasFocus()) {
-      try { if (!A.nativePush && root.Notification && Notification.permission === 'granted') { const nt = new Notification(who, { body: snippet(m), tag: 'ferrox-chat', renotify: true, icon: 'icon-192.png' }); nt.onclick = () => { try { root.focus(); } catch (e) {} A.openChat(); nt.close(); }; } } catch (e) {}
+      try { if (!A.nativePush && root.Notification && Notification.permission === 'granted') { const nt = new Notification(title, { body, tag: 'ferrox', renotify: true, icon: A.logo || 'icon-192.png' }); nt.onclick = () => { try { root.focus(); } catch (e) {} onClick && onClick(); nt.close(); }; } } catch (e) {}
     }
+  }
+  function alertNew(m, n) {
+    const h = hiloOfMsg(m), info = hiloInfo(h);
+    const who = m.sys ? (m.title || 'Ferrox') : (m.byName || 'Alguien');
+    popup(h === 'g' ? who : `${who} · ${info.label}`, `${n > 1 ? n + ' mensajes nuevos · ' : ''}${snippet(m).slice(0, 120)}`, () => openHilo(h));
   }
   function chatMount(el) {
     CT.el = el;
-    el.innerHTML = `<div class="hx hx-chat"><div><div class="hx-push" data-cpush hidden></div><div class="hx-cl" data-cl style="height:100%"></div></div>
+    el.innerHTML = `<div class="hx hx-cw ${CT.open ? 'thr' : ''}">
+      <div class="hx-th"><div class="hx-fl" data-cf></div><button class="hx-b" data-cnew>+ Chat de una cotización</button><div class="hx-tl" data-ctl></div></div>
+      <div class="hx-chat"><div style="display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0"><div class="hx-ch" data-chd></div><div class="hx-push" data-cpush hidden></div><div class="hx-cl" data-cl style="height:100%"></div></div>
       <div class="hx-cc"><div class="hx-refs" data-crefs></div>
         <div class="row"><button class="hx-b" data-cpick title="Referenciar una cotización o un trabajo" aria-label="Referenciar">#</button>
-        <textarea data-ct rows="1" placeholder="${A.mobile ? 'Mensaje… (#313 = cotización 313)' : 'Escribí un mensaje… (#313 nombra la cotización 313)'}" aria-label="Mensaje"></textarea>
-        <button class="hx-b hxpri" data-csend>Enviar</button></div></div></div>`;
-    el.querySelector('.hx-chat > div').style.cssText = 'display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0';
+        <textarea data-ct rows="1" placeholder="${A.mobile ? 'Mensaje…' : 'Escribí un mensaje… (#313 nombra la cotización 313)'}" aria-label="Mensaje"></textarea>
+        <button class="hx-b hxpri" data-csend>Enviar</button></div></div></div></div>`;
     const ta = el.querySelector('[data-ct]');
     ta.value = CT.draft;
     const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; };
@@ -676,8 +755,31 @@
     ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !A.mobile) { e.preventDefault(); send(); } };
     el.querySelector('[data-csend]').onclick = send;
     el.querySelector('[data-cpick]').onclick = () => pickRef(r => { addRef(r); ta.focus(); });
-    renderRefs(); renderMsgs(true); pushBar(); markRead(); updUnread(); grow();
-    setTimeout(() => { if (!A.mobile) ta.focus(); }, 50);
+    el.querySelector('[data-cnew]').onclick = () => pickRef(r => openHilo(hiloOf(r)), true);
+    renderRefs(); renderChat(true); pushBar(); markRead(); updUnread(); grow();
+    setTimeout(() => { if (!A.mobile && CT.open !== false) ta.focus(); }, 50);
+  }
+  function openHilo(h) {
+    CT.hilo = h; CT.open = true; const t = hiloInfo(h);
+    if (h !== 'g') { CT.extra = CT.extra || []; if (!CT.extra.includes(h)) CT.extra.push(h); if (CT.filtro !== 'todos' && CT.filtro !== 'general') CT.filtro = t.estado === 'fin' ? 'fin' : t.estado === 'general' ? 'general' : 'curso'; }
+    if (!chatVisible()) { A.openChat(); return; }
+    const w = CT.el.querySelector('.hx-cw'); if (w) w.classList.add('thr');
+    markRead(); renderChat(true); updUnread();
+    const ta = CT.el.querySelector('[data-ct]'); if (ta && !A.mobile) ta.focus();
+  }
+  function chatBack() { if (A.mobile && CT.open && chatVisible()) { CT.open = false; const w = CT.el.querySelector('.hx-cw'); if (w) w.classList.remove('thr'); renderChat(); return true; } return false; }
+  function renderChat(force) { renderThreads(); renderMsgs(force); }
+  function renderThreads() {
+    const fl = CT.el && CT.el.querySelector('[data-cf]'), tl = CT.el && CT.el.querySelector('[data-ctl]'); if (!fl) return;
+    const all = threads(), F = [['general', 'General'], ['curso', 'En curso'], ['fin', 'Finalizados'], ['todos', 'Todos']];
+    const has = f => all.some(t => t.unread && (f === 'todos' || t.estado === f));
+    fl.innerHTML = F.map(([k, l]) => `<button data-cfl="${k}" class="${CT.filtro === k ? 'on' : ''}">${l}${has(k) && k !== 'todos' ? '<span class="hx-dot"></span>' : ''}</button>`).join('');
+    fl.querySelectorAll('[data-cfl]').forEach(b => b.onclick = () => { CT.filtro = b.dataset.cfl; renderThreads(); });
+    const rows = all.filter(t => CT.filtro === 'todos' || t.estado === CT.filtro);
+    tl.innerHTML = rows.map(t => `<button class="hx-ti ${t.id === CT.hilo && (CT.open || !A.mobile) ? 'on' : ''} ${t.unread && CT.flash ? 'hx-new' : ''}" data-hl="${esc(t.id)}"><b>${t.unread ? '<span class="hx-dot" style="margin-right:6px"></span>' : ''}${esc(t.label)}</b><span class="tm">${t.last ? esc(sameDay(t.last.at, Date.now()) ? fmtH(t.last.at) : new Date(t.last.at).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })) : ''}</span>
+      <small>${t.last ? esc((t.last.sys ? '' : (t.last.by === myUid() ? 'Vos: ' : (t.last.byName || '') + ': ')) + snippet(t.last)) : esc(t.sub || 'Sin mensajes todavía')}</small>${t.unread ? `<span class="hx-bdg">${t.unread}</span>` : '<span></span>'}</button>`).join('')
+      || `<p class="hx-help">${CT.filtro === 'fin' ? 'Cuando un trabajo o un servicio se termina, su chat pasa acá y se puede seguir escribiendo.' : 'Nada por acá.'}</p>`;
+    tl.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => openHilo(b.dataset.hl));
   }
   function pushBar() {
     const b = CT.el && CT.el.querySelector('[data-cpush]'); if (!b) return;
@@ -694,25 +796,47 @@
     box.querySelectorAll('[data-crx]').forEach(b => b.onclick = () => { CT.refs.splice(+b.dataset.crx, 1); renderRefs(); });
   }
   function quotes() { return (A.quotes ? A.quotes() : []).filter(d => !d.deleted && d.numero); }
-  function msgHtml(m, me) {
+  // Tildes como WhatsApp: ✓ enviado, ✓✓ gris lo leyó alguno, ✓✓ celeste lo leyeron todos
+  function ticks(m) {
+    if (m._pending) return '<span class="hx-tk one" title="Enviando">🕓</span>';
+    if (!receiptsOn()) return '<span class="hx-tk one" title="Enviado">✓</span>';
+    const me = myUid(), h = hiloOfMsg(m);
+    const others = new Set(USERS.list.map(u => u.id).filter(id => id !== me)); CT.list.forEach(x => { if (x.by && x.by !== me && !x.sys) others.add(x.by); });
+    const vis = [...others].filter(id => userDoc(id).receipts !== false);
+    const read = vis.filter(id => (((userDoc(id).leido || {})[h]) || 0) >= (m.at || 0));
+    if (!vis.length || !read.length) return '<span class="hx-tk one" title="Enviado">✓</span>';
+    const names = read.map(id => userDoc(id).name || 'alguien').join(', ');
+    return `<span class="hx-tk ${read.length === vis.length ? 'rd' : ''}" title="Leído por ${esc(names)}">✓✓</span>`;
+  }
+  function msgHtml(m, me, isNew) {
     const mine = m.by === me.uid;
     const body = esc(m.t || '').replace(/#(\d{1,6})\b/g, (all, n) => quotes().some(q => String(q.numero) === n) ? `<button class="hx-hash" data-cn="${n}">#${n}</button>` : all);
     const refs = (m.refs || []).map(r => { const q = r.tipo === 'cot' ? A.quote(r.id) : null;
-      return `<button class="hx-ref" data-rt="${esc(r.tipo)}" data-ri="${esc(r.id)}">${q ? qMark(q) : r.tipo === 'job' ? '<span class="hx-qs hx-m">⚙</span>' : ''}<b>${r.tipo === 'cot' ? 'Cotización' : 'Trabajo'}</b><span>${esc(r.label)}</span></button>`; }).join('');
-    return `<div class="hx-msg ${m.sys ? 'sys' : mine ? 'mine' : ''}"><div class="w">${esc(m.sys ? (m.title || 'Aviso') : m.byName || '')}</div>${m.t ? `<p>${body}</p>` : ''}${refs ? `<div class="hx-refs">${refs}</div>` : ''}<span class="h">${m.sys && m.byName ? esc(m.byName) + ' · ' : ''}${m._pending ? 'enviando…' : esc(fmtH(m.at))}</span></div>`;
+      return `<button class="hx-ref" data-rt="${esc(r.tipo)}" data-ri="${esc(r.id)}">${q ? qMark(q) : r.tipo === 'job' ? '<span class="hx-qs hx-m">⚙</span>' : ''}<b>${r.tipo === 'cot' ? 'Cotización' : r.tipo === 'srv' ? 'Servicio' : 'Trabajo'}</b><span>${esc(r.label)}</span></button>`; }).join('');
+    return `<div class="hx-msg ${m.sys ? 'sys' : mine ? 'mine' : ''} ${isNew ? 'hx-new' : ''}"><div class="w">${esc(m.sys ? (m.title || 'Aviso') : m.byName || '')}</div>${m.t ? `<p>${body}</p>` : ''}${refs ? `<div class="hx-refs">${refs}</div>` : ''}<span class="h">${m.sys && m.byName ? esc(m.byName) + ' · ' : ''}${esc(fmtH(m.at))}${mine && !m.sys ? ticks(m) : ''}</span></div>`;
   }
   function renderMsgs(force) {
     const cl = CT.el && CT.el.querySelector('[data-cl]'); if (!cl) return;
+    const info = hiloInfo(CT.hilo), hd = CT.el.querySelector('[data-chd]');
+    if (hd) {
+      hd.innerHTML = `${A.mobile ? '<button class="hx-b" data-cbk aria-label="Volver">←</button>' : ''}<b>${esc(info.label)}</b>${info.estado === 'fin' ? '<span class="hx-m" style="font-size:12px">Finalizado</span>' : ''}${info.q ? '<button class="hx-b" data-cgo="cot">Cotización</button>' : ''}${info.job ? '<button class="hx-b" data-cgo="job">Producción</button>' : ''}${info.srv ? '<button class="hx-b" data-cgo="srv">Servicio</button>' : ''}`;
+      const bk = hd.querySelector('[data-cbk]'); if (bk) bk.onclick = chatBack;
+      hd.querySelectorAll('[data-cgo]').forEach(b => b.onclick = () => { const k = b.dataset.cgo; if (k === 'cot') A.openQuote(info.q.id); else if (k === 'job') A.openJob(info.job.id); else if (A.openServicio) A.openServicio(info.srv.id); });
+    }
     const atBottom = force || cl.scrollHeight - cl.scrollTop - cl.clientHeight < 80, me = A.me() || {};
+    const read0 = CT.readAtOpen && CT.readAtOpen.h === CT.hilo ? CT.readAtOpen.t : getReadH(CT.hilo);
+    if (force || !CT.readAtOpen || CT.readAtOpen.h !== CT.hilo) CT.readAtOpen = { h: CT.hilo, t: read0 };
     let day = '', h = '';
-    CT.list.forEach(m => { const d = new Date(m.at || Date.now()).toDateString(); if (d !== day) { day = d; h += `<div class="hx-day">${esc(sameDay(m.at || Date.now(), Date.now()) ? 'Hoy' : new Date(m.at).toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' }))}</div>`; } h += msgHtml(m, me); });
-    cl.innerHTML = h || `<p class="hx-help" style="text-align:center;margin:auto">Todavía no hay mensajes. Escribí acá para hablar de cotizaciones y producción con el equipo; con # referenciás una cotización o un trabajo.</p>`;
+    CT.list.filter(m => hiloOfMsg(m) === CT.hilo).forEach(m => { const d = new Date(m.at || Date.now()).toDateString(); if (d !== day) { day = d; h += `<div class="hx-day">${esc(sameDay(m.at || Date.now(), Date.now()) ? 'Hoy' : new Date(m.at).toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit' }))}</div>`; } h += msgHtml(m, me, m.by !== me.uid && (m.at || 0) > CT.readAtOpen.t && !(CT.flashed && CT.flashed.has(m.id))); });
+    CT.flashed = CT.flashed || new Set(); CT.list.forEach(m => { if ((m.at || 0) > CT.readAtOpen.t) CT.flashed.add(m.id); });
+    cl.innerHTML = h || `<p class="hx-help" style="text-align:center;margin:auto">${CT.hilo === 'g' ? 'Chat general del equipo. Para hablar de una cotización en particular abrí su chat con “+ Chat de una cotización”.' : 'Todavía no hay mensajes en este chat. Lo que escribas acá queda guardado con la cotización, su producción y su servicio.'}</p>`;
     cl.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => openRef(b.dataset.rt, b.dataset.ri));
     cl.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { const q = quotes().find(x => String(x.numero) === b.dataset.cn); if (q) A.openQuote(q.id); });
     if (atBottom) cl.scrollTop = cl.scrollHeight;
   }
   function openRef(tipo, id) {
     if (tipo === 'cot') { if (A.quote(id)) A.openQuote(id); else A.toast('Esa cotización ya no está'); return; }
+    if (tipo === 'srv') { if (A.openServicio) A.openServicio(id); return; }
     const j = A.jobs().find(x => x.id === id); if (j) A.openJob(id); else A.toast('Ese trabajo ya no está');
   }
   async function send() {
@@ -721,14 +845,14 @@
     const refs = CT.refs.slice();
     (t.match(/#(\d{1,6})\b/g) || []).forEach(h => { const q = quotes().find(x => String(x.numero) === h.slice(1)); if (q && !refs.some(r => r.tipo === 'cot' && r.id === q.id)) refs.push(cotRef(q)); });
     const btn = CT.el.querySelector('[data-csend]'); btn.disabled = true;
-    try { await A.store().sendChat({ t, refs }); ta.value = ''; CT.draft = ''; CT.refs = []; renderRefs(); ta.style.height = 'auto'; }
+    try { await A.store().sendChat({ t, refs, hilo: CT.hilo, hiloLabel: CT.hilo === 'g' ? '' : hiloInfo(CT.hilo).label }); ta.value = ''; CT.draft = ''; CT.refs = []; renderRefs(); ta.style.height = 'auto'; }
     catch (x) { A.toast(A.errMsg(x)); }
     btn.disabled = false; if (!A.mobile) ta.focus();
   }
-  function pickRef(cb) {
+  function pickRef(cb, soloCot) {
     const qs = quotes().sort((a, b) => b.numero - a.numero), js = A.jobs().filter(j => !j.deleted).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     let tab = 'cot';
-    A.modal(`<div class="hx hx-dlg"><h3>Referenciar</h3><div class="hx-seg"><button class="on" data-pt="cot">Cotizaciones</button><button data-pt="job">Producción</button></div>
+    A.modal(`<div class="hx hx-dlg"><h3>${soloCot ? 'Abrir el chat de…' : 'Referenciar'}</h3>${soloCot ? '' : '<div class="hx-seg"><button class="on" data-pt="cot">Cotizaciones</button><button data-pt="job">Producción</button></div>'}
       <input type="search" class="hx-ta" style="min-height:42px" data-pq placeholder="Buscar por número o cliente"><div class="hx-pk" data-pl></div></div>`,
       `<button class="${A.btn.sec}" data-px>Cancelar</button>`, (d, close) => {
         const list = d.querySelector('[data-pl]'), inp = d.querySelector('[data-pq]');
@@ -747,24 +871,34 @@
         inp.oninput = draw; d.querySelector('[data-px]').onclick = close; draw(); if (!A.mobile) inp.focus();
       });
   }
-  // Abre el chat con una referencia ya cargada (desde una cotización o un trabajo)
-  function chatWith(ref) { A.openChat(); setTimeout(() => { addRef(ref); const ta = CT.el && CT.el.querySelector('[data-ct]'); if (ta && !A.mobile) ta.focus(); }, 80); }
+  // Abre el chat propio de una cotización, trabajo o servicio
+  function chatWith(ref) { openHilo(hiloOf(ref)); }
   function quoteChat(q) { if (q && q.id && q.numero) chatWith(cotRef(q)); }
-  // Aviso automático en el chat (llega como push a los otros dos)
-  function announce(title, t, refs) { return A.store().sendChat({ sys: true, title, t, refs: refs || [] }).catch(() => {}); }
-  // Cotización aceptada: pasa sola a producción y avisa a todos
+  // Aviso automático en el chat de esa cotización (llega como push a los otros dos)
+  function announce(title, t, refs, hilo) { const h = hilo || 'g'; return A.store().sendChat({ sys: true, title, t, refs: refs || [], hilo: h, hiloLabel: h === 'g' ? '' : hiloInfo(h).label }).catch(() => {}); }
+  // Cotización aceptada: si es de servicio pasa a Servicios; si no, a producción. Avisa a todos.
   async function quoteAccepted(q) {
     if (!q || !q.id) return null;
+    const me = A.me() || {}, cli = (q.cliente && q.cliente.razon) || '';
+    if (q.tipo === 'servicio') {
+      const ex = (A.servicios ? A.servicios() : []).find(x => x.cotId === q.id && !x.deleted);
+      if (ex) return { id: ex.id, existed: true, srv: true };
+      const insumos = (q.insumos || []).filter(i => i.productoId && HL.num(i.cantidad) > 0).map(i => ({ productoId: i.productoId, nombre: i.nombre || '', codigo: i.codigo || '', cantidad: HL.num(i.cantidad), estado: 'reservado' }));
+      const titulo = (q.items || []).map(i => i.desc).filter(Boolean).join(', ').slice(0, 140);
+      const r = await A.store().createServicio({ cotId: q.id, cotNumero: q.numero, cliente: cli, clienteId: q.clienteId || '', titulo, fecha: '', hora: '', asignado: '', asignadoName: '', estado: 'pendiente', insumos, notas: '' });
+      announce(`${HL.cotLabel(q.numero)} aceptada`, `${me.name || ''} dio el OK${cli ? ' de ' + cli : ''}. Pasó a Servicios como ${HL.srvLabel(r.numero)}: hay que agendarlo y asignar quién lo hace.`, [cotRef(q), { tipo: 'srv', id: r.id, label: HL.srvLabel(r.numero) }], 'c_' + q.id);
+      return { id: r.id, existed: false, srv: true, numero: r.numero };
+    }
     const ex = A.jobs().find(j => j.cotId === q.id && !j.deleted);
     if (ex) return { id: ex.id, existed: true };
     const r = await A.store().createJob(HL.newJob(q, HL.stagesFromQuote(q), { entrega: A.defaultEntrega || 'Retira en planta' }));
-    const me = A.me() || {}, j = { id: r.id, cotNumero: q.numero, cliente: (q.cliente && q.cliente.razon) || '' };
+    const j = { id: r.id, cotNumero: q.numero, cliente: cli };
     const pz = HL.piezasText(HL.quotePieces(q));
-    announce(`${HL.cotLabel(q.numero)} aceptada`, `${me.name || ''} dio el OK${q.cliente && q.cliente.razon ? ' de ' + q.cliente.razon : ''}. Pasó a producción: hay que arrancar${pz ? ' (' + pz + ')' : ''}.`, [cotRef(q), jobRef(j)]);
+    announce(`${HL.cotLabel(q.numero)} aceptada`, `${me.name || ''} dio el OK${cli ? ' de ' + cli : ''}. Pasó a producción: hay que arrancar${pz ? ' (' + pz + ')' : ''}.`, [cotRef(q), jobRef(j)], 'c_' + q.id);
     return { id: r.id, existed: false };
   }
-  function jobCreated(job, id) { announce('Nuevo trabajo en producción', `${(A.me() || {}).name || ''} cargó ${jobLabel(job)}${job.titulo ? ': ' + job.titulo : ''}.`, [jobRef(Object.assign({}, job, { id }))]); }
-  document.addEventListener('visibilitychange', () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } });
+  function jobCreated(job, id) { const j = Object.assign({}, job, { id }); announce('Nuevo trabajo en producción', `${(A.me() || {}).name || ''} cargó ${jobLabel(job)}${job.titulo ? ': ' + job.titulo : ''}.`, [jobRef(j)], job.cotId ? 'c_' + job.cotId : 'g'); }
+  document.addEventListener('visibilitychange', () => { if (chatVisible()) { markRead(); renderChat(); updUnread(); } });
 
   /* ================= Clientes ================= */
   const CSS4 = `
@@ -946,11 +1080,12 @@
 
   root.HT = {
     init(adapter) { A = adapter; injectCss(); },
+    _i: { A: () => A, esc, fmtH, sameDay, jobLabel, qMark, cotRef, jobRef, LS, popup, announce, hiloOf, openHilo, pickFiles: (...a) => pickFiles(...a) },
     stageInfo, icon, stageDialog, jobDetail, renderJobDetail, jobsChanged, closeJobDetail,
     chapasSet, chapasMount, chapasBack, renderChapas, svg,
     pickFiles, shrink, prodThumb, prodPhoto, mediaSet, mediaMount, renderMedia,
     clientesSet, clientesMount, clientesBack, clientesRefresh, clienteDialog, enableClientSuggest, ensureClient, findCliente, clienteNorm: norm,
-    chatSet, chatReset, chatMount, chatWith, quoteChat, quoteAccepted, jobCreated, announce, unreadCount, chatSeen: () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } },
+    chatSet, chatReset, chatMount, chatBack, usersSet, openHilo, popup, hiloOf, receiptsOn, chatWith, quoteChat, quoteAccepted, jobCreated, announce, unreadCount, chatSeen: () => { if (chatVisible()) { markRead(); renderMsgs(); updUnread(); } },
     get jobDetailId() { return jd && jd.el && jd.el.isConnected ? jd.id : null }
   };
 })(this);
