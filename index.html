@@ -9,7 +9,12 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-app-compat.js" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-auth-compat.js" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-firestore-compat.js" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/firebase@10.14.1/firebase-storage-compat.js" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: herramienta de taller, seca y clara, como el cotizador actual.
    IDEA: la hoja de cotización/remito de Ferrox convertida en app: bandas bordó con títulos en mayúscula.
@@ -355,7 +360,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <div id="modal"></div>
 <div id="toast" class="toast hide"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
 <script src="assets.js"></script>
 <script src="logic.js"></script>
@@ -373,7 +377,8 @@ const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [
 
 $('#hexImg').src = window.FERROX_HEX; $('#drwImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
 
-function loadScript(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
+const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; // se carga recién al hacer el primer PDF
+function loadScript(src) { return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; if (/jsdelivr/.test(src)) s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => ko(new Error('No se pudo cargar ' + src)); document.head.appendChild(s); }); }
 
 /* ---------- UI helpers ---------- */
 let toastT = null;
@@ -526,7 +531,7 @@ function renderList(flash) {
     </button>`;
   }).join('');
 }
-setInterval(() => document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
+setInterval(() => !document.hidden && document.querySelectorAll('[data-ago]').forEach(s => { s.textContent = HL.ago(Number(s.dataset.ago)); }), 30000);
 $('#list').addEventListener('click', e => {
   const b = e.target.closest('[data-id]'); if (!b) return;
   const h = S.tab === 'cotizaciones' && S.lists.cotizaciones.find(d => d.id === b.dataset.id && d.historica);
@@ -773,6 +778,7 @@ async function act(a) {
   if (a === 'pdf') {
     if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
     const cur = S.ed; if (!cur || !cur.id) return;
+    if (!window.jspdf) { toast('Preparando PDF…'); try { await loadScript(JSPDF); } catch (x) { toast('Sin conexión para armar el PDF'); return; } }
     const out = cur.col === 'cotizaciones' ? HornPDF.quotePDF(cur.data, S.config) : HornPDF.remitoPDF(cur.data, S.config);
     deliverPDF(out); return;
   }
@@ -879,7 +885,7 @@ const srvOfQuote = id => (S.servicios || []).find(x => x.cotId === id && !x.dele
 const jobOfQuote = id => S.jobs.find(j => j.cotId === id && !j.deleted);
 function onJobs(js) { S.jobs = js; setTimeout(() => HA.refresh('jobs'), 0); if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); HT.jobsChanged(); const pb = $('#edBar [data-act=prod]'); if (pb && S.ed && S.ed.id) pb.textContent = jobOfQuote(S.ed.id) ? 'Ver prod.' : 'Producción'; }
 function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); markNav('produccion'); show('#vJobD'); HT.jobDetail($('#jdBox'), id); scrollTo(0, 0); }
-setInterval(() => { if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }, 60000);
+setInterval(() => { if (!document.hidden && !$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }, 60000);
 function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}">–</span>`; }
 function renderPiezas() {
   const box = $('#pzLine'); if (!box || !S.ed || S.ed.col !== 'cotizaciones') return;
@@ -1334,8 +1340,23 @@ window.ferroxBack = () => {
   return false;
 };
 addEventListener('beforeunload', e => { if ((S.ed && S.ed.dirty) || (S.pe && S.pe.dirty)) { e.preventDefault(); e.returnValue = ''; } });
+// Batería: con la app en segundo plano se corta la conexión en vivo (los avisos llegan igual por notificación push)
+document.addEventListener('visibilitychange', () => { if (S.store && S.store.setNetwork) S.store.setNetwork(!document.hidden); });
+window.HornBg = () => { if (S.store && S.store.setNetwork) S.store.setNetwork(false, true); }; // la app de Android la llama al pasar a segundo plano
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const t0 = Date.now(), hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  // Versión nueva: si recién abrió, recarga sola; si no, avisa
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW) return;
+    const busy = (S.ed && S.ed.dirty) || (S.pe && S.pe.dirty) || document.querySelector('#modal .hx-dlg, #modal input');
+    if (Date.now() - t0 < 20000 && !busy) { location.reload(); return; }
+    const b = document.createElement('button'); b.textContent = 'Hay una versión nueva · tocá para actualizar';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:9998;border:0;border-radius:99px;padding:10px 16px;background:#7b1c2a;color:#fff;font:inherit;font-weight:600;box-shadow:0 6px 20px #0008';
+    b.onclick = () => guardLeave(() => location.reload()); document.body.appendChild(b);
+  });
 }
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
 }
