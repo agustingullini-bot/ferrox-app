@@ -67,8 +67,15 @@
       tx.set(movCol.doc(), movDoc(ps.id, p, m, after));
     });
 
+    let netOn = true, netT = null;
     return {
       mode: 'firebase',
+      // Corta/reanuda la conexión en vivo (app en segundo plano = sin gasto de batería)
+      setNetwork(on, now) {
+        clearTimeout(netT);
+        const go = () => { if (on === netOn) return; netOn = on; (on ? db.enableNetwork() : db.disableNetwork()).catch(() => {}); };
+        if (on || now) go(); else netT = setTimeout(go, 15000);
+      },
       onAuth(cb) {
         return auth.onAuthStateChanged(u => { me = u ? { uid: u.uid, email: u.email, name: HL.displayName(u.email) } : null; cb(me); });
       },
@@ -424,6 +431,7 @@
     let authCb = null;
     return {
       mode: 'demo',
+      setNetwork() {},
       onAuth(cb) {
         authCb = cb;
         let saved = null; try { saved = sessionStorage.getItem('hornero-demo-user'); } catch (e) {}
