@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     static volatile boolean visible = false;
     private WebView web;
     private ValueCallback<Uri[]> filesCb;
-    private boolean openChatPending = false;
+    private String openTab = null, openHilo = "";
 
     static void initFirebase(android.content.Context c) {
         if (!FirebaseApp.getApps(c).isEmpty()) return;
@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
             }
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (openChatPending) { openChatPending = false; view.postDelayed(() -> openChatInPage(), 1500); }
+                if (openTab != null) { final String t = openTab, h = openHilo; openTab = null; view.postDelayed(() -> openInPage(t, h), 1500); }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        openChatPending = getIntent() != null && getIntent().getBooleanExtra("chat", false);
+        readOpen(getIntent());
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START);
         askNotifPermission();
@@ -109,10 +109,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && intent.getBooleanExtra("chat", false)) openChatInPage();
+        readOpen(intent);
+        if (openTab != null) { final String t = openTab, h = openHilo; openTab = null; openInPage(t, h); }
     }
 
-    private void openChatInPage() { if (web != null) web.evaluateJavascript("window.ferroxOpenChat && window.ferroxOpenChat()", null); }
+    private void readOpen(Intent i) {
+        if (i == null) return;
+        if (i.getStringExtra("tab") != null) { openTab = i.getStringExtra("tab"); openHilo = i.getStringExtra("hilo") == null ? "" : i.getStringExtra("hilo"); }
+        else if (i.getBooleanExtra("chat", false)) { openTab = "chat"; openHilo = ""; }
+    }
+
+    /** Abre en la página la sección de la notificación tocada (chat de una cotización, calendario…). */
+    private void openInPage(String tab, String hilo) {
+        if (web == null) return;
+        String js = "window.ferroxOpen ? window.ferroxOpen(" + JSONObject.quote(tab) + "," + JSONObject.quote(hilo) + ") : (window.ferroxOpenChat && window.ferroxOpenChat())";
+        web.evaluateJavascript(js, null);
+    }
 
     @Override protected void onResume() { super.onResume(); visible = true; FerroxMessagingService.clearAll(this); }
     @Override protected void onPause() { super.onPause(); visible = false; }
@@ -248,6 +260,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setBadge(int n) { if (n == 0) FerroxMessagingService.clearAll(MainActivity.this); }
         @JavascriptInterface
-        public int appVersion() { return 4; }
+        public int appVersion() { return 5; }
     }
 }
