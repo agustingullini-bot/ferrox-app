@@ -537,7 +537,7 @@
   }
   const novPrev = sec => NV.prev[sec] == null ? null : NV.prev[sec];
   const isNew = (sec, d) => { const t = novPrev(sec); return t != null && d && d.createdBy && d.createdBy !== me().uid && (d.createdAt || 0) > t; };
-  setInterval(() => { try { novRefresh(); } catch (e) {} }, 4000);
+  setInterval(() => { if (!document.hidden) try { novRefresh(); } catch (e) {} }, 60000);
 
   /* ================= Preferencias de cada usuario (Ajustes) ================= */
   const PF = { el: null };
