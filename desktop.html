@@ -68,13 +68,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 </style>
 <nav class="nav hide" id="nav">
   <div class="brand"><img id="navIcon" alt=""><b>FERRO<i>X</i></b></div>
-  <button class="nv" data-tab="cotizaciones" title="Cotizaciones (Alt+1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="lbl">Cotizaciones</span><kbd>Alt+1</kbd></button>
-  <button class="nv" data-tab="remitos" title="Remitos (Alt+2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Remitos</span><kbd>Alt+2</kbd></button>
-  <button class="nv" data-tab="clientes" title="Clientes (Alt+L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span class="lbl">Clientes</span><kbd>Alt+L</kbd></button>
-  <button class="nv" data-tab="produccion" title="Producción (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span class="lbl">Producción</span><kbd>Alt+3</kbd></button>
+  <button class="nv" data-tab="cotizaciones" title="Cotizaciones (Alt+1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span class="lbl">Cotizaciones</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+1</kbd></button>
+  <button class="nv" data-tab="remitos" title="Remitos (Alt+2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Remitos</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+2</kbd></button>
+  <button class="nv" data-tab="clientes" title="Clientes (Alt+L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span class="lbl">Clientes</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+L</kbd></button>
+  <button class="nv" data-tab="calendario" title="Calendario (Alt+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Calendario</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+K</kbd></button>
+  <button class="nv" data-tab="produccion" title="Producción (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span class="lbl">Producción</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+3</kbd></button>
+  <button class="nv" data-tab="servicios" title="Servicios técnicos (Alt+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="lbl">Servicios</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+S</kbd></button>
   <button class="nv" data-tab="stock" title="Stock (Alt+4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="lbl">Stock</span><kbd>Alt+4</kbd></button>
   <button class="nv" data-tab="precios" title="Lista de precios (Alt+5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="lbl">Lista de precios</span><kbd>Alt+5</kbd></button>
-  <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><kbd>Alt+6</kbd></button>
+  <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+6</kbd></button>
   <button class="nv" data-tab="ventas" title="Ventas (Alt+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg><span class="lbl">Ventas</span><kbd>Alt+7</kbd></button>
   <button class="nv" data-tab="chapas" title="Stock de chapa (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span class="lbl">Stock de chapa</span><kbd>Alt+8</kbd></button>
   <button class="nv" data-tab="chat" title="Chat del equipo (Alt+C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="lbl">Chat</span><span class="hx-bdg nbdg" id="chatBdg" hidden></span><kbd>Alt+C</kbd></button>
@@ -282,6 +284,7 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
 
 <section id="vCompras" class="page hide">
   <div class="hdr"><div><h1>Compras</h1><p class="sub">Cargá acá cada compra. El stock y el costo promedio se actualizan solos.</p></div></div>
+  <div id="pedBox"></div>
   <form class="card" id="fCompra" autocomplete="off"><h2>Registrar compra</h2><div class="f4">
     <label>Fecha<input type="date" id="cFec"></label>
     <label class="span2">Producto *<input id="cProd" list="prodList" placeholder="Escribí el código o el nombre"></label>
@@ -364,6 +367,14 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div id="chBox"></div>
 </section>
 <section id="vJob" class="page hide"><div id="jdBox"></div></section>
+<section id="vCal" class="page hide">
+  <div class="hdr"><div><h1>Calendario</h1><p class="sub">Fechas límite y entregas de trabajos, pedidos de proveedores, servicios técnicos y otros eventos. Cada color es un tipo; al responsable le llegan los recordatorios.</p></div></div>
+  <div id="calBox"></div>
+</section>
+<section id="vServ" class="page hide">
+  <div class="hdr"><div><h1>Servicios técnicos</h1><p class="sub">Servicios aceptados: fecha, quién va, insumos reservados del stock.</p></div></div>
+  <div id="svBox"></div>
+</section>
 <section id="vClientes" class="page hide">
   <div class="hdr"><div><h1>Clientes</h1><p class="sub">Buscá un cliente para ver sus cotizaciones, remitos y fotos. Al cotizar, escribí el nombre y elegilo de la lista para precargar sus datos.</p></div></div>
   <div id="clBox"></div>
@@ -372,7 +383,7 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div class="hdr"><div><h1>Chat del equipo</h1><p class="sub">Hablá de cotizaciones y producción. Con <b>#</b> referenciás una cotización o un trabajo; los avisos de cotizaciones aceptadas llegan acá y al celular.</p></div></div>
   <div id="ctBox" style="--hx-chat-h:calc(100vh - 170px)"></div>
 </section>
-<style>.nv .nbdg{position:absolute;left:24px;top:3px}@media(min-width:1101px){.nv .nbdg{position:static;margin-left:auto}.nv .nbdg~kbd{margin-left:6px}}</style>
+<style>.nv .nvdot{position:absolute;left:26px;top:7px}.nv .nbdg{position:absolute;left:24px;top:3px}@media(min-width:1101px){.nv .nbdg{position:static;margin-left:auto}.nv .nbdg~kbd{margin-left:6px}}</style>
 <section id="vMedia" class="page hide">
   <div class="hdr"><div><h1>Media</h1><p class="sub">Fotos y videos de los trabajos. Elegí varios y copiá el pedido para que Claude arme el contenido de Instagram.</p></div></div>
   <div id="mdBox"></div>
@@ -411,6 +422,7 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
 <script src="store.js"></script>
 <script src="pdf.js"></script>
 <script src="taller.js"></script>
+<script src="agenda.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -440,7 +452,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#vClientes', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#vClientes', '#vCal', '#vServ', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -465,7 +477,7 @@ async function boot() {
   S.store.onAuth(me => {
     S.unsubs.forEach(u => u && u()); S.unsubs = [];
     S.me = me;
-    if (!me) { S.ed = null; HT.chatReset(); document.title = 'Ferrox'; show('#vLogin'); setTimeout(() => $('#lgUser').focus(), 50); return; }
+    if (!me) { S.ed = null; HT.chatReset(); HA.reset(); document.title = 'Ferrox'; show('#vLogin'); setTimeout(() => $('#lgUser').focus(), 50); return; }
     $('#meName').textContent = me.name; $('#meAv').textContent = (me.name || '?').charAt(0).toUpperCase();
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (!$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => onList(col, docs), e => toast(errMsg(e)))));
@@ -476,6 +488,11 @@ async function boot() {
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
+    HA.reset(); let usersOnce = false;
+    S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); if (S.ed && !$('#vEdit').classList.contains('hide')) renderEditorBar(); }, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchUsers(l => { HA.set('users', l); if (!usersOnce) { usersOnce = true; HA.ensureMe(); } }, e => toast(errMsg(e))));
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
 }
@@ -499,18 +516,21 @@ function onList(col, docs) {
 function openTab(tab) {
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch();
   document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab === 'compras') { HA.novSeen('compras'); HA.pedMount($('#pedBox')); }
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
-  if (tab === 'produccion') { HT.closeJobDetail(); renderJobs(); show('#vTrab'); return; }
+  if (tab === 'produccion') { HA.novSeen('produccion'); HT.closeJobDetail(); renderJobs(); show('#vTrab'); return; }
   if (tab === 'chapas') { HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'chat') { show('#vChat'); HT.chatMount($('#ctBox')); return; }
-  if (tab === 'clientes') { show('#vClientes'); HT.clientesMount($('#clBox'), S.cliOpen || null); S.cliOpen = null; return; }
+  if (tab === 'clientes') { HA.novSeen('clientes'); show('#vClientes'); HT.clientesMount($('#clBox'), S.cliOpen || null); S.cliOpen = null; return; }
+  if (tab === 'calendario') { HA.novSeen('calendario'); show('#vCal'); HA.calMount($('#calBox')); return; }
+  if (tab === 'servicios') { HA.novSeen('servicios'); show('#vServ'); HA.srvMount($('#svBox')); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';
   $('#lTitle').textContent = isCot ? 'Cotizaciones' : 'Remitos';
   $('#newLbl').textContent = isCot ? 'Nueva cotización' : 'Nuevo remito';
   S.sort = { k: 'numero', dir: -1 };
-  renderChips(); renderList(); show('#vList');
+  HA.novSeen(tab); renderChips(); renderList(); show('#vList');
 }
 document.querySelectorAll('.nv').forEach(b => b.addEventListener('click', () => guardLeave(() => openTab(b.dataset.tab))));
 async function guardLeave(fn) { if (S.pe && S.pe.dirty && !$('#vProd').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios del producto que no guardaste.', 'Salir sin guardar'))) return; if (S.ed && S.ed.dirty && !$('#vEdit').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar'))) return; fn(); }
@@ -547,7 +567,7 @@ function renderList(flash) {
   $('#empty').textContent = S.q || S.filter !== 'todas' ? 'Nada coincide con la búsqueda o el filtro.' : isCot ? 'Todavía no hay cotizaciones. Creá la primera con Ctrl+N.' : 'Todavía no hay remitos.';
   $('#tbody').innerHTML = docs.map(d => {
     const by = d.historica ? 'importada' : `${esc(d.updatedByName || d.createdByName)} · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>`;
-    const cls = `${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}`;
+    const cls = `${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''} ${HA.isNew(col, d) ? 'hx-new' : ''}`;
     const cli = `<td title="${esc(d.cliente && d.cliente.razon)}">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</td>`;
     if (isCot) return `<tr tabindex="0" data-id="${esc(d.id)}" class="${cls}"><td class="n">${qMark(d)}${esc(HL.cotLabel(d.numero))}</td>${cli}<td class="r">${esc(HL.money(total(d), d.moneda))}</td>
       <td><span class="pill ${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</span></td><td class="muted">${by}${d._pending ? ' · guardando…' : ''}</td><td class="muted">${esc(new Date(d.createdAt).toLocaleDateString('es-AR'))}</td></tr>`;
@@ -631,7 +651,7 @@ function renderEditorBar() {
   const { col, data: d, id } = S.ed, isCot = col === 'cotizaciones';
   $('#ebar').innerHTML = `<button class="btn acc" data-act="save" title="Ctrl+S">${ic.save}${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn sub2" data-act="pdf" title="Ctrl+P">${ic.pdf}PDF</button>
-    ${isCot && !d.deleted ? (id && jobOfQuote(id) ? `<button class="btn sub2" data-act="prod">${ic.prod}Ver producción</button>` : `<button class="btn sub2" data-act="prod" title="Pasa la cotización a Aceptada y crea el seguimiento">${ic.prod}Iniciar producción</button>`) : ''}
+    ${isCot && !d.deleted ? (d.tipo === 'servicio' ? (id && srvOfQuote(id) ? `<button class="btn sub2" data-act="prod">${ic.prod}Ver servicio</button>` : `<button class="btn sub2" data-act="prod" title="Pasa la cotización a Aceptada y crea el servicio">${ic.prod}Pasar a servicios</button>`) : id && jobOfQuote(id) ? `<button class="btn sub2" data-act="prod">${ic.prod}Ver producción</button>` : `<button class="btn sub2" data-act="prod" title="Pasa la cotización a Aceptada y crea el seguimiento">${ic.prod}Iniciar producción</button>`) : ''}
     ${isCot ? `<button class="btn sub2" data-act="rem">${ic.rem}Generar remito</button><button class="btn sub2" data-act="dup" ${id ? '' : 'disabled'}>${ic.dup}Duplicar</button>` : ''}
     ${isCot && id ? `<button class="btn sub2" data-act="chat" title="Comentar esta cotización en el chat del equipo">${ic.chat}Chat</button>` : ''}
     <button class="btn sub2" data-act="hist" ${id ? '' : 'disabled'}>${ic.hist}Historial</button>
@@ -663,6 +683,7 @@ function renderEditor() {
     </div>
     <div class="card" style="margin-top:14px"><h2>Detalle de servicios</h2><div id="items"></div>
       <div class="totwrap"><div class="tots" id="tots"></div></div></div>
+    <div class="card" style="margin-top:14px"><h2>Uso interno: tipo de trabajo</h2><div id="qxBox"></div></div>
     <div class="card" style="margin-top:14px"><h2>Observaciones</h2><textarea data-p="obs" placeholder="Notas adicionales para esta cotización…" aria-label="Observaciones">${val('obs')}</textarea></div>`;
   } else {
     h += `<div class="grid"><div class="col">
@@ -677,7 +698,7 @@ function renderEditor() {
     </div></div>`;
   }
   $('#ed').innerHTML = h;
-  renderItems(); if (isCot) renderTotals(); renderLive();
+  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; renderEditorBar(); }); } renderLive();
 }
 function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones', box = $('#items'); if (!box) return;
@@ -797,7 +818,8 @@ async function act(a) {
   if (a === 'save') { await save(); return; }
   if (a === 'chat') { HT.quoteChat(Object.assign({}, ed.data, { id: ed.id, numero: ed.orig && ed.orig.numero || ed.data.numero })); return; }
   if (a === 'prod') {
-    const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
+    const sv = ed.id && ed.data.tipo === 'servicio' && srvOfQuote(ed.id); if (sv) { HA.openServicio(sv.id); return; }
+    const job = ed.id && ed.data.tipo !== 'servicio' && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
     if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } renderEditor(); return; }
     if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
     afterAccepted(); return;
@@ -844,7 +866,7 @@ const movDate = m => m.fecha ? HL.fmtDate(m.fecha) : (m.fechaTxt || new Date(m.a
 const movSort = (a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (b.at || 0) - (a.at || 0);
 
 function onProducts(ps) {
-  S.products = ps;
+  S.products = ps; HA.refresh('products');
   $('#prodList').innerHTML = ps.filter(p => p.activo !== false).map(p => `<option value="${esc(prodKey(p))}">${esc((p.equiv ? p.equiv + ' · ' : '') + 'stock ' + qtyFmt(p.stock))}</option>`).join('');
   refreshStockViews();
 }
@@ -894,11 +916,12 @@ function renderStock() {
   $('#sBody').innerHTML = rows.map(p => {
     const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'low' : '';
     return `<tr class="link" tabindex="0" data-pid="${esc(p.id)}"><td class="n" style="white-space:nowrap">${HT.prodThumb(p)}${esc(p.codigo)}</td><td title="${esc(p.nombre)}">${esc(p.nombre)}${p.equiv ? `<span class="muted"> · ${esc(p.equiv)}</span>` : ''}</td>
-      <td class="r">${esc(qtyFmt(p.comprasCant))}</td><td class="r">${esc(qtyFmt(p.ventasCant))}</td><td class="r ${cls}"><b>${esc(qtyFmt(st))}</b>${isLow(p) && st > 0 ? ' ⚠' : ''}</td>
+      <td class="r">${esc(qtyFmt(p.comprasCant))}</td><td class="r">${esc(qtyFmt(p.ventasCant))}</td><td class="r ${cls}"><b>${esc(qtyFmt(st))}</b>${isLow(p) && st > 0 ? ' ⚠' : ''}${HA.resHtml(p.id) ? '<br><small>' + HA.resHtml(p.id) + '</small>' : ''}</td>
       <td class="r">${esc(usd(p.costo))}</td><td class="r">${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</td></tr>`;
   }).join('');
   $('#sFoot').innerHTML = rows.length ? `<tr><td></td><td>TOTAL (${rows.length} productos)</td><td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.comprasCant), 0)))}</td><td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.ventasCant), 0)))}</td>
     <td class="r">${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</td><td></td><td class="r">${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</td></tr>` : '';
+  HA.bindRes($('#sBody'));
   $('#sEmpty').classList.toggle('hide', !!rows.length);
   $('#sEmpty').innerHTML = S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con "Producto nuevo" o importá tu planilla desde Ajustes.';
 }
@@ -1149,7 +1172,7 @@ function addStockItem(p, fx) {
 /* ---------- Producción (seguimiento de trabajos) ---------- */
 const ENTREGAS = ['Retira en planta', 'Transporte propio', 'Expreso / transporte', 'Envío'];
 const jobAgo = j => HL.ago(j.updatedAt);
-function onJobs(js) { S.jobs = js; if (!$('#vTrab').classList.contains('hide')) renderJobs(); HT.jobsChanged(); if (S.ed && S.ed.col === 'cotizaciones' && !$('#vEdit').classList.contains('hide') && !S.ed.dirty) renderEditorBar(); }
+function onJobs(js) { S.jobs = js; if (!$('#vTrab').classList.contains('hide')) renderJobs(); HT.jobsChanged(); HA.refresh('jobs'); if (S.ed && S.ed.col === 'cotizaciones' && !$('#vEdit').classList.contains('hide') && !S.ed.dirty) renderEditorBar(); }
 function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'produccion')); show('#vJob'); HT.jobDetail($('#jdBox'), id); }
 setInterval(() => { if (!$('#vTrab').classList.contains('hide')) renderJobs(); }, 60000);
 // Estado de la cotización antes del número: ✓ aceptada · — a la espera · ✕ rechazada
@@ -1179,6 +1202,9 @@ function initTaller() {
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
     openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); }),
     remitos: () => S.lists.remitos, iva: () => S.config.iva, clientes: () => S.clientes || [],
+    products: () => S.products || [], servicios: () => S.servicios || [], provs: () => [...new Set((S.movs || []).map(m => m.proveedor).filter(Boolean))], logo: 'icon-192.png',
+    openServicio: id => HA.openServicio(id), openTab: t => guardLeave(() => openTab(t)),
+    onNovedades: m => document.querySelectorAll('.nv[data-tab]').forEach(b => { const d = b.querySelector('.nvdot'); if (d) d.hidden = !(m[b.dataset.tab] > 0) || b.classList.contains('on'); }),
     openRemito: id => guardLeave(() => { S.tab = 'remitos'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'remitos')); openEditor('remitos', id); }),
     newDocFor: (col, c) => guardLeave(() => { S.tab = col; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === col)); const d = col === 'cotizaciones' ? blankQuote() : blankRemito(); fillCliente(d, c, col); openEditor(col, null, d); S.ed.dirty = true; }),
     quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: false,
@@ -1191,6 +1217,7 @@ HT.enableClientSuggest('#ed', c => {
   document.querySelectorAll('#ed [data-p^="cliente."]').forEach(i => { i.value = ed.data.cliente[i.dataset.p.slice(8)] || ''; });
   toast(c.id ? 'Datos del cliente cargados' : 'Datos tomados de una cotización anterior');
 });
+function srvOfQuote(id) { return (S.servicios || []).find(x => x.cotId === id && !x.deleted); }
 function jobOfQuote(id) { return S.jobs.find(j => j.cotId === id && !j.deleted); }
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase();
@@ -1210,7 +1237,7 @@ function renderJobs() {
       const sub = i.st === 'done' ? esc(e.byName || '') : i.st === 'curso' ? esc(i.sub.replace('termina ', '→ ').replace('hoy ', '')) : i.st === 'late' ? 'atrasada' : '';
       return `<td class="stg"><button class="sb ${i.st === 'done' ? 'done' : i.st} ${p.next && p.next.key === k && i.st === 'pend' ? 'next' : ''}" data-st="${esc(j.id)}|${k}" title="${esc(tip)}" aria-label="${esc(tip)}">${i.icon}</button>${sub ? `<span class="sw ${i.st === 'curso' ? 'y' : i.st === 'late' ? 'r' : ''}">${sub}</span>` : ''}${nn ? `<span class="sw">✎ ${nn}</span>` : ''}</td>`;
     }).join('');
-    return `<tr class="${p.finished ? 'fin' : ''}" data-jid="${esc(j.id)}"><td class="jname"><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b><small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small></td>${cells}
+    return `<tr class="${p.finished ? 'fin' : ''} ${HA.isNew('produccion', j) ? 'hx-new' : ''}" data-jid="${esc(j.id)}"><td class="jname"><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b><small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small>${j.fechaLimite || j.fechaEntrega ? `<small style="color:${!p.finished && j.fechaLimite && j.fechaLimite < HL.todayISO() ? '#e5484d' : 'inherit'}">${j.fechaLimite ? '⏰ límite ' + esc(HL.fmtDate(j.fechaLimite)) : ''}${j.fechaLimite && j.fechaEntrega ? ' · ' : ''}${j.fechaEntrega ? 'entrega ' + esc(HL.fmtDate(j.fechaEntrega)) : ''}${j.entregaAsig && j.entregaAsig.name ? ' · ' + esc(j.entregaAsig.name) : ''}</small>` : ''}</td>${cells}
       <td><div class="pbar ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div><small class="muted">${p.finished ? 'Terminado' : p.curso.length ? `<span style="color:${p.curso.some(c => c.late) ? '#e5534b' : '#c98f00'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`}</small></td>
       <td class="muted">${esc(j.updatedByName || '')} · <span data-ago="${Number(j.updatedAt) || 0}">${esc(jobAgo(j))}</span>${j._pending ? ' · guardando…' : ''}</td>
       <td style="white-space:nowrap"><button class="btn sub2" data-jd="${esc(j.id)}">Detalle</button> <button class="btn sub2" data-jed="${esc(j.id)}">Editar</button></td></tr>`;
@@ -1275,9 +1302,9 @@ function jobDialog(job, quote, after) {
 // Cotización aceptada: primero el seguimiento (si no tiene), después el remito
 async function afterAccepted() {
   const ed = S.ed; if (!ed || !ed.id) { offerRemito(); return; }
-  if (jobOfQuote(ed.id)) { offerRemito(); return; }
+  if (ed.data.tipo === 'servicio' ? srvOfQuote(ed.id) : jobOfQuote(ed.id)) { offerRemito(); return; }
   const q = Object.assign({}, ed.data, { id: ed.id, numero: (ed.orig && ed.orig.numero) || ed.data.numero });
-  try { const r = await HT.quoteAccepted(q); if (r) { S.lastJob = r.id; toast(`${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); renderEditorBar(); } }
+  try { const r = await HT.quoteAccepted(q); if (r) { if (!r.srv) S.lastJob = r.id; toast(r.srv ? `${HL.cotLabel(q.numero)} pasó a Servicios${r.numero ? ' como ' + HL.srvLabel(r.numero) : ''} · avisé al equipo` : `${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); renderEditorBar(); } }
   catch (e) { toast(errMsg(e)); }
   setTimeout(offerRemito, 600);
 }
@@ -1315,6 +1342,7 @@ function renderSettings() {
       : '<p>Importá tu planilla de control de stock (.xlsx con las hojas Stock, Lista de Precios, Compras y Ventas). Se carga una sola vez para empezar.</p>'}
       <div class="row2" style="margin-top:10px"><input type="file" id="xImp" accept=".xlsx,.xlsm,.xls" hidden><button class="btn ${S.products.length ? '' : 'acc'}" id="xBtn" ${S.products.length ? 'disabled' : ''}>Importar planilla de stock…</button><span class="hintline" id="xMsg"></span></div></div>
     ${window.ferroxDesktop && window.ferroxDesktop.getSettings ? '<div class="card" id="fileCard"><h2>Archivos en esta computadora</h2><p>Cargando…</p></div>' : ''}
+    <div class="card"><h2>Mis avisos y chat</h2><div id="prefBox"></div></div>
     <div class="card"><h2>Mi cuenta</h2><p>Sesión iniciada como <b>${esc(S.me.name)}</b>${demo ? ' (simulación)' : ''}.</p>
       ${demo ? '<button class="btn" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="f3"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label><label>&nbsp;<button class="btn" id="pBtn">Cambiar contraseña</button></label></div>`}
       <div class="err" id="pErr"></div><button class="btn dang" id="sOut">Cerrar sesión</button></div>`;
@@ -1328,6 +1356,7 @@ function renderSettings() {
     if ((used('cotizaciones', nc) || used('remitos', nr)) && !(await confirmBox('Número ya usado', 'Hay documentos con ese número o mayor: podrían quedar números repetidos.', 'Guardar igual'))) return;
     try { await S.store.saveConfig({ nextCot: nc, nextRem: nr, iva, emisor: $('#sEmi').value, pieCot: $('#sPie').value }); S.setDirty = false; $('#sOk').textContent = 'Guardado para los 3 usuarios.'; } catch (e) { toast(errMsg(e)); }
   };
+  HA.prefsMount($('#prefBox'));
   $('#sOut').onclick = () => S.store.logout();
   $('#xBtn').onclick = () => $('#xImp').click();
   $('#xImp').onchange = async e => {
@@ -1392,6 +1421,8 @@ addEventListener('keydown', e => {
   if (ctrl && k === 'p') { e.preventDefault(); if (S.ed) act('pdf'); return; }
   if (ctrl && k === 'n') { e.preventDefault(); if (STOCK_TABS[S.tab]) { newProductDialog(S.tab === 'compras'); return; } if (S.tab === 'produccion') { jobDialog(null); return; } guardLeave(() => openEditor(S.tab === 'ajustes' ? 'cotizaciones' : S.tab, null)); return; }
   if (ctrl && k === 'f') { const q = { '#vList': '#q', '#vTrab': '#jq', '#vStock': '#sq', '#vPrecios': '#lpq', '#vCompras': '#cq', '#vVentas': '#vq' }; const v = Object.keys(q).find(x => !$(x).classList.contains('hide')); if (v) { e.preventDefault(); $(q[v]).focus(); $(q[v]).select(); } return; }
+  if (e.altKey && !e.ctrlKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); guardLeave(() => openTab('calendario')); return; }
+  if (e.altKey && !e.ctrlKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); guardLeave(() => openTab('servicios')); return; }
   if (e.altKey && !e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); guardLeave(() => openTab('clientes')); return; }
   if (e.altKey && !e.ctrlKey && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); guardLeave(() => openTab('chat')); return; }
   if (e.altKey && ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].includes(e.key)) { e.preventDefault(); guardLeave(() => openTab(['media', 'cotizaciones', 'remitos', 'produccion', 'stock', 'precios', 'compras', 'ventas', 'chapas', 'ajustes'][+e.key])); }
