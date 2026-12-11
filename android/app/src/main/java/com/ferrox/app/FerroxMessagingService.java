@@ -5,6 +5,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.os.Build;
@@ -26,7 +27,7 @@ public class FerroxMessagingService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Chat y avisos del equipo", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Chat, calendario y avisos del equipo", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Mensajes del chat, cotizaciones aceptadas y avisos de producción");
         ch.enableVibration(true);
         ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
@@ -46,11 +47,13 @@ public class FerroxMessagingService extends FirebaseMessagingService {
         if (title == null && msg.getNotification() != null) { title = msg.getNotification().getTitle(); body = msg.getNotification().getBody(); }
         if (title == null) title = "Ferrox";
         ensureChannel(this);
-        Intent open = new Intent(this, MainActivity.class).putExtra("chat", true)
+        String tab = d.get("tab") != null ? d.get("tab") : "chat";
+        Intent open = new Intent(this, MainActivity.class).putExtra("tab", tab).putExtra("hilo", d.get("hilo") != null ? d.get("hilo") : "")
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = PendingIntent.getActivity(this, (int) (System.currentTimeMillis() & 0xffff), open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setSmallIcon(R.drawable.ic_stat_ferrox)
+                .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -61,6 +64,7 @@ public class FerroxMessagingService extends FirebaseMessagingService {
                 .setContentIntent(pi);
         try {
             String id = d.get("chatId");
+            if (id == null) id = d.get("key");
             NotificationManagerCompat.from(this).notify(id != null ? id.hashCode() : GROUP_ID, b.build());
         } catch (SecurityException e) { /* sin permiso de notificaciones */ }
     }
