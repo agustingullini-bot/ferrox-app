@@ -32,7 +32,7 @@ h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 .top img{width:30px;height:31px;background:#fff;border-radius:6px;padding:2px}
 .top b{font:700 22px/1 "Barlow Condensed";letter-spacing:.02em}.top b i{color:var(--red);font-style:normal}
 .top .sp{flex:1}
-.cbtn{position:relative;margin-left:0}.cbtn .hx-bdg{position:absolute;top:2px;right:0}.drw-p .hx-bdg{margin-left:auto}
+#nav button{position:relative}#nav .nvdot{position:absolute;top:6px;left:calc(50% + 6px)}.drw-p .nvdot{margin-left:auto}.cbtn{position:relative;margin-left:0}.cbtn .hx-bdg{position:absolute;top:2px;right:0}.drw-p .hx-bdg{margin-left:auto}
 .mb{width:44px;height:44px;margin-left:-8px;border:0;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;border-radius:8px}.mb svg{width:26px;height:26px}.mb:hover{background:#ffffff14}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px #3fbf7f33}.dot.off{background:var(--warn);box-shadow:0 0 0 3px #e7a93a33}
 .who{font-size:14px;color:var(--mute)}
@@ -256,6 +256,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 
 <section id="vCompras" class="hide"><main>
   <div class="subnav" data-subnav></div>
+  <div id="pedBox"></div>
   <div class="sec" style="margin-bottom:14px"><h2>REGISTRAR COMPRA</h2><form class="bd" id="fCompra" autocomplete="off">
     <label>Producto *<input id="cProd" list="prodList" placeholder="Código o nombre"></label><div class="hintl" id="cHint"></div>
     <div class="g2 keep"><label>Fecha<input type="date" id="cFec"></label><label>Cantidad *<input id="cCant" inputmode="decimal"></label></div>
@@ -299,6 +300,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <section id="vChapas" class="hide"><main><div class="subnav" data-subnav></div><div id="chBox"></div></main></section>
 <section id="vJobD" class="hide"><main><div id="jdBox"></div></main></section>
 <section id="vClientes" class="hide"><main style="padding-bottom:110px"><div id="clBox"></div></main></section>
+<section id="vCal" class="hide"><main style="padding-bottom:110px"><div id="calBox"></div></main></section>
+<section id="vServ" class="hide"><main style="padding-bottom:110px"><h1 style="margin:4px 0 10px;font-size:22px">Servicios técnicos</h1><div id="svBox"></div></main></section>
 <section id="vChat" class="hide"><main style="padding-top:8px;padding-bottom:0"><div id="ctBox" style="--hx-chat-h:calc(100dvh - 64px - 96px)"></div></main></section>
 <section id="vMedia" class="hide"><main style="padding-bottom:110px"><div id="mdBox"></div></main></section>
 <style>.pc .nm b .hx-pt{width:30px;height:30px;margin-right:6px}</style>
@@ -306,24 +309,26 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <section id="vSet" class="hide"><main><div class="set" id="set"></div></main></section>
 
 <nav class="nav hide" id="nav">
-  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Cotizaciones</button>
-  <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Remitos</button>
-  <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg>Producción</button>
-  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>Stock</button>
-  <button data-menu><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú</button>
+  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Cotizaciones<span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario<span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg>Producción<span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>Stock<span class="hx-dot nvdot" hidden></span></button>
+  <button data-menu><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menú<span class="hx-dot nvdot" hidden></span></button>
 </nav>
 <div id="drawer" class="drw hide"><div class="drw-s" data-close></div><nav class="drw-p" aria-label="Menú principal">
   <div class="drw-h"><img id="drwImg" alt=""><div><b>FERRO<i>X</i></b><small id="drwWho"></small></div><button class="drw-x" data-close aria-label="Cerrar menú">✕</button></div>
   <small class="drw-g">DOCUMENTOS</small>
-  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Cotizaciones</span></button>
-  <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Remitos</span></button>
-  <button data-tab="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span>Clientes</span></button>
+  <button data-tab="cotizaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><span>Cotizaciones</span><span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="remitos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Remitos</span><span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span>Clientes</span><span class="hx-dot nvdot" hidden></span></button>
   <small class="drw-g">TALLER</small>
-  <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span>Producción</span></button>
+  <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span>Producción</span><span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendario</span><span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="servicios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Servicios técnicos</span><span class="hx-dot nvdot" hidden></span></button>
   <small class="drw-g">STOCK</small>
   <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg><span>Stock</span></button>
   <button data-tab="precios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Lista de precios</span></button>
-  <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h2l2.4 11h10L21 7H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M14 8v5M11.5 10.5h5"/></svg><span>Compras</span></button>
+  <button data-tab="compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h2l2.4 11h10L21 7H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/><path d="M14 8v5M11.5 10.5h5"/></svg><span>Compras</span><span class="hx-dot nvdot" hidden></span></button>
   <button data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 15l4-4 3 3 6-6"/><path d="M15 8h5v5"/></svg><span>Ventas</span></button>
   <button data-tab="chapas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span>Stock de chapa</span></button>
   <small class="drw-g">EQUIPO</small>
@@ -357,6 +362,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <script src="store.js"></script>
 <script src="pdf.js"></script>
 <script src="taller.js"></script>
+<script src="agenda.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -384,8 +390,8 @@ function confirmBox(title, text, okLabel, danger) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
-  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes'].includes(view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes', '#vCal', '#vServ', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  $('#nav').classList.toggle('hide', !['#vList', '#vSet', '#vJobs', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vChapas', '#vJobD', '#vMedia', '#vChat', '#vClientes', '#vCal', '#vServ'].includes(view));
   $('#menuBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot'); $('#chatBtn').classList.toggle('hide', view === '#vLogin' || view === '#boot' || view === '#vChat'); closeMenu();
   scrollTo(0, 0);
 }
@@ -412,7 +418,7 @@ async function boot() {
   S.store.onAuth(me => {
     S.unsubs.forEach(u => u && u()); S.unsubs = [];
     S.me = me; $('#whoName').textContent = me ? me.name : '';
-    if (!me) { S.ed = null; S.pe = null; HT.chatReset(); show('#vLogin'); return; }
+    if (!me) { S.ed = null; S.pe = null; HT.chatReset(); HA.reset(); show('#vLogin'); return; }
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
     S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
@@ -422,8 +428,14 @@ async function boot() {
     S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
+    HA.reset(); let usersOnce = false;
+    S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); }, e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
+    S.unsubs.push(S.store.watchUsers(l => { HA.set('users', l); if (!usersOnce) { usersOnce = true; HA.ensureMe(); } }, e => toast(errMsg(e))));
     try { if (window.FerroxAndroid && window.FerroxAndroid.requestPushToken) window.FerroxAndroid.requestPushToken(); } catch (e) {}
     $('#drwWho').textContent = me.name;
+    if (S.openAfterLogin) { const o = S.openAfterLogin; S.openAfterLogin = null; openTab(o.tab || 'chat'); if ((o.tab || 'chat') === 'chat' && o.hilo) setTimeout(() => HT.openHilo(o.hilo), 60); } else
     if (S.openChatAfterLogin || /[?&#]chat\b/.test(location.search + location.hash)) { S.openChatAfterLogin = false; openTab('chat'); } else
     openTab(S.tab === 'ajustes' ? 'cotizaciones' : S.tab);
   });
@@ -471,16 +483,19 @@ async function guardLeave(fn) {
 }
 function openTab(tab) {
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);
+  if (tab === 'compras') { HA.novSeen('compras'); HA.pedMount($('#pedBox')); }
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
   if (tab === 'chapas') { fillSubnav('chapas'); HT.chapasMount($('#chBox')); show('#vChapas'); return; }
   if (tab === 'media') { HT.mediaMount($('#mdBox')); show('#vMedia'); return; }
   if (tab === 'chat') { show('#vChat'); fitChat(); HT.chatMount($('#ctBox')); return; }
-  if (tab === 'clientes') { show('#vClientes'); HT.clientesMount($('#clBox')); return; }
+  if (tab === 'clientes') { HA.novSeen('clientes'); show('#vClientes'); HT.clientesMount($('#clBox')); return; }
+  if (tab === 'calendario') { HA.novSeen('calendario'); show('#vCal'); HA.calMount($('#calBox')); return; }
+  if (tab === 'servicios') { HA.novSeen('servicios'); show('#vServ'); HA.srvMount($('#svBox')); return; }
   if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
-  if (tab === 'produccion') { renderJobs(); show('#vJobs'); return; }
+  if (tab === 'produccion') { HA.novSeen('produccion'); renderJobs(); show('#vJobs'); return; }
   $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito';
-  renderChips(); renderList(); show('#vList');
+  HA.novSeen(tab); renderChips(); renderList(); show('#vList');
 }
 $('#nav').addEventListener('click', e => { if (e.target.closest('[data-menu]')) { openMenu(); return; } const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
 function renderChips() {
@@ -504,7 +519,7 @@ function renderList(flash) {
     const right = isCot ? `<span class="tot">${esc(HL.money(d.historica ? HL.num(d.totalHist) : HL.quoteTotals(d, S.config.iva).total, d.moneda))}</span>` : `<span class="tot">${esc(HL.fmtDate(d.fecha))}</span>`;
     if (d.historica) by = `importada · ${esc(new Date(d.createdAt).toLocaleDateString('es-AR'))}`;
     const st = isCot ? `<span class="st"><b class="${esc(d.estado || 'Pendiente')}">${esc(d.estado || 'Pendiente')}</b></span>` : `<span class="st">${esc(d.cotRef || '')}</span>`;
-    return `<button class="item ${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''}" data-id="${esc(d.id)}">
+    return `<button class="item ${flash && flash.has(d.id) ? 'flash' : ''} ${d.deleted ? 'del' : ''} ${HA.isNew(col, d) ? 'hx-new' : ''}" data-id="${esc(d.id)}">
       <span class="num">${isCot ? qMark(d) : ''}${esc(isCot ? HL.cotLabel(d.numero) : HL.remLabel(d.numero))}</span>
       <span class="cl">${esc((d.cliente && d.cliente.razon) || '(sin cliente)')}</span>${right}
       <span class="meta">${by}${d.historica ? '' : ` · <span data-ago="${Number(d.updatedAt) || 0}">${esc(HL.ago(d.updatedAt))}</span>`}${d._pending ? ' · guardando…' : ''}</span>${st}
@@ -593,6 +608,7 @@ function renderEditor() {
       <div class="g2">${inp('Dirección', 'cliente.direccion')}${inp('Localidad', 'cliente.localidad')}</div></div></div>
     <div class="sec"><h2>DETALLE DE SERVICIOS</h2><div class="bd" id="items"></div></div>
     <div class="sec"><div class="bd tots" id="tots"></div></div>
+    <div class="sec"><h2>USO INTERNO: TIPO DE TRABAJO</h2><div class="bd" id="qxBox"></div></div>
     <div class="sec"><h2>CONDICIONES</h2><div class="bd">
       <div class="g2">${inp('Forma de pago', 'cond.pago', 'placeholder="Ej: 50% seña / 50% entrega"')}${inp('Seña requerida', 'cond.sena')}</div>
       <div class="g2">${inp('Plazo estimado', 'cond.plazo')}${inp('Lugar de entrega', 'cond.lugar')}</div>
@@ -613,12 +629,12 @@ function renderEditor() {
     ${isCot ? '<button class="btn ghost" data-act="dup">Duplicar</button>' : ''}
     ${d.deleted ? '<button class="btn ghost" data-act="restore">Restaurar</button>' : '<button class="btn dang" data-act="del">Eliminar</button>'}</div>`;
   $('#ed').innerHTML = h;
-  renderItems(); if (isCot) renderTotals(); renderLive();
+  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; }); } renderLive();
   $('#edBar').innerHTML = `<button class="btn ghost sm" data-act="back" aria-label="Volver">←</button>
     <button class="btn" data-act="save">${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn ghost" data-act="pdf">PDF</button>
     ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}
-    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}
+    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${d.tipo === 'servicio' ? (id && srvOfQuote(id) ? 'Ver serv.' : 'Servicio') : id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}
     ${isCot && id ? '<button class="btn ghost" data-act="chat" aria-label="Comentar en el chat">Chat</button>' : ''}`;
 }
 function renderItems() {
@@ -698,8 +714,8 @@ $('#edBar').addEventListener('click', e => { const a = e.target.closest('[data-a
 // Cotización aceptada: primero el seguimiento (si no tiene), después ofrecer el remito
 async function afterAccepted(q) {
   const go = () => setTimeout(offerRemito, 600);
-  if (jobOfQuote(q.id)) { go(); return; }
-  try { const r = await HT.quoteAccepted(q); if (r) { toast(`${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); if (S.ed && S.ed.id === q.id && !$('#vEdit').classList.contains('hide')) renderEditor(); } }
+  if (q.tipo === 'servicio' ? srvOfQuote(q.id) : jobOfQuote(q.id)) { go(); return; }
+  try { const r = await HT.quoteAccepted(q); if (r) { toast(r.srv ? `${HL.cotLabel(q.numero)} pasó a Servicios${r.numero ? ' como ' + HL.srvLabel(r.numero) : ''} · avisé al equipo` : `${HL.cotLabel(q.numero)} pasó a producción · avisé al equipo`); if (S.ed && S.ed.id === q.id && !$('#vEdit').classList.contains('hide')) renderEditor(); } }
   catch (e) { toast(errMsg(e)); }
   go();
 }
@@ -746,7 +762,8 @@ async function act(a) {
   if (a === 'save') { await save(); return; }
   if (a === 'chat') { HT.quoteChat(Object.assign({}, ed.data, { id: ed.id, numero: (ed.orig && ed.orig.numero) || ed.data.numero })); return; }
   if (a === 'prod') {
-    const job = ed.id && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
+    const sv = ed.id && ed.data.tipo === 'servicio' && srvOfQuote(ed.id); if (sv) { HA.openServicio(sv.id); return; }
+    const job = ed.id && ed.data.tipo !== 'servicio' && jobOfQuote(ed.id); if (job) { openJobDetail(job.id); return; }
     if ((ed.data.estado || 'Pendiente') !== 'Aceptada') { const prev = ed.data.estado; ed.data.estado = 'Aceptada'; ed.dirty = true; if (!(await save(ed.id ? 'Aceptó e inició producción' : undefined))) { ed.data.estado = prev; return; } if (S.ed && S.ed.id) renderEditor(); return; }
     if (!ed.id || ed.dirty) { if (!(await save())) return; await new Promise(r => setTimeout(r, 400)); }
     afterAccepted(Object.assign(clone(S.ed.data), { id: S.ed.id, numero: S.ed.orig && S.ed.orig.numero })); return;
@@ -815,7 +832,8 @@ function renderSettings() {
     <div class="sec"><h2>MI CUENTA</h2><div class="bd"><p>Ingresaste como <b>${esc(S.me.name)}</b>${demo ? ' (demo)' : ''}.</p>
       ${demo ? '<button class="btn ghost" id="sReset">Restablecer datos de ejemplo</button>' : `<div class="g2"><label>Contraseña actual<input id="pOld" type="password" autocomplete="current-password"></label><label>Nueva contraseña<input id="pNew" type="password" autocomplete="new-password" minlength="8"></label></div><button class="btn ghost" id="pBtn">Cambiar contraseña</button>`}
       <div class="err" id="pErr"></div>
-      <button class="btn dang" id="sOut">Cerrar sesión</button></div></div>`;
+      <button class="btn dang" id="sOut">Cerrar sesión</button></div></div>
+    <div class="sec"><h2>MIS AVISOS Y CHAT</h2><div class="bd" id="prefBox"></div></div>`;
   $('#set').oninput = () => { S.setDirty = true; };
   $('#sSave').onclick = async () => {
     const nc = parseInt($('#sCot').value, 10), nr = parseInt($('#sRem').value, 10), iva = HL.num($('#sIva').value);
@@ -826,6 +844,7 @@ function renderSettings() {
     try { await S.store.saveConfig({ nextCot: nc, nextRem: nr, iva, emisor: $('#sEmi').value, pieCot: $('#sPie').value }); S.setDirty = false; $('#sOk').textContent = 'Ajustes guardados para los 3 usuarios.'; }
     catch (e) { toast(errMsg(e)); }
   };
+  HA.prefsMount($('#prefBox'));
   $('#sOut').onclick = () => S.store.logout();
   $('#xBtn').onclick = () => $('#xImp').click();
   $('#xImp').onchange = async e => {
@@ -856,8 +875,9 @@ function renderSettings() {
 // Botón atrás de Android (lo llama el instalador): cierra ventana, sale del editor, vuelve a Cotizaciones
 /* ---------- Producción (seguimiento de trabajos) ---------- */
 const ENTREGAS = ['Retira en planta', 'Transporte propio', 'Expreso / transporte', 'Envío'];
+const srvOfQuote = id => (S.servicios || []).find(x => x.cotId === id && !x.deleted);
 const jobOfQuote = id => S.jobs.find(j => j.cotId === id && !j.deleted);
-function onJobs(js) { S.jobs = js; if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); HT.jobsChanged(); const pb = $('#edBar [data-act=prod]'); if (pb && S.ed && S.ed.id) pb.textContent = jobOfQuote(S.ed.id) ? 'Ver prod.' : 'Producción'; }
+function onJobs(js) { S.jobs = js; setTimeout(() => HA.refresh('jobs'), 0); if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); HT.jobsChanged(); const pb = $('#edBar [data-act=prod]'); if (pb && S.ed && S.ed.id) pb.textContent = jobOfQuote(S.ed.id) ? 'Ver prod.' : 'Producción'; }
 function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); markNav('produccion'); show('#vJobD'); HT.jobDetail($('#jdBox'), id); scrollTo(0, 0); }
 setInterval(() => { if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }, 60000);
 function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}">–</span>`; }
@@ -894,6 +914,13 @@ function initTaller() {
     jobBack: () => openTab('produccion'), editJob: j => jobDialog(j),
     openQuote: id => guardLeave(() => { S.tab = 'cotizaciones'; markNav('cotizaciones'); openEditor('cotizaciones', id); }),
     remitos: () => S.lists.remitos, iva: () => S.config.iva, clientes: () => S.clientes || [], onClienteOpen: () => scrollTo(0, 0),
+    products: () => S.products || [], servicios: () => S.servicios || [], provs: () => [...new Set((S.movs || []).map(m => m.proveedor).filter(Boolean))], logo: 'icon-192.png',
+    openServicio: id => HA.openServicio(id), openTab: t => guardLeave(() => openTab(t)),
+    onNovedades: m => {
+      const drawerSecs = ['remitos', 'clientes', 'servicios', 'compras'];
+      document.querySelectorAll('#nav [data-tab], #drawer [data-tab]').forEach(b => { const d = b.querySelector('.nvdot'); if (d) d.hidden = !(m[b.dataset.tab] > 0) || b.classList.contains('on'); });
+      const md = document.querySelector('#nav [data-menu] .nvdot'); if (md) md.hidden = !drawerSecs.some(k => m[k] > 0);
+    },
     openRemito: id => guardLeave(() => { S.tab = 'remitos'; markNav('remitos'); openEditor('remitos', id); }),
     newDocFor: (col, c) => guardLeave(() => { S.tab = col; markNav(col); const d = col === 'cotizaciones' ? blankQuote() : blankRemito(); fillCliente(d, c, col); openEditor(col, null, d); S.ed.dirty = true; }),
     quotes: () => S.lists.cotizaciones, openJob: id => guardLeave(() => openJobDetail(id)), openChat: () => guardLeave(() => openTab('chat')), mobile: true,
@@ -902,6 +929,8 @@ function initTaller() {
   // Avisos push en la app de Android: el celular pasa su token y lo guardamos para que le lleguen los mensajes
   window.onFerroxPushToken = t => { if (S.me && t) S.store.registerPush(t, 'android').catch(() => {}); };
   window.ferroxOpenChat = () => { if (S.me) guardLeave(() => openTab('chat')); else S.openChatAfterLogin = true; };
+  // Desde una notificación del celular: abre el chat de esa cotización, el calendario, etc.
+  window.ferroxOpen = (tab, hilo) => { if (!S.me) { S.openAfterLogin = { tab, hilo }; return; } guardLeave(() => { openTab(tab || 'chat'); if ((tab || 'chat') === 'chat' && hilo) setTimeout(() => HT.openHilo(hilo), 60); }); };
 }
 function renderJobs() {
   const f = S.jFilter || 'curso', q = String($('#jq').value || '').trim().toLowerCase(), live = S.jobs.filter(j => !j.deleted);
@@ -916,8 +945,8 @@ function renderJobs() {
     const st = HL.STAGES.filter(([k]) => j.etapas[k] && j.etapas[k].on).map(([k, l]) => { const e = j.etapas[k], i = HT.stageInfo(e), nn = HL.stageNotes(e).length;
       const sub = i.st === 'done' ? `${esc(e.byName || '')}<br>${e.at ? esc(new Date(e.at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : ''}` : i.st === 'pend' ? '' : esc(i.sub);
       return `<button class="sr ${i.st} ${p.next && p.next.key === k && i.st === 'pend' ? 'next' : ''}" data-st="${esc(j.id)}|${k}"><i class="bx ${i.st}">${i.icon}</i><span>${esc(l)}${nn ? ` <small style="display:inline">✎ ${nn}</small>` : ''}</span>${sub ? `<small class="${i.st === 'curso' ? 'y' : i.st === 'late' ? 'r' : ''}">${sub}</small>` : ''}</button>`; }).join('');
-    return `<div class="job ${p.finished ? 'fin' : ''}"><div class="jh"><div><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b>
-      <small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small></div><button class="ed2" data-jd="${esc(j.id)}">Detalle</button></div>
+    return `<div class="job ${p.finished ? 'fin' : ''} ${HA.isNew('produccion', j) ? 'hx-new' : ''}"><div class="jh"><div><b>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</b>
+      <small>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}${j.nota ? ' · ' + esc(j.nota) : ''}</small>${j.fechaLimite || j.fechaEntrega ? `<small style="color:${!p.finished && j.fechaLimite && j.fechaLimite < HL.todayISO() ? '#ff6b62' : 'inherit'}">${j.fechaLimite ? '⏰ límite ' + esc(HL.fmtDate(j.fechaLimite)) : ''}${j.fechaLimite && j.fechaEntrega ? ' · ' : ''}${j.fechaEntrega ? 'entrega ' + esc(HL.fmtDate(j.fechaEntrega)) : ''}${j.entregaAsig && j.entregaAsig.name ? ' · ' + esc(j.entregaAsig.name) : ''}</small>` : ''}</div><button class="ed2" data-jd="${esc(j.id)}">Detalle</button></div>
       <div class="pb"><i style="width:${p.pct}%"></i></div><div class="pt">${p.finished ? 'Terminado' : p.curso.length ? `<span style="color:${p.curso.some(c => c.late) ? '#ff6b62' : '#e7a93a'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : `${p.done} de ${p.total} · sigue ${esc(p.next ? p.next.label : '')}`} · ${esc(j.updatedByName || '')} <span data-ago="${Number(j.updatedAt) || 0}">${esc(HL.ago(j.updatedAt))}</span>${j._pending ? ' · guardando…' : ''}</div>
       <div class="stl">${st}</div></div>`;
   }).join('');
@@ -984,7 +1013,7 @@ const isLow = p => HL.num(p.stockMin) > 0 && HL.num(p.stock) <= HL.num(p.stockMi
 const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 
 function onProducts(ps) {
-  S.products = ps;
+  S.products = ps; setTimeout(() => HA.refresh('products'), 0);
   $('#prodList').innerHTML = ps.filter(p => p.activo !== false).map(p => `<option value="${esc(prodKey(p))}">${esc((p.equiv ? p.equiv + ' · ' : '') + 'stock ' + qtyFmt(p.stock))}</option>`).join('');
   refreshStockViews();
 }
@@ -1036,9 +1065,10 @@ function renderStock() {
   $('#sList').innerHTML = rows.map(p => {
     const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'lowt' : '';
     return `<button class="pc ${st <= 0 ? 'zero' : ''}" data-pid="${esc(p.id)}"><span class="nm"><b>${HT.prodThumb(p)}<span class="cod">${esc(p.codigo)}</span>${esc(p.nombre)}</b><small>${esc(p.equiv || p.unidad || '')}</small></span>
-      <span class="sq ${cls}"><b>${esc(qtyFmt(st))}${isLow(p) && st > 0 ? ' ⚠' : ''}</b><small>en stock</small></span>
+      <span class="sq ${cls}"><b>${esc(qtyFmt(st))}${isLow(p) && st > 0 ? ' ⚠' : ''}</b><small>en stock</small>${HA.resHtml(p.id) ? '<small>' + HA.resHtml(p.id) + '</small>' : ''}</span>
       <span class="mt">Compras ${esc(qtyFmt(p.comprasCant))} · Ventas ${esc(qtyFmt(p.ventasCant))} · costo ${esc(usd(p.costo))} · valor ${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</span></button>`;
   }).join('') || `<div class="empty">${S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con “+ Producto” o importá tu planilla desde Ajustes.'}</div>`;
+  HA.bindRes($('#sList'));
   $('#sSum').innerHTML = rows.length ? `${rows.length} productos · <b>${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</b> unidades · <b>${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</b>` : '';
   $('#sSort').value = `${k}|${dir}`;
 }
@@ -1295,7 +1325,8 @@ window.ferroxBack = () => {
   if (S.pe && !$('#vProd').classList.contains('hide')) { guardLeave(prodBack); return true; }
   if (!$('#vChapas').classList.contains('hide') && HT.chapasBack()) return true;
   if (!$('#vJobD').classList.contains('hide')) { openTab('produccion'); return true; }
-  if (!$('#vChat').classList.contains('hide')) { openTab('cotizaciones'); return true; }
+  if (!$('#vChat').classList.contains('hide')) { if (HT.chatBack()) return true; openTab('cotizaciones'); return true; }
+  if (!$('#vServ').classList.contains('hide') && HA.srvBack()) { scrollTo(0, 0); return true; }
   if (!$('#vClientes').classList.contains('hide') && HT.clientesBack()) { scrollTo(0, 0); return true; }
   if (!S.me) return false;
   if (S.tab !== 'cotizaciones') { openTab('cotizaciones'); return true; }
