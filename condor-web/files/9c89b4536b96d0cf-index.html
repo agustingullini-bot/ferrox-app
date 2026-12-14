@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141a20">
+<title>Cóndor CAD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de taller, precisa y calma. IDEA: plano de taller — hoja técnica con rótulo, la pieza sobre fondo de mesa de corte.
+   PICTURE: el visor (3D / desarrollo / foto / dibujo) ocupa la mitad superior, siempre a la vista.
+   COLOUR: grafito acero para el visor, papel blanco para paneles, naranja corte #ff5a1f, azul plegado #2f80ff.
+   TYPE: Archivo (ancho 112 para títulos y cifras), cifras tabulares. LAYOUT: visor arriba + panel con pestañas + barra inferior; en pantallas anchas, visor izquierda y panel derecha. */
+:root{color-scheme:light dark;--bg:#f3f4f2;--card:#fff;--ink:#15191d;--mute:#5d6670;--line:#dfe2e5;--warn:#b45309;--view:#141a20;--cut:#ff5a1f;--bend:#2f80ff;--ok:#1f9d55}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1215;--card:#181c21;--ink:#e8ebee;--mute:#9aa4ae;--line:#2a3038;--warn:#f59e0b}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark;--bg:#0f1215;--card:#181c21;--ink:#e8ebee;--mute:#9aa4ae;--line:#2a3038;--warn:#f59e0b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-rows:auto minmax(0,46vh) minmax(0,1fr) auto;height:100vh;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:var(--view);color:#e8ebee;border-bottom:1px solid #000}
+.brand{font-stretch:112%;font-weight:800;font-size:20px;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+.brand svg{width:26px;height:26px}
+.docname{flex:1;font-size:13px;color:#9aa4ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #33404c;background:#1d252d;color:#e8ebee;font-weight:600;cursor:pointer}
+.hbtn.acc{background:var(--cut);border-color:var(--cut);color:#fff}
+@media(min-width:960px){.app{grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto minmax(0,1fr) auto}header{grid-column:1/3}.viewer{grid-row:2/4}.panel{grid-column:2;grid-row:2}nav{grid-column:2}}
+</style>
+<div class="app">
+<header>
+  <div class="brand"><svg viewBox="16 26 76 58" aria-hidden="true"><defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a3d"/><stop offset="1" stop-color="#ff4d12"/></linearGradient></defs>
+  <path d="M20 62 L39 45 L54 57 L69 45 L88 62" fill="none" stroke="url(#w)" stroke-width="7.5" stroke-linecap="butt" stroke-linejoin="round"/><path d="M20 62 L39 45 L54 57 L69 45 L88 62" fill="none" stroke="#141a20" stroke-opacity=".35" stroke-width="1.2" transform="translate(0 2.2)"/>
+  <path d="M54 37 L59 43.5 L54 50 L49 43.5 Z" fill="#e8ebee"/>
+  <path d="M54 64 V78" stroke="#2f80ff" stroke-width="2.2" stroke-dasharray="2.6 2.4" stroke-linecap="round"/>
+</svg>Cóndor</div>
+  <div class="docname" id="docname">Bandeja 200 × 100 · demo</div>
+  <button class="hbtn" id="btnNew">Nuevo</button><button class="hbtn acc" id="btnExport">Exportar</button>
+</header>
+
+<style>
+.viewer{position:relative;background:var(--view);overflow:hidden;touch-action:none}
+.viewer [hidden]{display:none!important}
+.viewer canvas,.viewer svg.v2d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chips{position:absolute;top:10px;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;gap:6px;flex-wrap:wrap;z-index:3;pointer-events:none}
+.chip{pointer-events:auto;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #33404c;background:rgba(20,26,32,.85);color:#cdd5dc;font-size:14px;font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:#e8ebee;color:#14191e;border-color:#e8ebee}
+.vtools{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;z-index:3;justify-content:flex-end;overflow-x:auto;scrollbar-width:none}.vtools .chip{flex:none}.vtools>:first-child{margin-left:auto}.viewer.light .chip[aria-pressed=true]{background:var(--cut);border-color:var(--cut);color:#fff}
+.vtools .chip{background:rgba(20,26,32,.9)}
+.vinfo{position:absolute;left:12px;bottom:58px;font-size:12px;z-index:2;color:#cdd5dc;font-size:13px;line-height:1.35;pointer-events:none;max-width:60%}
+.vinfo b{display:block;color:#fff;font-stretch:112%;font-size:16px;white-space:nowrap}.viewer.light .vinfo,.viewer.light .vinfo b{color:#1b232b}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(10,14,18,.72);z-index:5;color:#fff;text-align:center;padding:20px}
+.busy.on{display:grid}
+.bar{width:min(260px,70vw);height:6px;border-radius:3px;background:#2a333c;margin:12px auto 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--cut);transition:width .2s}
+</style>
+<section class="viewer" id="viewer" aria-label="Visor">
+  <canvas id="c3d"></canvas>
+  <svg class="v2d" id="v2d" hidden></svg>
+  <div class="chips" id="chips"></div>
+  <div class="vinfo" id="vinfo"></div>
+  <div class="vtools" id="vtools"></div>
+  <div class="foldsw" id="foldSw" role="group" aria-label="Estado de la pieza"><i></i><button data-fold="1">Plegado</button><button data-fold="0">Desplegado</button></div>
+  <div class="busy" id="busy"><div><div id="busyTxt">Procesando…</div><div class="bar"><i id="busyBar"></i></div></div></div>
+</section>
+
+<style>
+.panel{overflow-y:auto;padding:12px max(12px,env(safe-area-inset-right)) 24px max(12px,env(safe-area-inset-left));-webkit-overflow-scrolling:touch}
+.tab{display:none}.tab.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tab.anim .card{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}.tab.anim .card:nth-child(2){animation-delay:.05s}.tab.anim .card:nth-child(3){animation-delay:.1s}.tab.anim .card:nth-child(4){animation-delay:.15s}.tab.anim .card:nth-child(n+5){animation-delay:.2s}
+.chip,.btn,nav button{transition:transform .12s,background .2s,color .2s}.chip:active,.btn:active,nav button:active{transform:scale(.94)}
+nav button[aria-current=true] svg{animation:pop .3s}@keyframes pop{50%{transform:scale(1.2)}}
+.busy.on>div{animation:rise .3s both}.vinfo b{transition:opacity .2s}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-stretch:112%;font-size:17px;margin:0 0 10px;font-weight:750}
+.card p.note{margin:6px 0 0;color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+label.f input,label.f select{min-height:44px;font-size:16px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--bend);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px}
+.chk input{width:20px;height:20px;accent-color:var(--cut)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:650;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.cut{background:var(--cut);border-color:var(--cut);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.kv div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mute)}
+.kv b{display:block;font-size:18px;color:var(--ink);font-stretch:112%;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:4px}
+td{padding:4px;border-top:1px solid var(--line)}
+td input{width:100%;min-height:40px;font-size:16px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);text-align:right}
+td.num{text-align:right;white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:40px;padding:0 12px;border:0;background:transparent;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+details.fl{border-top:1px solid var(--line);padding:6px 0}
+details.fl summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;list-style:none;font-weight:600}
+details.fl summary::-webkit-details-marker{display:none}
+.pill{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--mute);font-weight:600}
+.pill.on{background:var(--bend);color:#fff}
+.warn{border-left:4px solid var(--warn);padding:6px 10px;margin:6px 0;font-size:14px;background:var(--bg);border-radius:0 8px 8px 0}
+.okmsg{color:var(--ok);font-size:14px;font-weight:600}
+.drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:14px;padding:18px;min-height:110px;cursor:pointer;color:var(--mute)}
+.drop strong{color:var(--ink);display:block;font-size:16px}
+.drop input{display:none}
+.sample{font-size:12px;color:var(--mute);margin:0 0 8px}
+.btn.big{min-height:64px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px}.btn.big svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8}
+.hole-del,.x-del{min-height:40px;min-width:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:62vh;overflow:auto}
+.lib button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.lib svg{width:100%;height:54px;stroke:var(--cut);fill:none;stroke-width:3;stroke-linejoin:round}.lib b{font-size:14px}.lib span{font-size:12px;color:var(--mute)}
+input:focus{caret-color:var(--cut)}
+.panel [data-show]{display:none}.panel[data-kind=perfil] [data-show~=perfil],.panel[data-kind=chapa] [data-show~=chapa],.panel[data-kind=caja] [data-show~=caja]{display:block}
+.seg button{flex:1}
+</style>
+<main class="panel" id="panel">
+
+<section class="tab on" id="tab-pieza">
+  <p class="sample" id="sampleNote">Pieza de ejemplo cargada. Cambiá cualquier cota y el modelo se recalcula.</p>
+  <div class="card">
+    <h2>Material y plegado</h2>
+    <div class="grid2">
+      <label class="f">Material<select id="mat"><option value="acero">Acero SAE 1010</option><option value="inox">Inoxidable 304</option><option value="aluminio">Aluminio 5052</option></select></label>
+      <label class="f">Espesor (mm)<input id="t" type="number" inputmode="decimal" step="0.1" min="0.3"></label>
+      <label class="f">Matriz V (mm)<select id="V"></select></label>
+      <label class="f">Radio interior (mm)<input id="ri" type="number" inputmode="decimal" step="0.1" min="0"></label>
+      <label class="f">Factor K<input id="K" type="number" inputmode="decimal" step="0.01" min="0.1" max="0.5"></label>
+      <div><label class="chk"><input type="checkbox" id="riAuto"> Radio según matriz</label><label class="chk"><input type="checkbox" id="kAuto"> K por DIN 6935</label></div>
+    </div>
+    <div class="kv" id="bendKv"></div>
+    <p class="note">Plegado al aire. Radio según matriz y fuerza son estimaciones: confirmalas con una probeta en tu plegadora.</p>
+  </div>
+  <div class="card">
+    <h2>Tipo de pieza</h2>
+    <span class="seg" id="kindSeg" style="width:100%;display:flex"><button data-kind="perfil">Perfil</button><button data-kind="caja">Caja (2 secciones)</button><button data-kind="chapa">Chapa con alas</button></span>
+    <p class="note">Perfil: U, L, Z, omega… de costado, con su largo. Caja: dos secciones (largo y ancho) y la app arma la pieza en 3D. Chapa: contorno libre con alas en cada lado.</p>
+    <button class="btn pri" id="btnLib" style="width:100%;margin-top:10px">Biblioteca de piezas</button>
+  </div>
+  <div class="card" data-show="perfil caja">
+    <h2 id="secXTitle">Perfil</h2>
+    <div class="grid2">
+      <label class="f">Largo de la pieza (mm)<input id="profL" type="number" inputmode="decimal" step="1" min="1"></label>
+      <label class="f">Las cotas son<select id="profDims"><option value="ext">Exteriores</option><option value="int">Interiores</option></select></label>
+    </div>
+    <div id="profTable" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-addtramo="prof">Agregar tramo</button><button class="btn" data-deltramo="prof">Quitar último</button></div>
+    <p class="note">Cada tramo se mide hasta el vértice virtual (cara exterior o interior de cada plegado, según elijas). El plegado es el giro al final del tramo: Arriba o Abajo, mirando el perfil de costado.</p>
+  </div>
+  <div class="card" data-show="caja">
+    <h2>Sección transversal (ancho)</h2>
+    <div id="profTable2"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" data-addtramo="prof2">Agregar tramo</button><button class="btn" data-deltramo="prof2">Quitar último</button></div>
+    <p class="note">Marcá en cada sección cuál tramo es la base (●). Los tramos a cada lado de la base se vuelven alas, con todos sus plegados.</p>
+  </div>
+  <div class="card" data-show="chapa">
+    <h2>Contorno de la base</h2>
+    <div class="grid3">
+      <label class="f">Ancho<input id="rw" type="number" inputmode="decimal" value="200"></label>
+      <label class="f">Largo<input id="rl" type="number" inputmode="decimal" value="100"></label>
+      <div style="display:flex;align-items:flex-end"><button class="btn" id="btnRect" style="width:100%">Rectángulo</button></div>
+    </div>
+    <div style="margin-top:10px" id="edgeTable"></div>
+    <p class="note">Las cotas en el contorno son exteriores (línea de molde). Un lado "libre" se ajusta solo para que el contorno cierre.</p>
+  </div>
+  <div class="card" data-show="chapa">
+    <h2>Alas y plegados</h2>
+    <div id="flangeList"></div>
+  </div>
+  <div class="card" data-show="chapa caja">
+    <h2>Desahogos</h2>
+    <div class="grid3">
+      <label class="f">De plegado<select id="relT"><option value="rect">Rectangular</option><option value="obround">Redondeado</option><option value="none">Sin desahogo</option></select></label>
+      <label class="f">Ancho (mm)<input id="relW" type="number" inputmode="decimal" step="0.1"></label>
+      <label class="f">Profundidad (mm)<input id="relO" type="number" inputmode="decimal" step="0.1"></label>
+      <label class="f">De esquina<select id="corT"><option value="circ">Circular</option><option value="rect">Cuadrado</option><option value="none">Sin desahogo</option></select></label>
+      <label class="f">Tamaño (mm)<input id="corS" type="number" inputmode="decimal" step="0.1"></label>
+      <div style="display:flex;align-items:flex-end"><button class="btn" id="btnRelAuto" style="width:100%">Automático</button></div>
+    </div>
+    <p class="note">El desahogo de plegado aparece cuando un ala no llega al borde (sangría). El de esquina, donde se juntan dos alas. Automático: ancho = espesor, profundidad = radio + espesor, esquina = radio + espesor.</p>
+  </div>
+  <div class="card">
+    <h2>Agujeros</h2>
+    <div id="holeTable"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="btnAddHole">Agregar agujero</button><button class="btn" id="btnAddRow">Agregar fila de agujeros</button></div>
+    <p class="note">Cotas en el desarrollo, desde la esquina inferior izquierda (X a lo ancho, Y a lo largo). Se ven en Desarrollo y salen en el DXF de corte.</p>
+  </div>
+  <div class="card">
+    <h2>Resultado</h2>
+    <div class="kv" id="resKv"></div>
+    <div id="warns"></div>
+    <div style="margin-top:10px" id="bendTable"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-foto">
+  <div class="card">
+    <h2>Pieza desde una foto</h2>
+    <div class="grid2"><button class="btn cut big" id="btnCam"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg>Cámara</button><button class="btn pri big" id="btnGal"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>Galería</button></div>
+    <input type="file" id="photoIn" accept="image/*" multiple hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+    <p class="note">Podés elegir varias fotos de la misma pieza (corte, planta, detalle).</p>
+    <div class="seg" id="aiMode" style="display:flex;margin-top:10px"><button data-ai="ia" aria-pressed="true">IA con internet</button><button data-ai="local" aria-pressed="false">Sin internet</button></div>
+    <p class="note" id="aiNote"></p>
+    <div class="row" style="margin-top:10px"><button class="btn" id="btnSample">Probar con un croquis de ejemplo</button></div>
+    <div id="gemBox" hidden style="margin-top:10px;border:1px solid var(--line,#2a323b);border-radius:10px;padding:10px 12px">
+      <div id="gemSet">
+        <b>Clave gratis de Gemini (Google)</b>
+        <ol class="note" style="margin:6px 0;padding-left:18px">
+          <li>Entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con tu cuenta de Google.</li>
+          <li>Tocá "Crear clave de API" (no pide tarjeta) y copiala.</li>
+          <li>Pegala acá y tocá Guardar. Queda guardada solo en este celular.</li>
+        </ol>
+        <div class="row" style="gap:8px"><input id="gemKey" type="password" autocomplete="off" placeholder="Pegá la clave (AIza…)" style="flex:1;min-width:0"><button class="btn pri" id="gemSave">Guardar</button></div>
+        <p class="note">En el nivel gratis, Google puede usar las fotos que mandás para mejorar sus productos. Para planos confidenciales usá "Sin internet".</p>
+      </div>
+      <div id="gemOk" hidden class="row" style="gap:8px;align-items:center"><span class="note" style="flex:1">Clave de Gemini guardada ✓</span><button class="btn" id="gemChange">Cambiar</button><button class="btn" id="gemDel">Borrar</button></div>
+      <p class="note" id="gemMsg"></p>
+    </div>
+    <a class="btn" id="lnkWeb" href="https://claude.ai/artifact/AfKHKksMuFBzbX595WRrMs" target="_blank" rel="noopener" hidden style="display:inline-flex;align-items:center;margin-top:6px">Abrir Cóndor en Claude para leer con IA</a>
+  </div>
+  <div class="card" id="photoRes" hidden>
+    <h2>Lo que entendió</h2>
+    <div id="photoMsg"></div>
+    <div id="photoTable" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:10px"><button class="btn cut" id="btnUsePhoto">Usar esta pieza</button><span class="seg" id="photoKind"><button data-pk="profile">Es un perfil</button><button data-pk="plate">Es un contorno</button></span></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-dibujar">
+  <div class="card">
+    <h2>Dibujar</h2>
+    <span class="seg" id="drawMode" style="display:flex;margin-bottom:8px"><button data-dm="perfil" aria-pressed="true">Perfil plegado (de costado)</button><button data-dm="contorno" aria-pressed="false">Contorno de la base</button></span>
+    <p class="note" style="margin-top:0">Tocá en el visor para poner cada vértice. En perfil, cada vértice es un plegado; en contorno, tocá el primer punto para cerrar. Arrastrá para mover la vista, pellizcá para zoom.</p>
+    <div class="row" style="margin-top:10px">
+      <label class="chk"><input type="checkbox" id="ortho" checked> Ortogonal</label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">Grilla<select id="gridStep"><option>1</option><option selected>5</option><option>10</option></select></label>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <label class="f">Largo (mm)<input id="segLen" type="number" inputmode="decimal" value="100"></label>
+      <label class="f">Ángulo (°)<input id="segAng" type="number" inputmode="decimal" value="0"></label>
+      <div style="display:flex;align-items:flex-end"><button class="btn" id="btnAddSeg" style="width:100%">Agregar lado</button></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="btnUndo">Deshacer</button><button class="btn" id="btnClear">Borrar</button><button class="btn cut" id="btnClose">Cerrar y usar</button></div>
+    <div id="drawMsg" class="note" style="margin-top:8px;color:var(--mute);font-size:14px"></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-importar">
+  <div class="card">
+    <h2>Abrir archivo CAD</h2>
+    <label class="drop"><input type="file" id="fileIn" accept=".step,.stp,.igs,.iges,.dxf,.dwg,.sldprt"><span><strong>Elegir archivo</strong>STEP · IGES · DXF · DWG · SLDPRT</span></label>
+    <div id="impMsg" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px" id="impActions"></div>
+    <p class="note">STEP e IGES se leen con OpenCascade y DWG con LibreDWG, dentro del celular. SLDPRT es un formato cerrado de SolidWorks sin lector libre: exportalo como STEP desde SolidWorks o eDrawings.</p>
+  </div>
+</section>
+
+<section class="tab" id="tab-exportar">
+  <div class="card">
+    <h2>Exportar</h2>
+    <div class="row"><button class="btn cut" id="btnShareDxf">Compartir DXF</button><button class="btn pri" id="btnDxf">Guardar DXF</button><button class="btn" id="btnCopyDxf">Copiar DXF</button></div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="marks" checked> Marcas de plegado en el corte (muescas en V de 1 mm en cada extremo de la línea de plegado)</label>
+    <p class="note">Capa CORTE: contorno con desahogos y marcas, listo para el láser. Capa PLEGADO: líneas de plegado con sentido, ángulo y radio.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" id="btnShareProj">Compartir proyecto</button><button class="btn" id="btnSave">Guardar proyecto</button><label class="btn" style="display:inline-flex;align-items:center">Abrir proyecto<input type="file" id="projIn" accept=".json,.condor" hidden></label></div>
+    <div id="expMsg" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Acerca de</h2>
+    <p class="note" style="margin-top:0">Cóndor v0.1 (demo) · Proyecto Cóndor de Nodo Sur Software. Funciona sin conexión una vez cargado. Cálculo de desarrollo con factor K: BA = θ·(r + K·e), BD = 2·OSSB − BA.</p>
+  </div>
+</section>
+</main>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav button{min-height:58px;border:0;background:transparent;font-size:12px;font-weight:650;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav button[aria-current=true]{color:var(--cut)}
+</style>
+<nav id="nav">
+  <button data-tab="pieza" aria-current="true"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4z M3 8v8l9 4 9-4V8"/></svg>Pieza</button>
+  <button data-tab="foto"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg>Foto</button>
+  <button data-tab="dibujar"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z M14 7l3 3"/></svg>Dibujar</button>
+  <button data-tab="importar"><svg viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M4 19h16"/></svg>Importar</button>
+  <button data-tab="exportar"><svg viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M4 19h16"/></svg>Exportar</button>
+</nav>
+</div>
+<style>
+.foldsw{position:absolute;left:50%;top:54px;transform:translateX(-50%);z-index:4;display:grid;grid-template-columns:1fr 1fr;background:rgba(20,26,32,.92);border:1px solid #33404c;border-radius:999px;padding:3px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.foldsw button{position:relative;z-index:1;min-height:38px;padding:0 16px;border:0;background:none;color:#cdd5dc;font-weight:700;font-size:14px;cursor:pointer;transition:color .25s}
+.foldsw i{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:var(--cut);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.foldsw.flat i{transform:translateX(100%)}.foldsw button[aria-pressed=true]{color:#fff}
+.foldsw[hidden]{display:none}
+.start{position:fixed;inset:0;z-index:20;background:rgba(10,14,18,.6);backdrop-filter:blur(6px);display:grid;align-items:end;justify-items:center;opacity:0;pointer-events:none;transition:opacity .25s}
+.start.on{opacity:1;pointer-events:auto}
+.sheet{width:min(560px,100%);background:var(--card);border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(40px);transition:transform .35s cubic-bezier(.2,.9,.2,1)}
+.start.on .sheet{transform:none}
+.sheet h2{font-stretch:112%;font-size:24px;line-height:1.1;margin:0 0 4px}.sheet p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--bg);cursor:pointer;min-height:118px;transition:transform .15s,border-color .2s}
+.opt:active{transform:scale(.96)}.opt:hover{border-color:var(--cut)}
+.opt svg{width:34px;height:34px;stroke:var(--cut);fill:none;stroke-width:1.8}
+.opt b{font-size:16px}.opt span{font-size:12.5px;color:var(--mute);line-height:1.3}
+.start.on .opt{animation:rise .4s both}.start.on .opt:nth-child(2){animation-delay:.05s}.start.on .opt:nth-child(3){animation-delay:.1s}.start.on .opt:nth-child(4){animation-delay:.15s}
+.sheet .skip{margin-top:12px;width:100%}
+</style>
+<div class="start" id="start" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-labelledby="stTitle">
+    <h2 id="stTitle">¿Cómo empezamos?</h2>
+    <p>Elegí de dónde sale la pieza. Después ajustás cotas, ves el desarrollo y exportás.</p>
+    <div class="opts">
+      <button class="opt" data-go="foto"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></svg><b>Foto del plano</b><span>Impreso o croquis a mano, con cotas</span></button>
+      <button class="opt" data-go="perfil"><svg viewBox="0 0 24 24"><path d="M2 17h5v-8h10v8h5"/></svg><b>Perfil por cotas</b><span>Sombrero, U, Z, L: tramo por tramo</span></button>
+      <button class="opt" data-go="dibujar"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z M14 7l3 3"/></svg><b>Dibujar</b><span>Marcá el contorno con el dedo</span></button>
+      <button class="opt" data-go="biblioteca"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><b>Biblioteca</b><span>Piezas listas con cotas, para modificar</span></button>
+      <button class="opt" data-go="importar"><svg viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M4 19h16"/></svg><b>Abrir archivo</b><span>STEP, IGES, DXF, DWG</span></button>
+    </div>
+    <button class="btn skip" data-go="close">Seguir con la pieza actual</button>
+  </div>
+</div>
+<div class="start" id="libSheet" aria-hidden="true"><div class="sheet" role="dialog" aria-labelledby="libTitle"><h2 id="libTitle">Biblioteca de piezas</h2><p>Piezas con sus cotas. Elegí una y cambiá lo que quieras.</p><div class="lib" id="libGrid"></div><button class="btn skip" data-lib="close">Cerrar</button></div></div>
+<script type="module" src="updater.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

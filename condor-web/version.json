@@ -1,0 +1,87 @@
+{
+ "version": "0.9.1797278495",
+ "minNative": "0.9",
+ "apkUrl": "https://github.com/agustingullini-bot/condor-cad/releases/latest",
+ "manifest": [
+  {
+   "file_name": "app.js",
+   "file_hash": "86be2fdc9655748a2eda9e04f3bdae7610d41844c0d1333a65aded0d9a37184b",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/86be2fdc9655748a-app.js"
+  },
+  {
+   "file_name": "core.js",
+   "file_hash": "2de70a1200161f6af871911d72e9f7448f4832290aa3784a06719e995c2d59e6",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/2de70a1200161f6a-core.js"
+  },
+  {
+   "file_name": "index.html",
+   "file_hash": "9c89b4536b96d0cf047697ee92d1ed7c479a9c8e131326679097f17665e74b10",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/9c89b4536b96d0cf-index.html"
+  },
+  {
+   "file_name": "updater.js",
+   "file_hash": "3ee6ed6d3cf296cf797e0c47973d73fd15a1edc14eb9b577478571e26e2c2bbe",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/3ee6ed6d3cf296cf-updater.js"
+  },
+  {
+   "file_name": "version.js",
+   "file_hash": "adbae7b0bcaef5658f28071bf759a4fc36c82ac6efd350914be3975bd148b223",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/adbae7b0bcaef565-version.js"
+  },
+  {
+   "file_name": "lib/three.module.min.js",
+   "file_hash": "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/3e690ac7d180b0aa-lib__three.module.min.js"
+  },
+  {
+   "file_name": "lib/dwg/dist/libredwg-web.js",
+   "file_hash": "e2fffebfad20af3b822fcf6887a4e47f3fcdaa726c8a1b5ca9dfe5a710755e2a",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/e2fffebfad20af3b-lib__dwg__dist__libredwg-web.js"
+  },
+  {
+   "file_name": "lib/dwg/wasm/libredwg-web.js",
+   "file_hash": "d8149b65fd46a9d453323efe4c8df31423f0cbfe0aa34c80518d369213396545",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/d8149b65fd46a9d4-lib__dwg__wasm__libredwg-web.js"
+  },
+  {
+   "file_name": "lib/dwg/wasm/libredwg-web.wasm",
+   "file_hash": "64317592ad0e319524a59192a66e782b5194fa84ba079a85dd9dbf0238d7d3f2",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/64317592ad0e3195-lib__dwg__wasm__libredwg-web.wasm"
+  },
+  {
+   "file_name": "lib/occt/occt-import-js.js",
+   "file_hash": "3fb44ce11d00611f9b3f3c5775d520ebab48930c1f08279b7b1316f05f0d3379",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/3fb44ce11d00611f-lib__occt__occt-import-js.js"
+  },
+  {
+   "file_name": "lib/occt/occt-import-js.wasm",
+   "file_hash": "33391fc9d94ea5c869a6718488bf0a9a464222bac9bdc764dfe1690cef281952",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/33391fc9d94ea5c8-lib__occt__occt-import-js.wasm"
+  },
+  {
+   "file_name": "lib/tess/eng-data.js",
+   "file_hash": "79a7b7880abdd2512b326db724a600dc15cfa7684a30e6ef0b65615bb9b51370",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/79a7b7880abdd251-lib__tess__eng-data.js"
+  },
+  {
+   "file_name": "lib/tess/tesseract-core-simd-lstm.wasm.js",
+   "file_hash": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/c58b46a4c796c0b8-lib__tess__tesseract-core-simd-lstm.wasm.js"
+  },
+  {
+   "file_name": "lib/tess/tesseract.min.js",
+   "file_hash": "000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/000c27d9cd0def65-lib__tess__tesseract.min.js"
+  },
+  {
+   "file_name": "lib/tess/worker-wrap.js",
+   "file_hash": "82b53e116ec58b72d5d0379e249814ab244e5db4b35de8cd4fa1e528d2491bf9",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/82b53e116ec58b72-lib__tess__worker-wrap.js"
+  },
+  {
+   "file_name": "lib/tess/worker.min.js",
+   "file_hash": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
+   "download_url": "https://agustingullini-bot.github.io/ferrox-app/condor-web/files/576b7df7e3393e13-lib__tess__worker.min.js"
+  }
+ ]
+}
