@@ -25,7 +25,7 @@
 .ha-grid .wd{background:var(--hc);text-align:center;font-size:12px;color:var(--hm);padding:6px 0;font-weight:700}
 .ha-day{background:var(--hc);min-height:96px;padding:4px 5px;cursor:pointer;display:flex;flex-direction:column;gap:2px;border:0;text-align:left;color:inherit;font:inherit;position:relative}
 .ha-day.out{opacity:.45}.ha-day:hover{background:var(--hf)}.ha-day.sel{box-shadow:inset 0 0 0 2px var(--ha)}
-.ha-day .n{font-size:13px;font-weight:700}.ha-day.hoy .n{background:var(--ha);color:#fff;border-radius:99px;padding:0 7px;align-self:flex-start}
+.ha-day .ha-n{font-size:13px;font-weight:700}.ha-day.hoy .ha-n{background:var(--ha);color:#fff;border-radius:99px;padding:0 7px;align-self:flex-start}
 .ha-pill{font-size:11px;line-height:1.25;border-radius:5px;padding:1px 5px;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ha-pill.done{opacity:.45;text-decoration:line-through}
 .ha-more{font-size:11px;color:var(--hm)}
@@ -34,7 +34,7 @@
 .ha-it{display:grid;grid-template-columns:6px 64px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--hl);background:var(--hc);border-radius:10px;padding:8px 12px 8px 0;cursor:pointer;color:inherit;font:inherit;text-align:left;width:100%;overflow:hidden}
 .ha-it .c{align-self:stretch;margin:-8px 0}.ha-it .h{font-size:13px;color:var(--hm);text-align:center}.ha-it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ha-it small{display:block;color:var(--hm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ha-it .r{text-align:right;font-size:12px;white-space:nowrap}.ha-it.done{opacity:.55}.ha-it .late{color:#e5484d;font-weight:700}
+.ha-it .ha-r{text-align:right;font-size:12px;white-space:nowrap}.ha-it.done{opacity:.55}.ha-it .late{color:#e5484d;font-weight:700}
 .ha-who{display:inline-block;border:1px solid var(--hl);border-radius:99px;padding:1px 8px;font-size:12px}
 .ha-sec{font-size:12px;letter-spacing:.08em;font-weight:700;color:var(--hm);margin:14px 0 2px}
 .ha-tag{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;color:#fff}
@@ -51,7 +51,7 @@
 .ha-res{color:#a970ff;font-weight:700;cursor:pointer;text-decoration:underline;border:0;background:none;font:inherit;padding:0}
 .ha-co{display:grid;gap:8px}.ha-co .ln{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;border:1px solid var(--hl);border-radius:9px;padding:8px 10px}
 .ha-co .ln input{min-height:38px;border:1px solid var(--hl);border-radius:7px;background:var(--hf);padding:4px 8px;color:inherit;font:inherit;width:100%}
-@media (max-width:760px){.ha-day{min-height:48px;padding:3px}.ha-day .ha-pill,.ha-day .ha-more{display:none}.ha-dots{display:flex}.ha .ha-bar h3{min-width:0;font-size:17px;flex:1}.ha-it{grid-template-columns:6px 52px minmax(0,1fr)}.ha-it .r{grid-column:3;text-align:left}.ha-irow{grid-template-columns:minmax(0,1fr) 70px 36px}.ha-irow .cu{display:none}}
+@media (max-width:760px){.ha-day{min-height:48px;padding:3px}.ha-day .ha-pill,.ha-day .ha-more{display:none}.ha-dots{display:flex}.ha .ha-bar h3{min-width:0;font-size:17px;flex:1}.ha-it{grid-template-columns:6px 52px minmax(0,1fr)}.ha-it .ha-r{grid-column:3;text-align:left}.ha-irow{grid-template-columns:minmax(0,1fr) 70px 36px}.ha-irow .cu{display:none}}
 `;
   let cssDone = false;
   function css() { if (cssDone || document.getElementById('ha-css')) return; cssDone = true; const s = document.createElement('style'); s.id = 'ha-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -116,7 +116,7 @@
     for (let k = 0; k < 42; k++) {
       const d = new Date(start); d.setDate(start.getDate() + k); const f = HL.todayISO(d), L = by[f] || [];
       if (k === 35 && d.getMonth() !== CAL.m) break;
-      cells += `<button class="ha-day ${d.getMonth() !== CAL.m ? 'out' : ''} ${f === today() ? 'hoy' : ''} ${f === CAL.sel ? 'sel' : ''}" data-d="${f}" aria-label="${esc(fmtD(f))}${L.length ? ', ' + L.length + ' eventos' : ''}"><span class="n">${d.getDate()}</span>
+      cells += `<button class="ha-day ${d.getMonth() !== CAL.m ? 'out' : ''} ${f === today() ? 'hoy' : ''} ${f === CAL.sel ? 'sel' : ''}" data-d="${f}" aria-label="${esc(fmtD(f))}${L.length ? ', ' + L.length + ' eventos' : ''}"><span class="ha-n">${d.getDate()}</span>
         ${L.slice(0, 3).map(i => `<span class="ha-pill ${i.done ? 'done' : ''}" style="background:${T[i.tipo].color}">${esc((i.hora ? i.hora + ' ' : '') + i.titulo)}</span>`).join('')}${L.length > 3 ? `<span class="ha-more">+${L.length - 3} más</span>` : ''}
         <span class="ha-dots">${L.slice(0, 6).map(i => `<i style="background:${T[i.tipo].color};opacity:${i.done ? .4 : 1}"></i>`).join('')}</span></button>`;
     }
@@ -148,7 +148,7 @@
     return `<button class="ha-it ${i.done ? 'done' : ''} ${isNew ? 'hx-new' : ''}" data-it="${esc(i.key)}"><span class="c" style="background:${T[i.tipo].color}"></span>
       <span class="h">${showDay ? esc(dayName(i.fecha)) + '<br>' : ''}${esc(i.hora || '—')}</span>
       <span><b>${esc(i.titulo)}</b><small><span style="color:${T[i.tipo].color};font-weight:700">${esc(T[i.tipo].short)}</span>${i.sub ? ' · ' + esc(i.sub) : ''}</small></span>
-      <span class="r">${i.asignadoName ? `<span class="ha-who">${esc(i.asignadoName)}</span>` : '<span class="hx-m">sin asignar</span>'}<br>${i.done ? '<span class="hx-g">✓ listo</span>' : late(i) ? '<span class="late">atrasado</span>' : ''}</span></button>`;
+      <span class="ha-r">${i.asignadoName ? `<span class="ha-who">${esc(i.asignadoName)}</span>` : '<span class="hx-m">sin asignar</span>'}<br>${i.done ? '<span class="hx-g">✓ listo</span>' : late(i) ? '<span class="late">atrasado</span>' : ''}</span></button>`;
   }
   function openItem(i) {
     const src = i.src, col = src.col;

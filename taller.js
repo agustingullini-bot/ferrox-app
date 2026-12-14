@@ -51,7 +51,7 @@
 .hx-sc{border:1px solid var(--hl);background:var(--hc);border-radius:10px;padding:12px 14px;display:grid;gap:8px;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
 .hx-sc:hover{border-color:var(--ha)}
 .hx-sc.curso{border-left:4px solid var(--hy)}.hx-sc.late{border-left:4px solid var(--hr)}.hx-sc.done{border-left:4px solid var(--hg)}.hx-sc.off{opacity:.55}
-.hx-sc .top{display:flex;gap:12px;align-items:center}.hx-sc .top b{font-size:17px}.hx-sc .top .s{margin-left:auto;font-size:13px;text-align:right}
+.hx-sc .hx-sct{display:flex;gap:12px;align-items:center}.hx-sc .hx-sct b{font-size:17px}.hx-sc .hx-sct .s{margin-left:auto;font-size:13px;text-align:right}
 .hx-sc .info{font-size:13px;color:var(--hm);display:flex;flex-wrap:wrap;gap:2px 14px}
 .hx-chips{display:flex;gap:6px;flex-wrap:wrap}
 .hx-chip{border:1px solid var(--hl);border-radius:99px;padding:2px 10px;font-size:13px}
@@ -182,7 +182,7 @@
       if (e.start && e.estH) info.push(`Estimado ${esc(hrs(e.estH))} → ${esc(fmtEnd(end))}`);
       if (e.done) info.push(`Terminó ${esc(e.byName || '')} ${esc(fmtT(e.at))}`);
       if (e.done && e.start && e.at) info.push(`Tardó ${esc(HL.fmtDur(e.at - e.start))}`);
-      return `<button type="button" class="hx-sc ${i.st}" data-hx-st="${k}"><span class="top">${icon(e)}<b>${esc(l)}</b><span class="s ${i.st === 'curso' ? 'hx-y' : i.st === 'late' ? 'hx-r' : 'hx-m'}">${esc(i.title)}<br><small>${esc(i.st === 'done' || i.st === 'off' || i.st === 'pend' ? '' : i.sub)}</small></span></span>
+      return `<button type="button" class="hx-sc ${i.st}" data-hx-st="${k}"><span class="hx-sct">${icon(e)}<b>${esc(l)}</b><span class="s ${i.st === 'curso' ? 'hx-y' : i.st === 'late' ? 'hx-r' : 'hx-m'}">${esc(i.title)}<br><small>${esc(i.st === 'done' || i.st === 'off' || i.st === 'pend' ? '' : i.sub)}</small></span></span>
         ${info.length ? `<span class="info">${info.map(x => `<span>${x}</span>`).join('')}</span>` : ''}
         ${notes.length ? `<span class="hx-notes" style="max-height:none">${notes.slice(-3).map(n => `<span class="hx-note"><small><b>${esc(n.byName || '')}</b> ${esc(fmtT(n.at))}</small><p>${esc(n.t)}</p></span>`).join('')}${notes.length > 3 ? `<small class="hx-m">+ ${notes.length - 3} notas más</small>` : ''}</span>` : ''}</button>`;
     }).join('');
@@ -640,8 +640,8 @@
 .hx-ti:hover{background:var(--hf)}.hx-ti.on{border-color:var(--ha);background:color-mix(in srgb,var(--ha) 10%,var(--hc))}
 .hx-ti b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.hx-ti small{grid-column:1/2;color:var(--hm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .hx-ti .tm{font-size:11px;color:var(--hm);text-align:right}.hx-ti .hx-bdg{justify-self:end}
-.hx-ch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--hl);min-height:48px}
-.hx-ch b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hx-ch .hx-b{min-height:34px;font-size:13px;padding:0 10px}
+.hx-chh{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--hl);min-height:48px}
+.hx-chh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hx-chh .hx-b{min-height:34px;font-size:13px;padding:0 10px}
 .hx-tk{font-size:12px;letter-spacing:-3px;margin-left:5px;color:var(--hm)}.hx-tk.rd{color:#34b7f1}.hx-tk.one{letter-spacing:0}
 .hx-new{animation:hxNew 3.2s ease-out 1}
 @keyframes hxNew{0%,35%{background-color:color-mix(in srgb,#3e9bff 28%,transparent);box-shadow:inset 3px 0 0 #3e9bff}100%{background-color:transparent;box-shadow:inset 3px 0 0 transparent}}
@@ -743,7 +743,7 @@
     CT.el = el;
     el.innerHTML = `<div class="hx hx-cw ${CT.open ? 'thr' : ''}">
       <div class="hx-th"><div class="hx-fl" data-cf></div><button class="hx-b" data-cnew>+ Chat de una cotización</button><div class="hx-tl" data-ctl></div></div>
-      <div class="hx-chat"><div style="display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0"><div class="hx-ch" data-chd></div><div class="hx-push" data-cpush hidden></div><div class="hx-cl" data-cl style="height:100%"></div></div>
+      <div class="hx-chat"><div style="display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0"><div class="hx-chh" data-chd></div><div class="hx-push" data-cpush hidden></div><div class="hx-cl" data-cl style="height:100%"></div></div>
       <div class="hx-cc"><div class="hx-refs" data-crefs></div>
         <div class="row"><button class="hx-b" data-cpick title="Referenciar una cotización o un trabajo" aria-label="Referenciar">#</button>
         <textarea data-ct rows="1" placeholder="${A.mobile ? 'Mensaje…' : 'Escribí un mensaje… (#313 nombra la cotización 313)'}" aria-label="Mensaje"></textarea>
