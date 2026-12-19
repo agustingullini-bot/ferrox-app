@@ -197,7 +197,7 @@
   /* ================= Cotizaciones sin movimiento ================= */
   const NZ = { asked: new Set(), busy: false };
   async function checkNudges(quotes, openQuote) {
-    const me = O.me() || {}; if (NZ.busy || !me.uid || me.rol === 'produccion') return;
+    const me = O.me() || {}; if (NZ.busy || !me.uid || !has('cot_crear')) return;
     const now = Date.now();
     const q = (quotes || []).find(x => x.createdBy === me.uid && !NZ.asked.has(x.id) && HL.quoteNudge(x, now)); if (!q) return;
     const n = HL.quoteNudge(q, now); NZ.asked.add(q.id); NZ.busy = true;
@@ -229,7 +229,7 @@
 
   /* ================= Usuarios y registros ================= */
   const AD = { roles: [], accesos: [], registro: [], unsubs: [], el: null, view: 'usuarios', fu: '', ft: '', q: '' };
-  const ROL_TXT = { socio: 'Socio', admin: 'Admin', produccion: 'Producción' };
+  const ROL_TXT = Object.assign({ socio: 'Socio' }, HL.ROLES);
   const SOC = [['agustin', 'Agustin'], ['maximiliano', 'Maximiliano'], ['simon', 'Simon']];
   function adminStart() {
     const me = O.me() || {}; adminReset(); if (!me.uid) return;
@@ -237,7 +237,7 @@
       AD.unsubs.push(st().watchRoles(l => { AD.roles = l; adminDraw(); }, () => {}));
       AD.unsubs.push(st().watchLog('accesos', l => { AD.accesos = l; adminDraw(); }, () => {}));
     }
-    if (me.rol === 'admin' || me.rol === 'socio') AD.unsubs.push(st().watchLog('registro', l => { AD.registro = l; adminDraw(); }, () => {}));
+    if (has('registro')) AD.unsubs.push(st().watchLog('registro', l => { AD.registro = l; adminDraw(); }, () => {}));
   }
   function adminReset() { AD.unsubs.forEach(u => u && u()); AD.unsubs = []; AD.roles = []; AD.accesos = []; AD.registro = []; }
   // view: 'usuarios' | 'accesos' | 'registro'
@@ -267,28 +267,43 @@
     const last = {}; AD.accesos.forEach(a => { if (a.tipo === 'login' && !last[a.by]) last[a.by] = a.at; });
     const uidOf = r => r.uid || r.usuario;
     return `<div class="hp-sec"><div class="hx-row" style="align-items:center"><h3 style="flex:1">Usuarios de la app</h3><button type="button" class="hx-b hxpri" data-adnew>+ Nuevo usuario</button></div>
-      <p class="hx-help">Socios y Admin ven y hacen todo. <b>Producción</b> solo ve los trabajos en producción (sin precios ni cotizaciones), el stock de chapa, fotos, planos y el chat; no puede cambiar su contraseña.</p>
-      <div class="hp-wrap"><table class="hp-tbl"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Última entrada</th><th></th></tr></thead><tbody>
+      <p class="hx-help">Socios y Admin ven y hacen todo. A cada usuario de Producción, Ventas, Compras o Despacho le podés tildar uno por uno qué puede ver y hacer (tocá <b>Editar</b>). Ellos no pueden cambiar su contraseña.</p>
+      <div class="hp-wrap"><table class="hp-tbl"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Puede</th><th>Última entrada</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><b>${esc(r.nombre || r.usuario)}</b></td><td>${esc(r.usuario || r.id.split('@')[0])}</td><td><span class="hp-tag tg-${esc(r.rol)}">${esc(ROL_TXT[r.rol] || r.rol)}</span></td>
-        <td>${r.activo === false ? '<span class="hx-r">desactivado</span>' : 'activo'}</td><td>${esc(fmtT(last[uidOf(r)]) || '—')}</td>
+        <td>${r.activo === false ? '<span class="hx-r">desactivado</span>' : 'activo'}</td><td><small>${r.fijo || r.rol === 'admin' ? 'todo' : esc(HL.permsOf(r).length + ' de ' + HL.PERM_KEYS.length + ' permisos')}</small></td><td>${esc(fmtT(last[uidOf(r)]) || '—')}</td>
         <td class="w" style="white-space:nowrap">${r.fijo && r.rol === 'socio' ? '' : `${r.fijo ? '' : `<button type="button" class="hx-b" data-aded="${esc(r.id)}">Editar</button> `}<button type="button" class="hx-b" data-adpw="${esc(r.usuario || r.id.split('@')[0])}">Contraseña</button>`}</td></tr>`).join('')}
       </tbody></table></div></div>`;
   }
+  function permsHtml(sel) {
+    return `<div data-perms style="display:grid;gap:10px;max-height:46vh;overflow:auto;border:1px solid var(--hl,#3a4250);border-radius:8px;padding:10px">${HL.PERMS.map(([g, L]) => `<div><div class="hx-h" style="margin:0 0 4px">${esc(g.toUpperCase())}</div><div style="display:grid;gap:4px">${L.map(([k, l]) =>
+      `<label style="display:flex;gap:8px;align-items:flex-start;font-size:14px;cursor:pointer"><input type="checkbox" data-perm="${k}" ${sel.includes(k) ? 'checked' : ''} style="width:16px;height:16px;min-height:0;margin:2px 0 0;flex:0 0 auto"> <span>${esc(l)}</span></label>`).join('')}</div></div>`).join('')}</div>`;
+  }
   function userDialog(r) {
-    const isNew = !r; r = r || { usuario: '', nombre: '', rol: 'produccion', activo: true };
+    const isNew = !r; r = r || { usuario: '', nombre: '', rol: 'ventas', activo: true };
+    let sel = HL.permsOf(r);
     A().modal(`<div class="hx hx-dlg"><h3>${isNew ? 'Nuevo usuario' : 'Editar ' + esc(r.nombre)}</h3>
-      <div class="hx-row"><label>Nombre que se ve<input data-n value="${esc(r.nombre || '')}" placeholder="Ej: Procesos 1"></label>
-      <label>Usuario para entrar<input data-u value="${esc(r.usuario || '')}" placeholder="Ej: procesos1" autocapitalize="none" ${isNew ? '' : 'disabled'}></label></div>
-      <div class="hx-row"><label>Rol<select data-r><option value="produccion" ${r.rol === 'produccion' ? 'selected' : ''}>Producción (sin precios)</option><option value="admin" ${r.rol === 'admin' ? 'selected' : ''}>Admin (todo)</option></select></label>
+      <div class="hx-row"><label>Nombre que se ve<input data-n value="${esc(r.nombre || '')}" placeholder="Ej: Ventas 1"></label>
+      <label>Usuario para entrar<input data-u value="${esc(r.usuario || '')}" placeholder="Ej: ventas1" autocapitalize="none" ${isNew ? '' : 'disabled'}></label></div>
+      <div class="hx-row"><label>Puesto (carga los permisos sugeridos)<select data-r>${Object.entries(HL.ROLES).map(([k, l]) => `<option value="${k}" ${r.rol === k ? 'selected' : ''}>${esc(l)}${k === 'admin' ? ' (todo)' : ''}</option>`).join('')}</select></label>
       ${isNew ? '<label>Contraseña (mínimo 6)<input data-p type="password" autocomplete="new-password"></label>' : `<label>Estado<select data-a><option value="1" ${r.activo !== false ? 'selected' : ''}>Activo</option><option value="0" ${r.activo === false ? 'selected' : ''}>Desactivado (no puede entrar)</option></select></label>`}</div>
-      <p class="hx-help">Se entra con el usuario y la contraseña. La contraseña la cambia solo el admin.</p><div class="hx-err" data-er></div></div>`,
+      <div class="hx-row" style="align-items:center"><b style="flex:1">Qué puede ver y hacer</b><button type="button" class="hx-b" data-pall>Todo</button><button type="button" class="hx-b" data-pnone>Nada</button><button type="button" class="hx-b" data-pdef>Sugerido del puesto</button></div>
+      <div data-pbox>${permsHtml(sel)}</div>
+      <p class="hx-help">Se entra con el usuario y la contraseña. La contraseña la cambia solo el admin. Los cambios de permisos se aplican la próxima vez que abre la app.</p><div class="hx-err" data-er></div></div>`,
       `<button class="${A().btn.pri}" data-ok>${isNew ? 'Crear' : 'Guardar'}</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        const box = d.querySelector('[data-pbox]'), rs = d.querySelector('[data-r]');
+        const read = () => [...d.querySelectorAll('[data-perm]:checked')].map(x => x.dataset.perm);
+        const set = L => { sel = L; box.innerHTML = permsHtml(sel); };
+        rs.onchange = () => set(HL.ROLE_PERMS[rs.value].slice());
+        d.querySelector('[data-pall]').onclick = () => set(HL.PERM_KEYS.slice());
+        d.querySelector('[data-pnone]').onclick = () => set([]);
+        d.querySelector('[data-pdef]').onclick = () => set(HL.ROLE_PERMS[rs.value].slice());
         d.querySelector('[data-x]').onclick = close;
         const ok = d.querySelector('[data-ok]');
         ok.onclick = async () => {
-          const a = { op: isNew ? 'create' : 'update', usuario: d.querySelector('[data-u]').value.trim().toLowerCase(), nombre: d.querySelector('[data-n]').value.trim(), rol: d.querySelector('[data-r]').value };
+          const a = { op: isNew ? 'create' : 'update', usuario: d.querySelector('[data-u]').value.trim().toLowerCase(), nombre: d.querySelector('[data-n]').value.trim(), rol: rs.value, permisos: read() };
           if (isNew) a.password = d.querySelector('[data-p]').value; else a.activo = d.querySelector('[data-a]').value === '1';
           if (!a.nombre) a.nombre = a.usuario;
+          if (a.rol !== 'admin' && !a.permisos.length) { d.querySelector('[data-er]').textContent = 'Tildá al menos un permiso'; return; }
           ok.disabled = true; d.querySelector('[data-er]').textContent = '';
           try { await st().adminOp(a); A().toast(isNew ? `Usuario ${a.usuario} creado` : 'Guardado'); close(); }
           catch (e) { d.querySelector('[data-er]').textContent = e.message || String(e); ok.disabled = false; }
@@ -344,15 +359,27 @@
   async function sessionEnd() { const s = st(); loggedFor = ''; try { const me = O.me() || {}; sessionStorage.removeItem('hornero-login-' + me.uid); await s.log('logout', 'Salió de la app', ''); } catch (e) {} adminReset(); planosReset(); }
 
   // Qué puede ver cada rol
-  const PROD_TABS = ['produccion', 'chapas', 'media', 'chat'];
-  const can = tab => { const r = (O.me() || {}).rol; if (r === 'produccion') return PROD_TABS.includes(tab); if (tab === 'admin') return r === 'admin'; if (tab === 'registro') return r === 'admin' || r === 'socio'; return r === 'socio' || r === 'admin'; };
-  const isProd = () => (O.me() || {}).rol === 'produccion';
+  // Qué puede ver cada uno: socios y admin todo; los demás, la lista de permisos que les marcó el admin
+  const has = p => HL.permsOf(O.me()).includes(p);
+  const full = () => { const r = (O.me() || {}).rol; return r === 'socio' || r === 'admin'; };
+  const TAB_PERM = { cotizaciones: 'cot_ver', remitos: 'rem_ver', clientes: 'cli_ver', produccion: 'prod_ver', calendario: 'cal_ver', servicios: 'srv_ver', stock: 'stock_ver', compras: 'compras_ver', ventas: 'ventas_ver', chapas: 'chapas', chat: 'chat', media: 'media', ajustes: 'ajustes', registro: 'registro' };
+  const can = tab => { if (tab === 'admin') return (O.me() || {}).rol === 'admin'; if (tab === 'precios') return has('precios_ver') || has('costos_ver'); const p = TAB_PERM[tab]; return p ? has(p) : full(); };
+  const firstTab = () => ['cotizaciones', 'produccion', 'remitos', 'compras', 'stock', 'chapas', 'calendario', 'chat', 'media'].find(can) || 'chat';
+  const isProd = () => !full() && !has('cot_ver') && has('prod_ver');
+  // Clases en <body>: "no-<permiso>" para esconder lo marcado con data-need="<permiso>"
+  function applyPerms() {
+    const b = document.body; [...b.classList].filter(c => c.startsWith('no-')).forEach(c => b.classList.remove(c));
+    HL.PERM_KEYS.forEach(p => { if (!has(p)) b.classList.add('no-' + p); });
+    if (!document.getElementById('hp-need')) { const st = document.createElement('style'); st.id = 'hp-need'; st.textContent = HL.PERM_KEYS.map(p => `body.no-${p} [data-need~="${p}"]`).join(',') + '{display:none!important}'; document.head.appendChild(st); }
+  }
+  // Productos sin costos para quien no tiene permiso
+  const prodView = list => has('costos_ver') ? list : (list || []).map(p => Object.assign({}, p, { costo: null, comprasTotal: null, margen: null, costoRef: null }));
 
   root.HP = {
     init(o) { O = Object.assign(O, o); css(); },
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, isProd, PROD_TABS
+    checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);

@@ -412,6 +412,29 @@
     return r;
   }
   // Cotizaciones sin movimiento: a quien la hizo se le pregunta si la envió (1 día en Pendiente) o si la rechazaron (3 días sin actividad)
+  // ---- Permisos por usuario (socios y admin: todo) ----
+  const PERMS = [
+    ['Cotizaciones', [['cot_ver', 'Ver cotizaciones'], ['cot_crear', 'Crear y editar cotizaciones'], ['cot_srv', 'Cotizar servicios técnicos (si no, solo productos)'], ['cot_costos', 'Ver costo y ganancia dentro de la cotización']]],
+    ['Remitos y clientes', [['rem_ver', 'Ver remitos'], ['rem_crear', 'Generar y corregir remitos (descuenta stock)'], ['cli_ver', 'Ver y cargar clientes']]],
+    ['Taller', [['prod_ver', 'Ver producción'], ['prod_editar', 'Marcar etapas y dejar notas'], ['prod_crear', 'Crear, editar, archivar o quitar trabajos'], ['cal_ver', 'Calendario'], ['srv_ver', 'Servicios técnicos'], ['planos', 'Ver y subir planos']]],
+    ['Stock y precios', [['stock_ver', 'Ver stock (cantidades)'], ['precios_ver', 'Ver precio de venta'], ['costos_ver', 'Ver costos de compra, valor del stock y márgenes'], ['precios_editar', 'Cambiar precios, costos y márgenes'], ['prod_alta', 'Crear y editar productos de stock'], ['chapas', 'Stock de chapa']]],
+    ['Compras y ventas', [['compras_ver', 'Ver compras y pedidos a proveedores'], ['compras_cargar', 'Cargar compras y pedidos'], ['ventas_ver', 'Ver ventas (salidas de stock)'], ['ventas_cargar', 'Cargar ventas sueltas']]],
+    ['Equipo', [['chat', 'Chat del equipo'], ['media', 'Fotos y videos'], ['registro', 'Ver el registro de cargas'], ['ajustes', 'Ajustes generales (numeración, PDF)']]]
+  ];
+  const PERM_KEYS = PERMS.reduce((a, g) => a.concat(g[1].map(x => x[0])), []);
+  const ROLES = { produccion: 'Producción', ventas: 'Ventas', compras: 'Compras', despacho: 'Despacho', admin: 'Admin' };
+  const ROLE_PERMS = {
+    produccion: ['prod_ver', 'prod_editar', 'planos', 'chapas', 'chat', 'media'],
+    ventas: ['cot_ver', 'cot_crear', 'cli_ver', 'stock_ver', 'precios_ver', 'prod_ver', 'planos', 'chat', 'media'],
+    compras: ['stock_ver', 'costos_ver', 'compras_ver', 'compras_cargar', 'chapas', 'cal_ver', 'chat'],
+    despacho: ['rem_ver', 'rem_crear', 'cli_ver', 'stock_ver', 'prod_ver', 'cal_ver', 'chat', 'media'],
+    admin: PERM_KEYS.slice()
+  };
+  function permsOf(me) {
+    if (!me) return [];
+    if (me.rol === 'socio' || me.rol === 'admin') return PERM_KEYS.slice();
+    return Array.isArray(me.permisos) ? me.permisos.filter(p => PERM_KEYS.includes(p)) : (ROLE_PERMS[me.rol] || []).slice();
+  }
   const NUDGE_FROM = Date.UTC(2026, 11, 19, 3); // solo cotizaciones hechas desde que existe el aviso
   function quoteNudge(q, now) {
     if (!q || q.deleted || q.historica || q.importada || num(q.createdAt) < NUDGE_FROM) return null;
@@ -420,7 +443,7 @@
     if ((est === 'Enviada' || (est === 'Pendiente' && q.enviadaConf === 'no')) && now - last >= 3 * 864e5) return { tipo: 'rechazo', key: 'rech_' + q.id + '_' + Math.floor(last / 1000) };
     return null;
   }
-  const api = { rolBase, NUDGE_FROM, PROC_LIST, itemProcs, procLabel, remOptLabel, costFields, priceFor, quoteNudge, STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
+  const api = { PERMS, PERM_KEYS, ROLES, ROLE_PERMS, permsOf, rolBase, NUDGE_FROM, PROC_LIST, itemProcs, procLabel, remOptLabel, costFields, priceFor, quoteNudge, STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
     MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty, CAL_TIPOS, srvLabel, REM_OPTS, REM_DEFAULT, arMs, remTimes, calItems, reservas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;

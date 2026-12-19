@@ -81,7 +81,7 @@
           me = { uid: u.uid, email: u.email, name: HL.displayName(u.email), rol: HL.rolBase(u.email) };
           if (!me.rol || me.rol === 'admin') {
             try { const r = await db.collection('roles').doc(String(u.email).toLowerCase()).get(); const x = r.exists ? r.data() : null;
-              if (x && x.activo !== false && ['admin', 'produccion'].includes(x.rol)) { me.rol = x.rol; if (x.nombre) me.name = x.nombre; } else if (x && x.activo === false) me.rol = ''; }
+              if (x && x.activo !== false && HL.ROLES[x.rol]) { me.rol = x.rol; me.permisos = Array.isArray(x.permisos) ? x.permisos : null; if (x.nombre) me.name = x.nombre; } else if (x && x.activo === false) me.rol = ''; }
             catch (e) { if (!me.rol) me.rol = ''; }
           }
           cb(me);
@@ -378,9 +378,10 @@
   /* ---------------- Demo ---------------- */
   function DemoStore() {
     const KEY = 'hornero-demo-v5';
-    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo', admin: 'demo', procesos1: 'demo' };
-    const demoRol = u => u === 'admin' ? 'admin' : /^procesos/.test(u) ? 'produccion' : 'socio';
-    const demoName = u => /^procesos(\d)$/.test(u) ? 'Procesos ' + u.slice(-1) : HL.displayName(u);
+    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo', admin: 'demo', procesos1: 'demo', ventas1: 'demo', compras1: 'demo', despacho1: 'demo' };
+    const demoRol = u => { const r = (load().roles || {})[u + '@ferrox.app']; if (r) return r.activo === false ? '' : r.rol; return u === 'admin' ? 'admin' : /^procesos/.test(u) ? 'produccion' : /^(ventas|compras|despacho)\d/.test(u) ? u.replace(/\d+$/, '') : 'socio'; };
+    const demoPerms = u => { const r = (load().roles || {})[u + '@ferrox.app']; return r && Array.isArray(r.permisos) ? r.permisos : null; };
+    const demoName = u => { const r = (load().roles || {})[u + '@ferrox.app']; if (r && r.nombre) return r.nombre; const m = /^([a-z]+)(\d)$/.exec(u); return m && m[1] !== 'usuario' ? HL.displayName(m[1]) + ' ' + m[2] : HL.displayName(u); };
     let mem = null, me = null;
     const listeners = new Set();
     let bc = null; try { bc = new BroadcastChannel('hornero-demo'); } catch (e) {}
@@ -479,14 +480,15 @@
       onAuth(cb) {
         authCb = cb;
         let saved = null; try { saved = sessionStorage.getItem('hornero-demo-user'); } catch (e) {}
-        me = saved ? { uid: saved, email: saved + '@demo', name: demoName(saved), rol: demoRol(saved) } : null;
+        me = saved ? { uid: saved, email: saved + '@demo', name: demoName(saved), rol: demoRol(saved), permisos: demoPerms(saved) } : null;
         setTimeout(() => cb(me), 0);
         return () => {};
       },
       async login(user, pass) {
         const u = String(user || '').trim().toLowerCase();
-        if (!USERS[u] || USERS[u] !== pass) throw new Error('Usuario o contraseña incorrectos');
-        me = { uid: u, email: u + '@demo', name: demoName(u), rol: demoRol(u) };
+        const extra = (load().demoPass || {})[u];
+        if (!(USERS[u] === pass || extra === pass)) throw new Error('Usuario o contraseña incorrectos');
+        me = { uid: u, email: u + '@demo', name: demoName(u), rol: demoRol(u), permisos: demoPerms(u) };
         try { sessionStorage.setItem('hornero-demo-user', u); } catch (e) {}
         authCb && authCb(me);
       },
@@ -584,9 +586,10 @@
         if (me.rol !== 'admin') throw new Error('Solo el admin');
         const m = load(); m.roles = m.roles || {}; const user = String(a.usuario || '').trim().toLowerCase(); if (!/^[a-z0-9._-]{3,30}$/.test(user)) throw new Error('Usuario inválido');
         const id = user + '@ferrox.app';
-        if (a.op === 'create') { if (!a.password || a.password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres'); USERS[user] = a.password; }
-        if (a.op === 'password') { USERS[user] = a.password; persist(); return { ok: true }; }
-        m.roles[id] = Object.assign(m.roles[id] || {}, { id, rol: a.rol === 'admin' ? 'admin' : 'produccion', nombre: a.nombre || user, usuario: user, uid: user, activo: a.activo !== false, at: Date.now() }); persist(); return { ok: true };
+        m.demoPass = m.demoPass || {};
+        if (a.op === 'create') { if (!a.password || a.password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres'); m.demoPass[user] = a.password; }
+        if (a.op === 'password') { m.demoPass[user] = a.password; persist(); return { ok: true }; }
+        m.roles[id] = Object.assign(m.roles[id] || {}, { id, rol: HL.ROLES[a.rol] ? a.rol : 'produccion', permisos: (a.permisos || []).filter(p => HL.PERM_KEYS.includes(p)), nombre: a.nombre || user, usuario: user, uid: user, activo: a.activo !== false, at: Date.now() }); persist(); return { ok: true };
       },
       async updateChapa(id, patch) {
         const c = (load().chapas || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' });

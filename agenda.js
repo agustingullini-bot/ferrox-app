@@ -302,7 +302,7 @@
       </tbody></table>
       ${abierto ? '<div style="margin-top:8px"><button class="hx-b" data-sa="ins">+ Agregar insumo del stock</button></div>' : ''}
       <div class="hx-h" style="margin-top:14px">PLANOS</div><div class="hx-card" data-splanos></div>
-      ${s.cotId ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar">Quitar de Servicios</button></div>' : ''}</div>`;
+      ${s.cotId ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar" data-need="prod_crear">Quitar de Servicios</button></div>' : ''}</div>`;
     el.querySelector('[data-sb]').onclick = srvBack;
     if (root.HP) root.HP.planosMount(el.querySelector('[data-splanos]'), { srvId: s.id, cotId: s.cotId || '', label: HL.srvLabel(s.numero) });
     el.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
@@ -426,7 +426,7 @@
     css(); if (!box || !ed) return;
     const d = ed.data, isSrv = d.tipo === 'servicio', prods = products();
     box.innerHTML = `<div class="ha" style="display:grid;gap:8px"><div class="hx-row" style="align-items:center"><span class="hx-m" style="font-size:13px">Tipo de trabajo (interno):</span>
-      <div class="hx-seg"><button type="button" data-qt="" class="${isSrv ? '' : 'on'}">Fabricación</button><button type="button" data-qt="servicio" class="${isSrv ? 'on' : ''}">Servicio técnico</button></div></div>
+      ${!root.HP || root.HP.has('cot_srv') ? `<div class="hx-seg"><button type="button" data-qt="" class="${isSrv ? '' : 'on'}">Fabricación</button><button type="button" data-qt="servicio" class="${isSrv ? 'on' : ''}">Servicio técnico</button></div>` : `<b>${isSrv ? 'Servicio técnico' : 'Fabricación (productos)'}</b>`}</div>
       ${isSrv ? `<p class="hx-help">Al aceptarla pasa a <b>Servicios</b> (no a Producción). Los insumos que cargues quedan reservados en el stock.</p>
       <table class="ha-tbl"><thead><tr><th>Insumo del stock</th><th>Cant.</th><th></th></tr></thead><tbody>${(d.insumos || []).map((i, k) => { const p = prods.find(x => x.id === i.productoId); return `<tr><td>${esc(p ? prodName(p) : i.nombre)}</td><td>${esc(HL.fmtQty(i.cantidad))}</td><td><button type="button" class="hx-b" data-qrm="${k}" aria-label="Quitar">✕</button></td></tr>`; }).join('') || '<tr><td colspan="3" class="hx-m">Sin insumos.</td></tr>'}</tbody></table>
       <div><button type="button" class="hx-b" data-qadd>+ Insumo del stock</button></div>` : ''}</div>`;

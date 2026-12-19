@@ -4,7 +4,8 @@
 (function (root) {
   const HL = root.HL;
   let A = null; // adaptador de cada app (modal, toast, store, etc.)
-  const prodUser = () => !!(root.HP && root.HP.isProd());
+  const prodUser = () => !!(root.HP && !root.HP.has('prod_crear'));
+  const may = p => !root.HP || root.HP.has(p);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtT = t => t ? new Date(t).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
   const fmtH = t => t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
@@ -131,6 +132,7 @@
       <div class="hx-err" data-hx-err></div>`;
   }
   function stageDialog(j, k) {
+    if (!may('prod_editar')) { A.toast('Tu usuario puede ver la producción pero no marcar etapas'); return; }
     const close = A.modal(`<div class="hx hx-dlg" data-hx-stage></div>`, `<button class="${A.btn.sec}" data-hx-close>Cerrar</button>`, (d, cl) => {
       d.style.width = 'min(560px,100%)';
       const el = d.querySelector('[data-hx-stage]'); openStage = { id: j.id, key: k, el };
@@ -190,7 +192,7 @@
     jd.el.innerHTML = `<div class="hx hx-jd">
       <div class="hx-jh"><button class="hx-b" data-hx-back aria-label="Volver">← Volver</button><div class="t"><h2>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</h2>
         <p>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}</p></div>
-        ${j.cotId && q ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-chat>Comentar en el chat</button>${prodUser() ? '' : `<button class="hx-b" data-hx-edit>Editar</button>${j.deleted ? '' : '<button class="hx-b" data-hx-quitar>Quitar de producción</button>'}`}</div>
+        ${j.cotId && q && may('cot_ver') ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-chat>Comentar en el chat</button>${prodUser() ? '' : `<button class="hx-b" data-hx-edit>Editar</button>${j.deleted ? '' : '<button class="hx-b" data-hx-quitar>Quitar de producción</button>'}`}</div>
       <div class="hx-card" style="display:grid;gap:8px">
         <div class="hx-pb ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div>
         <div>${p.finished ? '<b class="hx-g">Terminado</b>' : `<b>${p.done} de ${p.total} etapas</b>${p.curso.length ? ` · <span class="${p.curso.some(c => c.late) ? 'hx-r' : 'hx-y'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : ''}${p.next ? ` · sigue ${esc(p.next.label)}` : ''}`}</div>

@@ -1,5 +1,5 @@
 rules_version = '2';
-// Ferrox Hornero — reglas de Firebase Storage. Socios y admin: todo. Producción: fotos de trabajos y planos.
+// Ferrox Hornero — reglas de Firebase Storage. Socios y admin: todo. Los demás usuarios: ver y subir fotos de trabajos y planos.
 service firebase.storage {
   match /b/{bucket}/o {
     function socio() {
@@ -12,10 +12,10 @@ service firebase.storage {
     // Rol que el admin le pone a cada usuario extra (va dentro del inicio de sesión)
     function rol(r) { return request.auth != null && request.auth.token.rol == r; }
     function equipo() { return socio() || (request.auth != null && request.auth.token.email == 'admin@ferrox.app') || rol('admin'); }
-    function planta() { return equipo() || rol('produccion'); }
+    function planta() { return equipo() || (request.auth != null && request.auth.token.rol in ['produccion', 'ventas', 'compras', 'despacho']); }
     // Foto de referencia de cada producto (la app la achica a ~1600 px)
     match /productos/{pid}/{file} {
-      allow read: if equipo();
+      allow read: if planta();
       allow create: if equipo() && request.resource.size < 8 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
       allow delete: if equipo();
     }

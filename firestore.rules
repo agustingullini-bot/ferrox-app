@@ -1,10 +1,10 @@
 rules_version = '2';
 // Ferrox Hornero — reglas de seguridad de Firestore.
-// Socios y admin: todo. Producción: solo trabajos, chapas, fotos, planos y chat (sin precios).
+// Socios y admin: todo. Los demás usuarios (producción, ventas, compras, despacho): solo lo que el admin les tildó.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Roles: los 3 socios fijos; admin y producción en la colección "roles" (la maneja el admin desde la app)
+    // ---- Quién es quién ----
     function mail() { return request.auth.token.email; }
     function socio() {
       return request.auth != null && mail() in [
@@ -14,14 +14,25 @@ service cloud.firestore {
       ];
     }
     function rolDoc() { return get(/databases/$(database)/documents/roles/$(mail())).data; }
-    function tieneRol(r) {
-      return request.auth != null && exists(/databases/$(database)/documents/roles/$(mail()))
-          && rolDoc().rol == r && rolDoc().activo == true;
+    function activo() {
+      return request.auth != null && exists(/databases/$(database)/documents/roles/$(mail())) && rolDoc().activo == true;
     }
-    function admin() { return request.auth != null && (mail() == 'admin@ferrox.app' || tieneRol('admin')); }
+    function admin() { return request.auth != null && (mail() == 'admin@ferrox.app' || (activo() && rolDoc().rol == 'admin')); }
     function equipo() { return socio() || admin(); }
-    // Producción (Procesos 1, Procesos 2…): ven trabajos en producción, chapas, fotos, planos y chat. Nada de precios.
-    function planta() { return equipo() || tieneRol('produccion'); }
+    // Cualquier usuario con acceso a la app
+    function planta() { return equipo() || activo(); }
+    // Permisos tildados por el admin (si un usuario viejo de producción no tiene lista, usa los de producción)
+    function puede(p) {
+      return equipo() || (activo() && (
+        (rolDoc().permisos is list && p in rolDoc().permisos)
+        || (!(rolDoc().permisos is list) && rolDoc().rol == 'produccion' && p in ['prod_ver', 'prod_editar', 'planos', 'chapas', 'chat', 'media'])));
+    }
+    function algun(ps) {
+      return equipo() || (activo() && (
+        (rolDoc().permisos is list && rolDoc().permisos.hasAny(ps))
+        || (!(rolDoc().permisos is list) && rolDoc().rol == 'produccion' && ['prod_ver', 'prod_editar', 'planos', 'chapas', 'chat', 'media'].hasAny(ps))));
+    }
+
     function sello() {
       return request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt == request.time;
@@ -40,33 +51,36 @@ service cloud.firestore {
       return p.nombre is string && p.nombre.size() > 0 && p.nombre.size() < 200
           && p.stock is number && p.costo is number && p.precio is number && p.version is int;
     }
+    function prodEscribe() { return algun(['prod_alta', 'precios_editar', 'compras_cargar', 'ventas_cargar', 'rem_crear']); }
     match /productos/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && prodValido() && sello()
+      allow read: if algun(['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar']);
+      allow create: if puede('prod_alta') && prodValido() && sello()
         && request.resource.data.version == 1 && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && prodValido() && sello()
+      allow update: if prodEscribe() && prodValido() && sello()
         && request.resource.data.version == resource.data.version + 1
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if false;
     }
     // Cada compra/venta queda registrada: no se borra; solo se puede marcar como anulada
     match /movimientos/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && request.resource.data.by == request.auth.uid
+      allow read: if algun(['stock_ver', 'compras_ver', 'ventas_ver']);
+      allow create: if request.resource.data.by == request.auth.uid
         && request.resource.data.cantidad is number && request.resource.data.productoId is string
-        && request.resource.data.tipo in ['compra', 'venta', 'ajuste'];
-      allow update: if equipo() && resource.data.anulado == false && request.resource.data.anulado == true
+        && ((request.resource.data.tipo == 'compra' && algun(['compras_cargar', 'prod_alta']))
+          || (request.resource.data.tipo == 'venta' && algun(['ventas_cargar', 'rem_crear']))
+          || (request.resource.data.tipo == 'ajuste' && puede('prod_alta')));
+      allow update: if algun(['compras_cargar', 'ventas_cargar', 'prod_alta']) && resource.data.anulado == false && request.resource.data.anulado == true
         && request.resource.data.anuladoBy == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulado', 'anuladoBy', 'anuladoByName', 'anuladoAt']);
       allow delete: if false;
     }
 
-    // ---- Seguimiento de producción: cualquiera del equipo tilda etapas; nada se borra ----
+    // ---- Seguimiento de producción: nada se borra ----
     match /seguimiento/{id} {
-      allow read: if planta();
-      allow create: if equipo() && sello() && request.resource.data.etapas is map
+      allow read: if algun(['prod_ver', 'cot_ver', 'cal_ver', 'rem_ver']);
+      allow create: if algun(['prod_crear', 'cot_crear']) && sello() && request.resource.data.etapas is map
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if planta() && sello() && request.resource.data.etapas is map
+      allow update: if algun(['prod_editar', 'prod_crear', 'cal_ver']) && sello() && request.resource.data.etapas is map
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if false;
     }
@@ -79,9 +93,9 @@ service cloud.firestore {
           && c.codigo is string;
     }
     match /chapas/{id} {
-      allow read: if planta();
-      allow create: if planta() && sello() && chapaValida() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if planta() && sello() && chapaValida()
+      allow read: if puede('chapas');
+      allow create: if puede('chapas') && sello() && chapaValida() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if puede('chapas') && sello() && chapaValida()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.codigo == resource.data.codigo;
       allow delete: if false;
@@ -89,31 +103,31 @@ service cloud.firestore {
 
     // ---- Media: fotos y videos de trabajos; cada uno edita o borra lo que subió ----
     match /media/{id} {
-      allow read: if planta();
-      allow create: if planta() && request.resource.data.by == request.auth.uid
+      allow read: if puede('media');
+      allow create: if puede('media') && request.resource.data.by == request.auth.uid
         && request.resource.data.tipo in ['foto', 'video'] && request.resource.data.url is string;
-      allow update: if planta() && request.resource.data.by == resource.data.by
+      allow update: if puede('media') && request.resource.data.by == resource.data.by
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nota', 'jobId', 'jobLabel', 'cotId', 'clienteId', 'clienteLabel', 'docTipo', 'docId', 'docLabel']);
-      allow delete: if planta() && resource.data.by == request.auth.uid;
+      allow delete: if puede('media') && resource.data.by == request.auth.uid;
     }
 
     // ---- Planos (PDF, DXF, imágenes) de cotizaciones, trabajos y servicios. No se borran: se marcan ----
     match /planos/{id} {
-      allow read: if planta();
-      allow create: if planta() && request.resource.data.by == request.auth.uid
+      allow read: if algun(['planos', 'cot_ver', 'prod_ver', 'srv_ver']);
+      allow create: if algun(['planos', 'cot_crear']) && request.resource.data.by == request.auth.uid
         && request.resource.data.url is string && request.resource.data.nombre is string
         && request.resource.data.nombre.size() < 300 && request.resource.data.deleted == false;
-      allow update: if planta() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'deletedBy', 'deletedByName', 'deletedAt']);
+      allow update: if algun(['planos', 'cot_crear']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'deletedBy', 'deletedByName', 'deletedAt']);
       allow delete: if false;
     }
 
-    // ---- Usuarios extra (admin / producción): solo el admin los da de alta o de baja ----
+    // ---- Usuarios extra: solo el admin los da de alta, cambia permisos o desactiva ----
     match /roles/{email} {
       allow read: if planta();
       allow write: if admin();
     }
 
-    // ---- Registro: entradas a la app (solo admin) y quién cargó qué (socios + admin). No se edita ni se borra ----
+    // ---- Registro: entradas a la app (solo admin) y quién cargó qué. No se edita ni se borra ----
     function logValido(t) {
       return request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
           && request.resource.data.tipo in t && request.resource.data.keys().size() < 20;
@@ -124,11 +138,42 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /registro/{id} {
-      allow read: if equipo();
+      allow read: if puede('registro');
       allow create: if planta() && logValido(['accion']);
       allow update, delete: if false;
     }
 
+    // ---- Clientes: no se borran ----
+    match /clientes/{id} {
+      allow read: if algun(['cli_ver', 'cot_crear', 'rem_crear']);
+      allow create: if algun(['cli_ver', 'cot_crear', 'rem_crear']) && sello() && request.resource.data.razon is string
+        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if algun(['cli_ver', 'cot_crear', 'rem_crear']) && sello() && request.resource.data.razon is string
+        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+
+    // ---- Agenda: servicios técnicos, pedidos a proveedores y eventos del calendario (no se borran: se marcan) ----
+    match /servicios/{id} {
+      allow read: if algun(['srv_ver', 'cal_ver', 'cot_ver']);
+      allow create: if algun(['srv_ver', 'cot_crear']) && sello() && request.resource.data.createdBy == request.auth.uid && request.resource.data.numero is int;
+      allow update: if algun(['srv_ver', 'cal_ver', 'prod_crear']) && sello() && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.numero == resource.data.numero;
+      allow delete: if false;
+    }
+    match /pedidos/{id} {
+      allow read: if algun(['compras_ver', 'cal_ver']);
+      allow create: if algun(['compras_cargar', 'cal_ver']) && sello() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if algun(['compras_cargar', 'cal_ver']) && sello() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
+    match /eventos/{id} {
+      allow read: if puede('cal_ver');
+      allow create: if puede('cal_ver') && sello() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if puede('cal_ver') && sello() && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if false;
+    }
     // Preferencias de cada uno (avisos, confirmaciones de lectura) y hasta dónde leyó cada chat
     match /usuarios/{uid} {
       allow read: if planta();
@@ -137,7 +182,7 @@ service cloud.firestore {
 
     // ---- Chat del equipo (no se edita ni se borra) y celulares para los avisos push ----
     match /chat/{id} {
-      allow read: if planta();
+      allow read: if puede('chat');
       allow create: if planta() && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time
         && request.resource.data.t is string && request.resource.data.t.size() < 4000
@@ -151,21 +196,25 @@ service cloud.firestore {
       allow delete: if planta() && resource.data.uid == request.auth.uid;
     }
 
+    // Numeración y ajustes: los ajustes los cambian socios/admin; la numeración avanza al crear documentos
     match /config/general {
       allow read: if planta();
-      allow write: if equipo()
+      allow write: if algun(['ajustes', 'cot_crear', 'rem_crear', 'prod_alta', 'chapas', 'srv_ver'])
         && request.resource.data.nextCot is int && request.resource.data.nextCot > 0
         && request.resource.data.nextRem is int && request.resource.data.nextRem > 0;
     }
 
+    // ---- Cotizaciones y remitos ----
+    function verDoc(col) { return (col == 'cotizaciones' && puede('cot_ver')) || (col == 'remitos' && puede('rem_ver')); }
+    function editaDoc(col) { return (col == 'cotizaciones' && puede('cot_crear')) || (col == 'remitos' && puede('rem_crear')); }
     match /{col}/{id} {
-      allow read: if equipo() && (col == 'cotizaciones' || col == 'remitos');
-      allow create: if equipo() && (col == 'cotizaciones' || col == 'remitos')
+      allow read: if verDoc(col);
+      allow create: if editaDoc(col)
         && docValido() && sello()
         && request.resource.data.version == 1
         && request.resource.data.createdBy == request.auth.uid;
       // Control de versión: no se puede pisar sin haber visto la última
-      allow update: if equipo() && (col == 'cotizaciones' || col == 'remitos')
+      allow update: if editaDoc(col)
         && docValido() && sello()
         && request.resource.data.version == resource.data.version + 1
         && request.resource.data.numero == resource.data.numero
@@ -174,8 +223,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /historial/{h} {
-        allow read: if equipo();
-        allow create: if equipo() && request.resource.data.by == request.auth.uid;
+        allow read: if verDoc(col);
+        allow create: if editaDoc(col) && request.resource.data.by == request.auth.uid;
         allow update, delete: if false;
       }
     }

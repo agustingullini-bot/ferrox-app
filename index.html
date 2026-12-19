@@ -189,7 +189,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
     </div>
     <div class="list" id="jList"></div>
   </main>
-  <button class="btn fab" id="jFab">+ Seguimiento</button>
+  <button class="btn fab" id="jFab" data-need="prod_crear">+ Seguimiento</button>
 </section>
 
 <style>
@@ -250,7 +250,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
     <label class="sortl">Ordenar por<select id="sSort"><option value="codigo|1">Código</option><option value="nombre|1">Nombre</option><option value="stock|-1">Más stock</option><option value="stock|1">Menos stock</option><option value="valor|-1">Mayor valor</option><option value="ventasCant|-1">Más vendidos</option></select></label>
   </div>
   <div class="list" id="sList"></div><div class="sumline" id="sSum"></div>
-</main><button class="btn fab" id="sFab" data-newprod>+ Producto</button></section>
+</main><button class="btn fab" id="sFab" data-newprod data-need="prod_alta">+ Producto</button></section>
 
 <section id="vPrecios" class="hide"><main>
   <div class="subnav" data-subnav></div>
@@ -262,7 +262,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <section id="vCompras" class="hide"><main>
   <div class="subnav" data-subnav></div>
   <div id="pedBox"></div>
-  <div class="sec" style="margin-bottom:14px"><h2>REGISTRAR COMPRA</h2><form class="bd" id="fCompra" autocomplete="off">
+  <div class="sec" style="margin-bottom:14px" data-need="compras_cargar"><h2>REGISTRAR COMPRA</h2><form class="bd" id="fCompra" autocomplete="off">
     <label>Producto *<input id="cProd" list="prodList" placeholder="Código o nombre"></label><div class="hintl" id="cHint"></div>
     <div class="g2 keep"><label>Fecha<input type="date" id="cFec"></label><label>Cantidad *<input id="cCant" inputmode="decimal"></label></div>
     <div class="g2 keep"><label>Precio unit. (USD)<input id="cPU" inputmode="decimal"></label><label>Total<input id="cTot" readonly tabindex="-1"></label></div>
@@ -276,7 +276,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 
 <section id="vVentas" class="hide"><main>
   <div class="subnav" data-subnav></div>
-  <div class="sec" style="margin-bottom:14px"><h2>REGISTRAR VENTA</h2><form class="bd" id="fVenta" autocomplete="off">
+  <div class="sec" style="margin-bottom:14px" data-need="ventas_cargar"><h2>REGISTRAR VENTA</h2><form class="bd" id="fVenta" autocomplete="off">
     <label>Producto *<input id="vtProd" list="prodList" placeholder="Código o nombre"></label><div class="hintl" id="vHint"></div>
     <div class="g2 keep"><label>Fecha<input type="date" id="vFec"></label><label>Cantidad *<input id="vCant" inputmode="decimal"></label></div>
     <div class="g2 keep"><label>Precio unit. (USD)<input id="vPU" inputmode="decimal" placeholder="a confirmar"></label><label>Total<input id="vTot" readonly tabindex="-1"></label></div>
@@ -432,30 +432,30 @@ async function boot() {
     S.me = me; $('#whoName').textContent = me ? me.name : '';
     if (!me) { S.ed = null; S.pe = null; HT.chatReset(); HA.reset(); HP.adminReset(); HP.planosReset(); show('#vLogin'); return; }
     if (!me.rol) { $('#lgErr').textContent = 'Tu usuario no tiene acceso (o está desactivado). Pedíselo al admin.'; S.store.logout(); return; }
-    const full = me.rol !== 'produccion'; document.body.classList.toggle('rol-prod', !full);
+    const full = HP.full(), has = HP.has; document.body.classList.toggle('rol-prod', !full); HP.applyPerms();
     document.querySelectorAll('#nav [data-tab], #drawer [data-tab]').forEach(b => { b.hidden = !HP.can(b.dataset.tab); });
     document.querySelectorAll('#drawer .drw-g').forEach(g => { let n = g.nextElementSibling, any = false; while (n && !n.classList.contains('drw-g')) { if (n.dataset.tab && !n.hidden) any = true; n = n.nextElementSibling; } g.hidden = !any; });
-    if (!HP.can(S.tab)) S.tab = 'produccion';
+    if (!HP.can(S.tab)) S.tab = HP.firstTab();
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
-    if (full) ['cotizaciones', 'remitos'].forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
-    S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
-    if (full) S.unsubs.push(S.store.watchProducts(onProducts, e => toast(errMsg(e))));
-    if (full) S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
-    S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
-    S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
-    HT.chatReset(); S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
-    if (full) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
+    ['cotizaciones', 'remitos'].filter(col => has(col === 'cotizaciones' ? 'cot_ver' : 'rem_ver')).forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
+    if (['prod_ver', 'cot_ver', 'cal_ver', 'rem_ver'].some(has)) S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
+    if (['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar'].some(has)) S.unsubs.push(S.store.watchProducts(l => onProducts(HP.prodView(l)), e => toast(errMsg(e))));
+    if (['stock_ver', 'compras_ver', 'ventas_ver'].some(has)) S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
+    if (has('chapas')) S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
+    if (has('media')) S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
+    HT.chatReset(); if (has('chat')) S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
+    if (['cli_ver', 'cot_crear', 'rem_crear'].some(has)) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
     HA.reset(); let usersOnce = false;
-    if (full) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); }, e => toast(errMsg(e))));
-    if (full) S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
-    if (full) S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
+    if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); }, e => toast(errMsg(e))));
+    if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
+    if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
     S.store.where = () => TAB_NAMES[S.tab] || S.tab || ''; HP.sessionStart(true);
     S.unsubs.push(S.store.watchUsers(l => { HA.set('users', l); if (!usersOnce) { usersOnce = true; HA.ensureMe(); } }, e => toast(errMsg(e))));
     try { if (window.FerroxAndroid && window.FerroxAndroid.requestPushToken) window.FerroxAndroid.requestPushToken(); } catch (e) {}
     $('#drwWho').textContent = me.name;
     if (S.openAfterLogin) { const o = S.openAfterLogin; S.openAfterLogin = null; openTab(o.tab || 'chat'); if ((o.tab || 'chat') === 'chat' && o.hilo) setTimeout(() => HT.openHilo(o.hilo), 60); } else
     if (S.openChatAfterLogin || /[?&#]chat\b/.test(location.search + location.hash)) { S.openChatAfterLogin = false; openTab('chat'); } else
-    openTab(S.tab === 'ajustes' ? (full ? 'cotizaciones' : 'produccion') : S.tab);
+    openTab(S.tab === 'ajustes' ? HP.firstTab() : S.tab);
   });
 }
 
@@ -502,7 +502,7 @@ async function guardLeave(fn) {
 }
 const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicios', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
 function openTab(tab) {
-  if (S.me && !HP.can(tab)) tab = HP.can('produccion') ? 'produccion' : 'chat';
+  if (S.me && !HP.can(tab)) tab = HP.firstTab();
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);
   if (tab === 'compras') { HA.novSeen('compras'); HA.pedMount($('#pedBox')); }
   if (STOCK_TABS[tab]) { openStockTab(tab); return; }
@@ -516,7 +516,7 @@ function openTab(tab) {
   if (tab === 'produccion') HT.closeJobDetail();
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   if (tab === 'produccion') { HA.novSeen('produccion'); renderJobs(); show('#vJobs'); return; }
-  $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito';
+  $('#fab').textContent = tab === 'cotizaciones' ? '+ Nueva cotización' : '+ Nuevo remito'; $('#fab').dataset.need = tab === 'cotizaciones' ? 'cot_crear' : 'rem_crear';
   HA.novSeen(tab); renderChips(); renderList(); show('#vList');
 }
 $('#nav').addEventListener('click', e => { if (e.target.closest('[data-menu]')) { openMenu(); return; } const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); });
@@ -650,16 +650,17 @@ function renderEditor() {
   }
   if (id) h += `<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn ghost" data-act="hist">Historial</button>
-    ${isCot ? '<button class="btn ghost" data-act="dup">Duplicar</button>' : ''}
-    ${isCot && (jobOfQuote(id) || srvOfQuote(id)) ? `<button class="btn ghost" data-act="quitar">Quitar de ${srvOfQuote(id) ? 'Servicios' : 'Producción'}</button>` : ''}
-    ${d.deleted ? '<button class="btn ghost" data-act="restore">Restaurar</button>' : '<button class="btn dang" data-act="del">Eliminar</button>'}</div>`;
+    ${isCot ? '<button class="btn ghost" data-act="dup" data-need="cot_crear">Duplicar</button>' : ''}
+    ${isCot && (jobOfQuote(id) || srvOfQuote(id)) ? `<button class="btn ghost" data-act="quitar" data-need="prod_crear">Quitar de ${srvOfQuote(id) ? 'Servicios' : 'Producción'}</button>` : ''}
+    ${d.deleted ? `<button class="btn ghost" data-act="restore" data-need="${isCot ? 'cot_crear' : 'rem_crear'}">Restaurar</button>` : `<button class="btn dang" data-act="del" data-need="${isCot ? 'cot_crear' : 'rem_crear'}">Eliminar</button>`}</div>`;
   $('#ed').innerHTML = h;
   renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; const t = $('#items') && $('#items').closest('.sec').querySelector('h2'); if (t) t.textContent = S.ed.data.tipo === 'servicio' ? 'DETALLE DEL SERVICIO' : 'DETALLE DE PRODUCTOS'; renderItems(); }); HP.planosMount($('#plBox'), { cotId: id || '', label: id ? HL.cotLabel(d.numero) : '' }); } renderLive();
+  const nd = isCot ? 'cot_crear' : 'rem_crear';
   $('#edBar').innerHTML = `<button class="btn ghost sm" data-act="back" aria-label="Volver">←</button>
-    <button class="btn" data-act="save">${id ? 'Guardar' : 'Generar'}</button>
+    <button class="btn" data-act="save" data-need="${nd}">${id ? 'Guardar' : 'Generar'}</button>
     <button class="btn ghost" data-act="pdf">PDF</button>
-    ${isCot ? '<button class="btn ghost" data-act="rem">Remito</button>' : ''}
-    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod">${d.tipo === 'servicio' ? (id && srvOfQuote(id) ? 'Ver serv.' : 'Servicio') : id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}
+    ${isCot ? '<button class="btn ghost" data-act="rem" data-need="rem_crear">Remito</button>' : ''}
+    ${isCot && !d.deleted ? `<button class="btn ghost" data-act="prod" data-need="cot_crear">${d.tipo === 'servicio' ? (id && srvOfQuote(id) ? 'Ver serv.' : 'Servicio') : id && jobOfQuote(id) ? 'Ver prod.' : 'Producción'}</button>` : ''}
     ${isCot && id ? '<button class="btn ghost" data-act="chat" aria-label="Comentar en el chat">Chat</button>' : ''}`;
 }
 function renderItems() {
@@ -694,7 +695,7 @@ function renderTotals() {
   }
   const qc = HL.quoteCost(d), cr = box.querySelector('[data-cost]');
   cr.innerHTML = qc ? `<span>Productos de stock: costo ${esc(HL.money(qc.costo, d.moneda))}</span><span>ganancia ${esc(HL.money(qc.ganancia, d.moneda))}${qc.margen == null ? '' : ` (${esc(HL.fmtQty(Math.round(qc.margen)))} %)`}</span>` : '';
-  cr.classList.toggle('hide', !qc);
+  cr.classList.toggle('hide', !qc || !HP.has('cot_costos'));
   box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
   box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
   box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%):` : 'Precios sin IVA';
@@ -1084,7 +1085,7 @@ function renderStock() {
   const valor = all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0);
   $('#stTiles').innerHTML = `<div class="tile"><small>Productos</small><b>${all.length}</b><span>${S.movs.filter(m => !m.anulado).length} movimientos</span></div>
     <div class="tile"><small>Unidades en stock</small><b>${esc(qtyFmt(all.reduce((a, p) => a + Math.max(0, HL.num(p.stock)), 0)))}</b><span>todos los productos</span></div>
-    <div class="tile"><small>Valor del stock</small><b>${esc(usd(valor))}</b><span>a costo promedio</span></div>
+    ${HP.has('costos_ver') ? `<div class="tile"><small>Valor del stock</small><b>${esc(usd(valor))}</b><span>a costo</span></div>` : ''}
     <button class="tile ${sinStock.length ? 'warn' : ''}" data-sf="sin"><small>Sin stock / bajo mínimo</small><b>${sinStock.length} / ${bajos.length}</b><span>tocá para ver cuáles</span></button>`;
   $('#sChips').innerHTML = [['todos', 'Todos'], ['con', 'Con stock'], ['sin', 'Sin stock'], ['bajo', 'Bajo mínimo'], ['inactivos', 'Archivados']].map(([k, l]) => `<button class="chip ${S.sFilter === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('');
   const q = S.sq.trim().toLowerCase();
@@ -1098,10 +1099,10 @@ function renderStock() {
     const st = HL.num(p.stock), cls = st <= 0 ? 'zero' : isLow(p) ? 'lowt' : '';
     return `<button class="pc ${st <= 0 ? 'zero' : ''}" data-pid="${esc(p.id)}"><span class="nm"><b>${HT.prodThumb(p)}<span class="cod">${esc(p.codigo)}</span>${esc(p.nombre)}</b><small>${esc(p.equiv || p.unidad || '')}</small></span>
       <span class="sq ${cls}"><b>${esc(qtyFmt(st))}${isLow(p) && st > 0 ? ' ⚠' : ''}</b><small>en stock</small>${HA.resHtml(p.id) ? '<small>' + HA.resHtml(p.id) + '</small>' : ''}</span>
-      <span class="mt">Compras ${esc(qtyFmt(p.comprasCant))} · Ventas ${esc(qtyFmt(p.ventasCant))} · costo ${esc(usd(p.costo))} · valor ${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</span></button>`;
+      <span class="mt">Compras ${esc(qtyFmt(p.comprasCant))} · Ventas ${esc(qtyFmt(p.ventasCant))} ${HP.has('costos_ver') ? ` · costo ${esc(usd(p.costo))} · valor ${esc(usd(Math.max(0, st) * HL.num(p.costo)))}` : HP.has('precios_ver') && HL.num(p.precio) > 0 ? ` · precio ${esc(usd(p.precio))}` : ''}</span></button>`;
   }).join('') || `<div class="empty">${S.products.length ? 'Nada coincide con la búsqueda o el filtro.' : 'Todavía no hay productos. Creá el primero con “+ Producto” o importá tu planilla desde Ajustes.'}</div>`;
   HA.bindRes($('#sList'));
-  $('#sSum').innerHTML = rows.length ? `${rows.length} productos · <b>${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</b> unidades · <b>${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</b>` : '';
+  $('#sSum').innerHTML = rows.length ? `${rows.length} productos · <b>${esc(qtyFmt(rows.reduce((a, p) => a + HL.num(p.stock), 0)))}</b> unidades${HP.has('costos_ver') ? ` · <b>${esc(usd(rows.reduce((a, p) => a + Math.max(0, HL.num(p.stock)) * HL.num(p.costo), 0)))}</b>` : ''}` : '';
   $('#sSort').value = `${k}|${dir}`;
 }
 $('#vStock').addEventListener('click', e => {
@@ -1129,10 +1130,16 @@ document.addEventListener('click', e => {
 /* ---- Lista de precios ---- */
 function renderPrecios() {
   const q = String($('#lpq').value || '').trim().toLowerCase(), f = S.lpFilter || 'todos';
-  $('#lpChips').innerHTML = [['todos', 'Todos'], ['con', 'Con precio'], ['sin', 'Sin precio'], ['margen', 'Márgenes']].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-lpf="${k}">${l}</button>`).join('');
+  $('#lpChips').innerHTML = [['todos', 'Todos'], ['con', 'Con precio'], ['sin', 'Sin precio'], ...(HP.has('costos_ver') ? [['margen', 'Márgenes']] : [])].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-lpf="${k}">${l}</button>`).join('');
   const rows = S.products.filter(p => p.activo !== false).filter(p => f === 'con' ? HL.num(p.precio) > 0 : f === 'sin' ? !(HL.num(p.precio) > 0) : true)
     .filter(p => !q || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(q)))
     .sort((a, b) => (HL.num(b.precio) > 0) - (HL.num(a.precio) > 0) || String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true }));
+  if (!HP.has('costos_ver')) {
+    const ed = HP.has('precios_editar');
+    $('#lpList').innerHTML = rows.map(p => `<div class="pr" data-pid="${esc(p.id)}"><div class="l1"><span class="cod">${esc(p.codigo)}</span><b>${esc(p.nombre)}</b></div>
+      ${ed ? `<label>Precio venta (USD/u)<input data-lp="precio" inputmode="decimal" value="${HL.num(p.precio) > 0 ? esc(String(p.precio).replace('.', ',')) : ''}" placeholder="sin precio"></label>` : `<div class="l2"><span>Precio de venta: <b>${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'}</b></span>${HP.has('stock_ver') ? `<span>Stock ${esc(qtyFmt(p.stock))}</span>` : ''}${p.equiv ? `<span>${esc(p.equiv)}</span>` : ''}</div>`}</div>`).join('') || '<div class="empty">Sin productos.</div>';
+    return;
+  }
   if (f === 'margen') {
     $('#lpList').innerHTML = `<div class="pr"><div class="l1"><b>Aplicar el mismo margen a todos los de la lista</b></div><div class="g2 keep"><label>Margen %<input id="lpMgAll" inputmode="decimal" placeholder="Ej: 40"></label><button class="btn" id="lpMgGo" style="align-self:end">Aplicar a ${rows.length}</button></div><div class="l2"><span>Precio = costo × (1 + margen). Si cambia el costo, el precio se recalcula solo.</span></div></div>` + rows.map(p => {
       const c = HL.num(p.costo), mg = HL.num(p.margen);
@@ -1152,8 +1159,8 @@ function renderPrecios() {
 $('#lpq').addEventListener('input', renderPrecios);
 $('#vPrecios').addEventListener('click', async e => {
   const f = e.target.closest('[data-lpf]'); if (f) { S.lpFilter = f.dataset.lpf; renderPrecios(); return; }
-  const c = e.target.closest('[data-lpc]'); if (c) { const p = prodById(c.dataset.lpc); if (p) HP.costDialog(p, S.movs, renderPrecios); return; }
-  if (e.target.closest('#lpMgGo')) {
+  const c = e.target.closest('[data-lpc]'); if (c) { if (!HP.has('precios_editar')) { toast('Tu usuario no puede cambiar costos'); return; } const p = prodById(c.dataset.lpc); if (p) HP.costDialog(p, S.movs, renderPrecios); return; }
+  if (e.target.closest('#lpMgGo')) { if (!HP.has('precios_editar')) { toast('Tu usuario no puede cambiar márgenes'); return; }
     const v = $('#lpMgAll').value.trim(); if (v === '') { toast('Poné el margen'); return; }
     const q = String($('#lpq').value || '').trim().toLowerCase(), L = S.products.filter(p => p.activo !== false && (!q || [p.codigo, p.nombre, p.equiv].some(x => String(x || '').toLowerCase().includes(q))));
     if (!(await confirmBox('Aplicar margen', `Margen ${v} % a ${L.length} productos: se recalcula su precio de venta.`, 'Aplicar'))) return;
@@ -1163,7 +1170,7 @@ $('#vPrecios').addEventListener('click', async e => {
 });
 $('#lpList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
 $('#lpList').addEventListener('change', async e => {
-  const inpt = e.target.closest('[data-lp]'); if (!inpt) return; const p = prodById(inpt.closest('[data-pid]').dataset.pid); if (!p) return;
+  const inpt = e.target.closest('[data-lp]'); if (!inpt) return; if (!HP.has('precios_editar')) { toast('Tu usuario no puede cambiar precios'); renderPrecios(); return; } const p = prodById(inpt.closest('[data-pid]').dataset.pid); if (!p) return;
   const k = inpt.dataset.lp, patch = {};
   if (k === 'margen') { try { await HP.setMargen(p, inpt.value); toast(`Margen de ${p.nombre} guardado`); } catch (err) { toast(errMsg(err)); } if (!(document.activeElement && document.activeElement.closest('#lpList'))) renderPrecios(); return; }
   if (k === 'precio') { const v = HL.num(inpt.value); if (v < 0) { toast('El precio no puede ser negativo'); return; } patch.precio = v; patch.precioFecha = new Date().toLocaleDateString('es-AR'); }
@@ -1199,12 +1206,12 @@ async function voidMov(id) {
 const calcTot = (a, b, out) => { const c = HL.num($(a).value), p = $(b).value.trim() === '' ? null : HL.num($(b).value); $(out).value = p == null || !c ? '' : usd(c * p); };
 function syncCompraHint() {
   const p = prodFromInput($('#cProd').value);
-  $('#cHint').textContent = p ? `Stock actual: ${qtyFmt(p.stock)} · costo promedio ${usd(p.costo)}` : '';
+  $('#cHint').textContent = p ? `Stock actual: ${qtyFmt(p.stock)}${HP.has('costos_ver') ? ' · costo ' + usd(p.costo) : ''}` : '';
   calcTot('#cCant', '#cPU', '#cTot');
 }
 function syncVentaHint() {
   const p = prodFromInput($('#vtProd').value);
-  $('#vHint').innerHTML = p ? `Disponible: <b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b> · lista ${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'} · costo ${esc(usd(p.costo))}` : '';
+  $('#vHint').innerHTML = p ? `Disponible: <b class="${HL.num(p.stock) <= 0 ? 'low' : ''}">${esc(qtyFmt(p.stock))}</b> · lista ${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : 'sin precio'}${HP.has('costos_ver') ? ' · costo ' + esc(usd(p.costo)) : ''}` : '';
   if (p && !$('#vPU').value && HL.num(p.precio) > 0) $('#vPU').value = String(p.precio).replace('.', ',');
   calcTot('#vCant', '#vPU', '#vTot');
 }
@@ -1268,8 +1275,8 @@ function stockBox(p) {
   return `<div class="big ${st <= 0 ? 'low' : ''}">${esc(qtyFmt(st))} <span style="font-size:16px;color:var(--mute)">${esc(p.unidad || 'unidades')}</span></div>
     <div class="kv"><div><span>Compras totales</span><b>${esc(qtyFmt(p.comprasCant))}</b></div><div><span>Ventas totales</span><b>${esc(qtyFmt(p.ventasCant))}</b></div>
     ${HL.num(p.ajustesCant) ? `<div><span>Ajustes por conteo</span><b>${esc(qtyFmt(p.ajustesCant))}</b></div>` : ''}
-    <div><span>Costo promedio</span><b>${esc(usd(p.costo))}</b></div><div><span>Valor del stock</span><b>${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</b></div>
-    <div><span>Margen s/ costo</span><b>${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</b></div></div>
+    ${HP.has('costos_ver') ? `<div><span>Costo</span><b>${esc(usd(p.costo))}</b></div><div><span>Valor del stock</span><b>${esc(usd(Math.max(0, st) * HL.num(p.costo)))}</b></div>
+    <div><span>Margen s/ costo</span><b>${m == null ? '—' : esc(HL.fmtQty(Math.round(m))) + ' %'}</b></div>` : HP.has('precios_ver') ? `<div><span>Precio de venta</span><b>${HL.num(p.precio) > 0 ? esc(usd(p.precio)) : '—'}</b></div>` : ''}</div>
     ${isLow(p) ? `<p class="lowt" style="margin:0">Por debajo del mínimo (${esc(qtyFmt(p.stockMin))})</p>` : ''}`;
 }
 function renderProduct(live) {
