@@ -9,12 +9,8 @@ service firebase.storage {
         'simon@ferrox.app'
       ];
     }
-    function rol(r) {
-      return request.auth != null
-        && firestore.exists(/databases/(default)/documents/roles/$(request.auth.token.email))
-        && firestore.get(/databases/(default)/documents/roles/$(request.auth.token.email)).data.rol == r
-        && firestore.get(/databases/(default)/documents/roles/$(request.auth.token.email)).data.activo == true;
-    }
+    // Rol que el admin le pone a cada usuario extra (va dentro del inicio de sesión)
+    function rol(r) { return request.auth != null && request.auth.token.rol == r; }
     function equipo() { return socio() || (request.auth != null && request.auth.token.email == 'admin@ferrox.app') || rol('admin'); }
     function planta() { return equipo() || rol('produccion'); }
     // Foto de referencia de cada producto (la app la achica a ~1600 px)
