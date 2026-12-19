@@ -36,6 +36,9 @@
     if (!u) return '';
     return u.includes('@') ? u : u + '@' + (domain || 'ferrox.app');
   }
+  // Rol fijo por mail: los 3 socios; admin@ arranca como admin (los demás vienen de la colección roles)
+  const SOCIOS = ['agustin', 'maximiliano', 'simon', 'usuario2', 'usuario3'];
+  function rolBase(email) { const u = String(email || '').toLowerCase().split('@'); if (u[1] === 'ferrox.app' || u[1] === 'demo') { if (SOCIOS.includes(u[0]) && (u[1] === 'demo' || !/^usuario/.test(u[0]))) return 'socio'; if (u[0] === 'admin') return 'admin'; } return ''; }
   function displayName(email) {
     const u = String(email || '').split('@')[0] || '';
     return u ? u.charAt(0).toUpperCase() + u.slice(1) : '';
@@ -61,6 +64,18 @@
   }
   // Margen sobre costo (igual que la planilla): (venta - costo) / costo
   function margin(costo, precio) { costo = num(costo); precio = num(precio); return costo > 0 && precio > 0 ? round2((precio - costo) / costo * 100) : null; }
+  // Costo que usa la lista de precios según lo que elija cada producto (costoRef):
+  //  'ult' (por defecto) = precio unitario de la última compra · 'prom' = promedio ponderado · id de una compra o 'manual' = fijo, no cambia solo
+  // Si el producto tiene margen cargado, el precio de venta se recalcula cuando cambia el costo.
+  function costFields(p, m, sign, o) {
+    const ref = (p && p.costoRef) || 'ult'; let costo = num(p && p.costo);
+    if (ref === 'prom') costo = num(o.comprasCant) > 0 ? avgCost(o) : costo;
+    else if (ref === 'ult' && m && m.tipo === 'compra' && sign > 0 && m.precioUnit != null && m.precioUnit !== '') costo = num(m.precioUnit);
+    const r = { costo };
+    if (num(p && p.margen) > 0 && costo > 0 && costo !== num(p && p.costo)) { r.precio = priceFor(costo, p.margen); r.precioFecha = new Date().toLocaleDateString('es-AR'); }
+    return r;
+  }
+  const priceFor = (costo, margen) => round2(num(costo) * (1 + num(margen) / 100));
   // Costo promedio ponderado: total gastado en compras / unidades compradas
   const avgCost = p => num(p && p.comprasCant) > 0 ? Math.round(num(p.comprasTotal) / num(p.comprasCant) * 10000) / 10000 : num(p && p.costo);
   // "02/07/2026", "08/08/2026 (sábado noche)", Date o número de serie de Excel -> "2026-07-02"
@@ -119,7 +134,7 @@
   }
 
   // ---- Seguimiento de producción ----
-  const STAGES = [['diseno', 'Diseño'], ['corte', 'Corte'], ['plegado', 'Plegado'], ['pintura', 'Pintura'], ['armado', 'Armado'], ['entrega', 'Entregado / transporte']];
+  const STAGES = [['diseno', 'Diseño'], ['corte', 'Corte'], ['plegado', 'Plegado'], ['soldadura', 'Soldadura'], ['pintura', 'Pintura'], ['armado', 'Armado'], ['entrega', 'Entregado / transporte']];
   const OPTIONAL_STAGES = STAGES.map(s => s[0]); // todas las etapas se tildan según el trabajo
   const stageLabel = k => (STAGES.find(s => s[0] === k) || [k, k])[1];
   // Trabajo nuevo desde una cotización; on = { plegado: true, ... } para las etapas opcionales
@@ -156,12 +171,30 @@
   const stageNotes = e => Object.entries((e && e.notas) || {}).filter(([, n]) => n && n.t).map(([id, n]) => Object.assign({ id }, n)).sort((a, b) => (a.at || 0) - (b.at || 0));
   // ---- Procesos por ítem de la cotización (uso interno, no sale en el PDF) ----
   const PROCS = [['', 'Sin definir'], ['corte', 'Solo corte'], ['corte_plegado', 'Corte + plegado'], ['plegado', 'Solo plegado'], ['otro', 'Otro proceso']];
+  // Procesos tildables por ítem (selección múltiple). Los propios ("Otro") se guardan como "x:Nombre".
+  const PROC_LIST = {
+    producto: [['corte', 'Corte láser'], ['plegado', 'Plegado'], ['soldadura', 'Soldadura'], ['pintura', 'Pintura'], ['agujereado', 'Agujereado / roscado'], ['armado', 'Armado']],
+    servicio: [['diagnostico', 'Diagnóstico'], ['reparacion', 'Reparación'], ['instalacion', 'Instalación'], ['mantenimiento', 'Mantenimiento'], ['repuestos', 'Repuestos']]
+  };
+  const LEGACY_PROC = { corte: ['corte'], corte_plegado: ['corte', 'plegado'], plegado: ['plegado'], otro: ['x:Otro'] };
+  function itemProcs(it) {
+    if (!it) return [];
+    if (Array.isArray(it.procs)) return it.procs.filter(x => typeof x === 'string' && x);
+    return LEGACY_PROC[it.proc] ? LEGACY_PROC[it.proc].slice() : [];
+  }
+  function procLabel(k) {
+    if (String(k).startsWith('x:')) return String(k).slice(2);
+    const f = PROC_LIST.producto.concat(PROC_LIST.servicio).find(p => p[0] === k); return f ? f[1] : k;
+  }
   function quotePieces(q) {
     const r = { corte: 0, corte_plegado: 0, plegado: 0, otro: 0, sin: 0 };
     ((q && q.items) || []).forEach(it => {
       if (!String(it.desc || '').trim() && !num(it.cantidad)) return;
-      if (it.productoId && !it.proc) return; // reventa de stock: no pasa por el taller
-      const k = it.proc && r[it.proc] != null ? it.proc : 'sin'; r[k] = round2(r[k] + (num(it.cantidad) || 1));
+      const ps = itemProcs(it);
+      if (it.productoId && !ps.length) return; // reventa de stock: no pasa por el taller
+      const c = ps.includes('corte'), pl = ps.includes('plegado');
+      const k = c && pl ? 'corte_plegado' : c ? 'corte' : pl ? 'plegado' : ps.length ? 'otro' : 'sin';
+      r[k] = round2(r[k] + (num(it.cantidad) || 1));
     });
     return r;
   }
@@ -172,7 +205,8 @@
   }
   function stagesFromQuote(q) {
     const p = quotePieces(q), corte = p.corte + p.corte_plegado, pleg = p.corte_plegado + p.plegado;
-    return { diseno: true, corte: corte > 0 || pleg === 0, plegado: pleg > 0, pintura: false, armado: false, entrega: true };
+    const all = ((q && q.items) || []).reduce((a, it) => a.concat(itemProcs(it)), []), has = k => all.includes(k);
+    return { diseno: true, corte: corte > 0 || (pleg === 0 && !all.length), plegado: pleg > 0, soldadura: has('soldadura'), pintura: has('pintura'), armado: has('armado') || has('agujereado'), entrega: true };
   }
   // ---- Stock de chapa: chapas enteras y recortes (polígono en mm, eje Y hacia arriba) ----
   const MATERIALES = ['Hierro DD (decapado)', 'Hierro LAF (laminado en frío)', 'Hierro LAC (laminado en caliente)', 'Galvanizado', 'Inoxidable 304', 'Inoxidable 430', 'Aluminio', 'Otro'];
@@ -321,6 +355,14 @@
   };
   const srvLabel = n => 'S-' + String(n || 0).padStart(3, '0');
   const REM_OPTS = [['d1', 'El día anterior a las 18:00'], ['d0', 'El mismo día a las 8:00'], ['h1', '1 hora antes (si tiene hora)']];
+  // Avisos propios: "D<días>@HH:MM" (ej. D2@07:30 = 2 días antes a las 7:30; D0 = el mismo día) y "H<horas>" (horas antes de la hora del evento; si no tiene hora, desde las 9:00)
+  function remOptLabel(o) {
+    const f = REM_OPTS.find(x => x[0] === o); if (f) return f[1];
+    let m = /^D(\d{1,2})@(\d{2}:\d{2})$/.exec(o || '');
+    if (m) return (+m[1] === 0 ? 'El mismo día' : +m[1] === 1 ? 'El día anterior' : m[1] + ' días antes') + ' a las ' + m[2];
+    m = /^H(\d{1,3})$/.exec(o || ''); if (m) return m[1] + (m[1] === '1' ? ' hora' : ' horas') + ' antes';
+    return o;
+  }
   const REM_DEFAULT = { limite: ['d1', 'd0'], entrega: ['d1', 'd0'], proveedor: ['d0'], servicio: ['d1', 'd0', 'h1'], otro: ['d0'] };
   // Fecha local de Argentina (UTC-3, sin horario de verano) → milisegundos
   const arMs = (fecha, hora) => Date.parse(`${fecha}T${hora || '00:00'}:00-03:00`);
@@ -331,6 +373,11 @@
       if (o === 'd1') out.push([o, day - 6 * 3600e3]);            // 18:00 del día anterior
       else if (o === 'd0') out.push([o, day + 8 * 3600e3]);       // 08:00 del día
       else if (o === 'h1' && item.hora) out.push([o, arMs(item.fecha, item.hora) - 3600e3]);
+      else {
+        let m = /^D(\d{1,2})@(\d{2}):(\d{2})$/.exec(o || '');
+        if (m) out.push([o, day - (+m[1]) * 864e5 + (+m[2]) * 3600e3 + (+m[3]) * 60e3]);
+        else if ((m = /^H(\d{1,3})$/.exec(o || ''))) out.push([o, arMs(item.fecha, item.hora || '09:00') - (+m[1]) * 3600e3]);
+      }
     });
     return out;
   }
@@ -364,7 +411,16 @@
       (q.insumos || []).forEach(i => add(i.productoId, i.cantidad, { tipo: 'cot', id: q.id, label: cotLabel(q.numero) + ' (cotizando)' + (q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : '') })));
     return r;
   }
-  const api = { STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
+  // Cotizaciones sin movimiento: a quien la hizo se le pregunta si la envió (1 día en Pendiente) o si la rechazaron (3 días sin actividad)
+  const NUDGE_FROM = Date.UTC(2026, 11, 19, 3); // solo cotizaciones hechas desde que existe el aviso
+  function quoteNudge(q, now) {
+    if (!q || q.deleted || q.historica || q.importada || num(q.createdAt) < NUDGE_FROM) return null;
+    const est = q.estado || 'Pendiente', last = Math.max(num(q.updatedAt), num(q.createdAt), num(q.nudgeAt));
+    if (est === 'Pendiente' && !q.enviadaConf && now - last >= 864e5) return { tipo: 'enviada', key: 'env_' + q.id + '_' + Math.floor(last / 1000) };
+    if ((est === 'Enviada' || (est === 'Pendiente' && q.enviadaConf === 'no')) && now - last >= 3 * 864e5) return { tipo: 'rechazo', key: 'rech_' + q.id + '_' + Math.floor(last / 1000) };
+    return null;
+  }
+  const api = { rolBase, NUDGE_FROM, PROC_LIST, itemProcs, procLabel, remOptLabel, costFields, priceFor, quoteNudge, STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
     MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty, CAL_TIPOS, srvLabel, REM_OPTS, REM_DEFAULT, arMs, remTimes, calItems, reservas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;

@@ -4,6 +4,7 @@
 (function (root) {
   const HL = root.HL;
   let A = null; // adaptador de cada app (modal, toast, store, etc.)
+  const prodUser = () => !!(root.HP && root.HP.isProd());
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtT = t => t ? new Date(t).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
   const fmtH = t => t ? new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
@@ -189,7 +190,7 @@
     jd.el.innerHTML = `<div class="hx hx-jd">
       <div class="hx-jh"><button class="hx-b" data-hx-back aria-label="Volver">← Volver</button><div class="t"><h2>${esc(j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '')}${esc(j.cliente || '(sin cliente)')}</h2>
         <p>${esc(j.titulo || '')}${j.entrega ? ' · ' + esc(j.entrega) : ''}</p></div>
-        ${j.cotId && q ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-chat>Comentar en el chat</button><button class="hx-b" data-hx-edit>Editar</button></div>
+        ${j.cotId && q ? `<button class="hx-b" data-hx-quote>Ver cotización</button>` : ''}<button class="hx-b" data-hx-chat>Comentar en el chat</button>${prodUser() ? '' : `<button class="hx-b" data-hx-edit>Editar</button>${j.deleted ? '' : '<button class="hx-b" data-hx-quitar>Quitar de producción</button>'}`}</div>
       <div class="hx-card" style="display:grid;gap:8px">
         <div class="hx-pb ${p.finished ? 'fin' : ''}"><i style="width:${p.pct}%"></i></div>
         <div>${p.finished ? '<b class="hx-g">Terminado</b>' : `<b>${p.done} de ${p.total} etapas</b>${p.curso.length ? ` · <span class="${p.curso.some(c => c.late) ? 'hx-r' : 'hx-y'}">en curso: ${esc(p.curso.map(c => c.label).join(', '))}</span>` : ''}${p.next ? ` · sigue ${esc(p.next.label)}` : ''}`}</div>
@@ -199,9 +200,12 @@
       </div>
       <div data-hx-dates></div>
       <p class="hx-help">Tocá una etapa para iniciarla (con horas estimadas), terminarla o dejar notas. Amarillo = en curso · rojo = pasó el tiempo estimado · verde = terminada.</p>
-      <div class="hx-stages">${cards}</div></div>`;
+      <div class="hx-stages">${cards}</div>
+      <div class="hx-h" style="margin-top:16px">PLANOS</div><div class="hx-card" data-hx-planos></div></div>`;
     jd.el.querySelector('[data-hx-back]').onclick = () => A.jobBack();
-    jd.el.querySelector('[data-hx-edit]').onclick = () => A.editJob(j);
+    const eb = jd.el.querySelector('[data-hx-edit]'); if (eb) eb.onclick = () => A.editJob(j);
+    const qb2 = jd.el.querySelector('[data-hx-quitar]'); if (qb2) qb2.onclick = async () => { if (await root.HP.quitarProd(q || null, j, null)) A.jobBack(); };
+    if (root.HP) root.HP.planosMount(jd.el.querySelector('[data-hx-planos]'), { jobId: j.id, cotId: j.cotId || '', label: jobLabel(j) });
     const qb = jd.el.querySelector('[data-hx-quote]'); if (qb) qb.onclick = () => A.openQuote(j.cotId);
     jd.el.querySelector('[data-hx-chat]').onclick = () => chatWith(jobRef(j));
     jd.el.querySelectorAll('[data-hx-st]').forEach(b => b.onclick = () => stageDialog(j, b.dataset.hxSt));

@@ -209,12 +209,14 @@
   function jobDatesDialog(j, fecha) {
     if (!j) return;
     A().modal(`<div class="hx hx-dlg"><h3>Fechas de ${esc(I.jobLabel(j))}</h3>
-      <div class="hx-row"><label><span><i class="ha-tag" style="background:${T.limite.color};padding:0 6px">&nbsp;</i> Fecha límite (compromiso con el cliente)</span><input type="date" data-f="fechaLimite" value="${esc(j.fechaLimite || (fecha && !j.fechaEntrega ? fecha : ''))}"></label><label>Hora<input type="time" data-f="horaLimite" value="${esc(j.horaLimite || '')}"></label></div>
-      <div class="hx-row"><label><span><i class="ha-tag" style="background:${T.entrega.color};padding:0 6px">&nbsp;</i> Entrega estimada</span><input type="date" data-f="fechaEntrega" value="${esc(j.fechaEntrega || '')}"></label><label>Hora<input type="time" data-f="horaEntrega" value="${esc(j.horaEntrega || '')}"></label></div>
+      <div class="hx-row"><label><span><i class="ha-tag" style="background:${T.limite.color};padding:0 6px">&nbsp;</i> Fecha límite (opcional)</span><input type="date" data-f="fechaLimite" value="${esc(j.fechaLimite || '')}"></label><label>Hora<input type="time" data-f="horaLimite" value="${esc(j.horaLimite || '')}"></label></div>
+      <div class="hx-row"><label><span><i class="ha-tag" style="background:${T.entrega.color};padding:0 6px">&nbsp;</i> Entrega estimada</span><input type="date" data-f="fechaEntrega" value="${esc(j.fechaEntrega || (fecha && !j.fechaLimite ? fecha : ''))}"></label><label>Hora<input type="time" data-f="horaEntrega" value="${esc(j.horaEntrega || '')}"></label></div>
       <div class="hx-row"><label>Responsable de la entrega<select data-f="asig">${whoOpts((j.entregaAsig || {}).uid || '')}</select></label></div>
-      <p class="hx-help">Aparecen en el calendario; al responsable le llegan los recordatorios.</p></div>`,
+      <p class="hx-help">Las dos son opcionales: si el trabajo no tiene un límite, cargá solo la entrega estimada. Aparecen en el calendario y al responsable le llegan los recordatorios.</p>
+      <div><button type="button" class="hx-b" data-nolim>Sin fecha límite</button></div></div>`,
       `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
         d.querySelector('[data-x]').onclick = close;
+        d.querySelector('[data-nolim]').onclick = () => { d.querySelector('[data-f="fechaLimite"]').value = ''; d.querySelector('[data-f="horaLimite"]').value = ''; };
         d.querySelector('[data-ok]').onclick = async () => {
           const v = k => d.querySelector(`[data-f="${k}"]`).value; const uid = v('asig');
           const patch = { fechaLimite: v('fechaLimite'), horaLimite: v('horaLimite'), fechaEntrega: v('fechaEntrega'), horaEntrega: v('horaEntrega'), entregaAsig: uid ? { uid, name: whoName(uid) } : null, fechasAt: Date.now(), fechasBy: me().uid };
@@ -298,11 +300,15 @@
             <td>${est === 'reservado' ? '<span class="ha-st" style="color:#a970ff">reservado</span>' : est === 'usado' ? `<span class="ha-st hx-g">usado ${esc(HL.fmtQty(i.usado != null ? i.usado : i.cantidad))}</span>${i.devuelto ? ` <span class="ha-st hx-m">volvió ${esc(HL.fmtQty(i.devuelto))}</span>` : ''}` : '<span class="ha-st hx-m">volvió al stock</span>'}</td>
             <td>${abierto && est === 'reservado' ? `<button class="hx-b" data-irm="${k}" aria-label="Quitar">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="hx-m">Sin insumos cargados.</td></tr>'}
       </tbody></table>
-      ${abierto ? '<div style="margin-top:8px"><button class="hx-b" data-sa="ins">+ Agregar insumo del stock</button></div>' : ''}</div>`;
+      ${abierto ? '<div style="margin-top:8px"><button class="hx-b" data-sa="ins">+ Agregar insumo del stock</button></div>' : ''}
+      <div class="hx-h" style="margin-top:14px">PLANOS</div><div class="hx-card" data-splanos></div>
+      ${s.cotId ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar">Quitar de Servicios</button></div>' : ''}</div>`;
     el.querySelector('[data-sb]').onclick = srvBack;
+    if (root.HP) root.HP.planosMount(el.querySelector('[data-splanos]'), { srvId: s.id, cotId: s.cotId || '', label: HL.srvLabel(s.numero) });
     el.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
       const a = b.dataset.sa;
       if (a === 'agenda') srvDialog(s); else if (a === 'cot') A().openQuote(s.cotId); else if (a === 'chat') I.openHilo(I.hiloOf({ tipo: 'srv', id: s.id }));
+      else if (a === 'quitar') root.HP.quitarProd(s.cotId ? A().quote(s.cotId) : null, null, s).then(ok => { if (ok) srvBack(); });
       else if (a === 'fin') closeout(s, true); else if (a === 'cancel') cancelSrv(s); else if (a === 'ins') insumoDialog(list => A().store().patchDoc('servicios', s.id, { insumos: ins.concat(list) }).catch(x => A().toast(A().errMsg(x))));
     });
     el.querySelectorAll('[data-irm]').forEach(b => b.onclick = async () => { const L = ins.slice(); L.splice(+b.dataset.irm, 1); try { await A().store().patchDoc('servicios', s.id, { insumos: L }); } catch (x) { A().toast(A().errMsg(x)); } });
@@ -548,13 +554,29 @@
     el.innerHTML = `<div class="ha ha-pref"><label class="ck"><input type="checkbox" data-pr="receipts" ${p.receipts ? 'checked' : ''} style="width:auto;min-height:0"> Confirmaciones de lectura en el chat <span class="hx-m">(si las apagás, nadie ve si leíste y vos tampoco ves si leyeron)</span></label>
       <label class="ck"><input type="checkbox" data-pr="avisoNuevo" ${p.avisoNuevo ? 'checked' : ''} style="width:auto;min-height:0"> Avisarme cuando otro agrega algo al calendario</label>
       <div class="hx-h">RECORDATORIOS DEL CALENDARIO (a vos, cuando sos el responsable o no hay responsable)</div>
-      ${Object.entries(T).map(([k, t]) => `<div class="tp"><b><i class="ha-tag" style="background:${t.color};padding:0 6px">&nbsp;</i> ${esc(t.label)}</b>${HL.REM_OPTS.map(([o, l]) => `<label class="ck"><input type="checkbox" data-rem="${k}:${o}" ${(p.rem[k] || []).includes(o) ? 'checked' : ''} style="width:auto;min-height:0"> ${esc(l)}</label>`).join('')}</div>`).join('')}
-      <p class="hx-help">Los recordatorios llegan al celular como notificación aunque la app esté cerrada.</p></div>`;
+      ${Object.entries(T).map(([k, t]) => { const cus = (p.rem[k] || []).filter(o => !HL.REM_OPTS.some(x => x[0] === o));
+        return `<div class="tp"><b><i class="ha-tag" style="background:${t.color};padding:0 6px">&nbsp;</i> ${esc(t.label)}</b>${HL.REM_OPTS.map(([o, l]) => `<label class="ck"><input type="checkbox" data-rem="${k}:${o}" ${(p.rem[k] || []).includes(o) ? 'checked' : ''} style="width:auto;min-height:0"> ${esc(l)}</label>`).join('')}
+        ${cus.length ? `<div class="hx-chips">${cus.map(o => `<span class="hx-chip">${esc(HL.remOptLabel(o))} <button type="button" class="hx-b" data-rmx="${k}|${esc(o)}" aria-label="Quitar aviso" style="min-height:0;padding:0 6px">✕</button></span>`).join('')}</div>` : ''}
+        <div class="hx-row" style="align-items:center;gap:6px"><select data-am="${k}" aria-label="Cuándo" style="flex:1 1 150px">${[0, 1, 2, 3, 4, 5, 7].map(n => `<option value="D${n}">${n === 0 ? 'El mismo día' : n === 1 ? 'El día anterior' : n + ' días antes'}</option>`).join('')}<option value="H">Horas antes del horario</option></select>
+          <input type="time" data-at="${k}" value="07:30" aria-label="Hora" style="flex:0 1 110px"><input data-ah="${k}" inputmode="numeric" placeholder="horas" aria-label="Horas antes" style="flex:0 1 80px;display:none">
+          <button type="button" class="hx-b" data-aa="${k}">+ Agregar aviso</button></div></div>`; }).join('')}
+      <p class="hx-help">Los recordatorios llegan al celular como notificación aunque la app esté cerrada. Podés sumar los que quieras (por ejemplo, 2 días antes a las 7:30, o 3 horas antes).</p></div>`;
+    const saveRem = rem => A().store().setMine({ rem }).then(() => A().toast('Guardado')).catch(x => A().toast(A().errMsg(x)));
+    const curRem = () => { const r = {}; Object.keys(T).forEach(k => { r[k] = (myPrefs().rem[k] || []).slice(); }); return r; };
     el.querySelectorAll('[data-pr]').forEach(c => c.onchange = () => A().store().setMine({ [c.dataset.pr]: c.checked }).then(() => A().toast('Guardado')).catch(x => A().toast(A().errMsg(x))));
     el.querySelectorAll('[data-rem]').forEach(c => c.onchange = () => {
-      const rem = {}; Object.keys(T).forEach(k => { rem[k] = HL.REM_OPTS.map(([o]) => o).filter(o => el.querySelector(`[data-rem="${k}:${o}"]`).checked); });
-      A().store().setMine({ rem }).then(() => A().toast('Guardado')).catch(x => A().toast(A().errMsg(x)));
+      const rem = curRem(); Object.keys(T).forEach(k => { const cus = rem[k].filter(o => !HL.REM_OPTS.some(x => x[0] === o)); rem[k] = HL.REM_OPTS.map(([o]) => o).filter(o => el.querySelector(`[data-rem="${k}:${o}"]`).checked).concat(cus); });
+      saveRem(rem);
     });
+    el.querySelectorAll('[data-am]').forEach(sel => sel.onchange = () => { const k = sel.dataset.am, h = sel.value === 'H'; el.querySelector(`[data-at="${k}"]`).style.display = h ? 'none' : ''; el.querySelector(`[data-ah="${k}"]`).style.display = h ? '' : 'none'; });
+    el.querySelectorAll('[data-aa]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.aa, m = el.querySelector(`[data-am="${k}"]`).value; let o;
+      if (m === 'H') { const n = parseInt(el.querySelector(`[data-ah="${k}"]`).value, 10); if (!(n > 0 && n < 1000)) { A().toast('Poné cuántas horas antes'); return; } o = 'H' + n; }
+      else { const t = el.querySelector(`[data-at="${k}"]`).value; if (!/^\d{2}:\d{2}$/.test(t)) { A().toast('Poné la hora'); return; } o = m + '@' + t; }
+      const rem = curRem(); if (rem[k].includes(o)) { A().toast('Ese aviso ya está'); return; } rem[k].push(o);
+      await saveRem(rem); setTimeout(renderPrefs, 300);
+    });
+    el.querySelectorAll('[data-rmx]').forEach(b => b.onclick = async () => { const [k, o] = b.dataset.rmx.split('|'), rem = curRem(); rem[k] = rem[k].filter(x => x !== o); await saveRem(rem); setTimeout(renderPrefs, 300); });
   }
   // Al iniciar sesión: crea mi ficha de usuario (para asignar responsables y para las confirmaciones de lectura)
   function ensureMe() { const u = me(); if (!u.uid) return; const mine = D.users.find(x => x.id === u.uid); if (!mine || mine.name !== u.name) A().store().setMine({}).catch(() => {}); }

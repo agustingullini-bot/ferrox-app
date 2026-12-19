@@ -1,16 +1,27 @@
 rules_version = '2';
 // Ferrox Hornero — reglas de seguridad de Firestore.
-// Solo los usuarios de la lista pueden leer o escribir. Editá la lista si cambia el equipo.
+// Socios y admin: todo. Producción: solo trabajos, chapas, fotos, planos y chat (sin precios).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function equipo() {
-      return request.auth != null && request.auth.token.email in [
+    // Roles: los 3 socios fijos; admin y producción en la colección "roles" (la maneja el admin desde la app)
+    function mail() { return request.auth.token.email; }
+    function socio() {
+      return request.auth != null && mail() in [
         'agustin@ferrox.app',
         'maximiliano@ferrox.app',
         'simon@ferrox.app'
       ];
     }
+    function rolDoc() { return get(/databases/$(database)/documents/roles/$(mail())).data; }
+    function tieneRol(r) {
+      return request.auth != null && exists(/databases/$(database)/documents/roles/$(mail()))
+          && rolDoc().rol == r && rolDoc().activo == true;
+    }
+    function admin() { return request.auth != null && (mail() == 'admin@ferrox.app' || tieneRol('admin')); }
+    function equipo() { return socio() || admin(); }
+    // Producción (Procesos 1, Procesos 2…): ven trabajos en producción, chapas, fotos, planos y chat. Nada de precios.
+    function planta() { return equipo() || tieneRol('produccion'); }
     function sello() {
       return request.resource.data.updatedBy == request.auth.uid
           && request.resource.data.updatedAt == request.time;
@@ -52,10 +63,10 @@ service cloud.firestore {
 
     // ---- Seguimiento de producción: cualquiera del equipo tilda etapas; nada se borra ----
     match /seguimiento/{id} {
-      allow read: if equipo();
+      allow read: if planta();
       allow create: if equipo() && sello() && request.resource.data.etapas is map
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && sello() && request.resource.data.etapas is map
+      allow update: if planta() && sello() && request.resource.data.etapas is map
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if false;
     }
@@ -68,9 +79,9 @@ service cloud.firestore {
           && c.codigo is string;
     }
     match /chapas/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && sello() && chapaValida() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && sello() && chapaValida()
+      allow read: if planta();
+      allow create: if planta() && sello() && chapaValida() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if planta() && sello() && chapaValida()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.codigo == resource.data.codigo;
       allow delete: if false;
@@ -78,55 +89,56 @@ service cloud.firestore {
 
     // ---- Media: fotos y videos de trabajos; cada uno edita o borra lo que subió ----
     match /media/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && request.resource.data.by == request.auth.uid
+      allow read: if planta();
+      allow create: if planta() && request.resource.data.by == request.auth.uid
         && request.resource.data.tipo in ['foto', 'video'] && request.resource.data.url is string;
-      allow update: if equipo() && request.resource.data.by == resource.data.by
+      allow update: if planta() && request.resource.data.by == resource.data.by
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nota', 'jobId', 'jobLabel', 'cotId', 'clienteId', 'clienteLabel', 'docTipo', 'docId', 'docLabel']);
-      allow delete: if equipo() && resource.data.by == request.auth.uid;
+      allow delete: if planta() && resource.data.by == request.auth.uid;
     }
 
-    // ---- Clientes: cualquiera del equipo los carga y edita; no se borran ----
-    match /clientes/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && sello() && request.resource.data.razon is string
-        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && sello() && request.resource.data.razon is string
-        && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
-        && request.resource.data.createdBy == resource.data.createdBy;
+    // ---- Planos (PDF, DXF, imágenes) de cotizaciones, trabajos y servicios. No se borran: se marcan ----
+    match /planos/{id} {
+      allow read: if planta();
+      allow create: if planta() && request.resource.data.by == request.auth.uid
+        && request.resource.data.url is string && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() < 300 && request.resource.data.deleted == false;
+      allow update: if planta() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'deletedBy', 'deletedByName', 'deletedAt']);
       allow delete: if false;
     }
 
-    // ---- Agenda: servicios técnicos, pedidos a proveedores y eventos del calendario (no se borran: se marcan) ----
-    match /servicios/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid && request.resource.data.numero is int;
-      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.numero == resource.data.numero;
-      allow delete: if false;
+    // ---- Usuarios extra (admin / producción): solo el admin los da de alta o de baja ----
+    match /roles/{email} {
+      allow read: if planta();
+      allow write: if admin();
     }
-    match /pedidos/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy;
-      allow delete: if false;
+
+    // ---- Registro: entradas a la app (solo admin) y quién cargó qué (socios + admin). No se edita ni se borra ----
+    function logValido(t) {
+      return request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.tipo in t && request.resource.data.keys().size() < 20;
     }
-    match /eventos/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && sello() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if equipo() && sello() && request.resource.data.createdBy == resource.data.createdBy;
-      allow delete: if false;
+    match /accesos/{id} {
+      allow read: if admin();
+      allow create: if planta() && logValido(['login', 'logout']);
+      allow update, delete: if false;
     }
+    match /registro/{id} {
+      allow read: if equipo();
+      allow create: if planta() && logValido(['accion']);
+      allow update, delete: if false;
+    }
+
     // Preferencias de cada uno (avisos, confirmaciones de lectura) y hasta dónde leyó cada chat
     match /usuarios/{uid} {
-      allow read: if equipo();
-      allow write: if equipo() && uid == request.auth.uid;
+      allow read: if planta();
+      allow write: if planta() && uid == request.auth.uid;
     }
 
     // ---- Chat del equipo (no se edita ni se borra) y celulares para los avisos push ----
     match /chat/{id} {
-      allow read: if equipo();
-      allow create: if equipo() && request.resource.data.by == request.auth.uid
+      allow read: if planta();
+      allow create: if planta() && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time
         && request.resource.data.t is string && request.resource.data.t.size() < 4000
         && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
@@ -135,12 +147,12 @@ service cloud.firestore {
     }
     match /tokens/{tok} {
       allow read: if false;
-      allow create, update: if equipo() && request.resource.data.uid == request.auth.uid && tok.size() < 400;
-      allow delete: if equipo() && resource.data.uid == request.auth.uid;
+      allow create, update: if planta() && request.resource.data.uid == request.auth.uid && tok.size() < 400;
+      allow delete: if planta() && resource.data.uid == request.auth.uid;
     }
 
     match /config/general {
-      allow read: if equipo();
+      allow read: if planta();
       allow write: if equipo()
         && request.resource.data.nextCot is int && request.resource.data.nextCot > 0
         && request.resource.data.nextRem is int && request.resource.data.nextRem > 0;

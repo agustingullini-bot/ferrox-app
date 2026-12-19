@@ -48,8 +48,7 @@
       else if (m.tipo === 'venta') o.ventasCant = HL.round2(o.ventasCant + c);
       else o.ajustesCant = HL.round2(o.ajustesCant + c);
       o.stock = HL.round2(o.comprasCant - o.ventasCant + o.ajustesCant);
-      o.costo = o.comprasCant > 0 ? HL.avgCost(o) : HL.num(p.costo);
-      return o;
+      return Object.assign(o, HL.costFields(p, m, sign, o));
     };
     const movDoc = (pid, p, m, after) => Object.assign({ productoId: pid, codigo: p.codigo || '', nombre: p.nombre || '', unidad: p.unidad || '', fecha: m.fecha || HL.todayISO(),
       tipo: m.tipo, cantidad: HL.round2(m.cantidad), precioUnit: m.precioUnit == null || m.precioUnit === '' ? null : HL.num(m.precioUnit),
@@ -77,7 +76,16 @@
         if (on || now) go(); else netT = setTimeout(go, 15000);
       },
       onAuth(cb) {
-        return auth.onAuthStateChanged(u => { me = u ? { uid: u.uid, email: u.email, name: HL.displayName(u.email) } : null; cb(me); });
+        return auth.onAuthStateChanged(async u => {
+          if (!u) { me = null; cb(null); return; }
+          me = { uid: u.uid, email: u.email, name: HL.displayName(u.email), rol: HL.rolBase(u.email) };
+          if (!me.rol || me.rol === 'admin') {
+            try { const r = await db.collection('roles').doc(String(u.email).toLowerCase()).get(); const x = r.exists ? r.data() : null;
+              if (x && x.activo !== false && ['admin', 'produccion'].includes(x.rol)) { me.rol = x.rol; if (x.nombre) me.name = x.nombre; } else if (x && x.activo === false) me.rol = ''; }
+            catch (e) { if (!me.rol) me.rol = ''; }
+          }
+          cb(me);
+        });
       },
       async login(user, pass) {
         try { await auth.signInWithEmailAndPassword(HL.userToEmail(user, domain), pass); }
@@ -177,6 +185,19 @@
           if (baseVersion != null && (s.data().version || 0) !== baseVersion) throw conflictError(fromSnap(s));
           const o = strip(data); ['stock', 'comprasCant', 'comprasTotal', 'ventasCant', 'ajustesCant', 'costo'].forEach(k => delete o[k]); // solo cambian con movimientos
           tx.update(ref, Object.assign(o, { version: (s.data().version || 0) + 1 }, stamp()));
+        });
+      },
+      // Costo de referencia: 'ult' (última compra), 'prom' (promedio), id de una compra o 'manual'. Con margen, recalcula el precio.
+      async setCostBasis(id, basis) {
+        const ref = prodCol.doc(id);
+        await db.runTransaction(async tx => {
+          const s = await tx.get(ref);
+          if (!s.exists) throw Object.assign(new Error('missing'), { code: 'missing' });
+          const p = s.data(), o = { costoRef: basis.costoRef || 'ult', costo: HL.round2(basis.costo) };
+          if (basis.margen != null) o.margen = HL.num(basis.margen);
+          const mg = basis.margen != null ? HL.num(basis.margen) : HL.num(p.margen);
+          if (mg > 0) { o.precio = HL.priceFor(o.costo, mg); o.precioFecha = new Date().toLocaleDateString('es-AR'); }
+          tx.update(ref, Object.assign(o, { version: (p.version || 0) + 1 }, stamp()));
         });
       },
       // m = { tipo: 'compra'|'venta'|'ajuste', fecha, cantidad, precioUnit, proveedor, factura, cliente, nota }
@@ -325,6 +346,27 @@
       async addMedia(d) { const ref = mediaCol.doc(); await ref.set(Object.assign(strip(d), { at: FV.serverTimestamp(), by: me.uid, byName: me.name })); return { id: ref.id }; },
       async updateMedia(id, patch) { const o = strip(patch); ['by', 'byName', 'at'].forEach(k => delete o[k]); await mediaCol.doc(id).update(o); },
       async deleteMedia(m) { await mediaCol.doc(m.id).delete(); for (const p of [m.path, m.thumbPath]) { try { await this.deleteFile(p); } catch (e) {} } },
+      // ---- Planos ----
+      watchPlanos(cb, onErr) { return db.collection('planos').orderBy('at', 'desc').onSnapshot(qs => cb(qs.docs.map(mediaFrom)), onErr); },
+      async addPlano(d) { const ref = db.collection('planos').doc(); await ref.set(Object.assign(strip(d), { deleted: false, at: FV.serverTimestamp(), by: me.uid, byName: me.name })); return { id: ref.id }; },
+      async delPlano(x) { await db.collection('planos').doc(x.id).update({ deleted: true, deletedBy: me.uid, deletedByName: me.name, deletedAt: FV.serverTimestamp() }); },
+      // ---- Registro: accesos (solo admin) y acciones (socios + admin) ----
+      async log(tipo, accion, detalle) {
+        if (!me) return;
+        const col = tipo === 'accion' ? 'registro' : 'accesos';
+        try { await db.collection(col).add({ tipo, accion: String(accion || '').slice(0, 120), detalle: String(detalle || '').slice(0, 300), donde: String((this.where && this.where()) || '').slice(0, 60),
+          disp: String(this.device || '').slice(0, 60), rol: me.rol || '', by: me.uid, byName: me.name, at: FV.serverTimestamp() }); } catch (e) {}
+      },
+      watchLog(col, cb, onErr) { return db.collection(col).orderBy('at', 'desc').limit(800).onSnapshot(qs => cb(qs.docs.map(mediaFrom)), onErr); },
+      watchRoles(cb, onErr) { return db.collection('roles').onSnapshot(qs => cb(qs.docs.map(d => Object.assign({}, d.data(), { id: d.id }))), onErr); },
+      async adminOp(a) {
+        if (!cfg.pushUrl) throw new Error('Falta el servicio de usuarios');
+        const tok = await auth.currentUser.getIdToken();
+        const r = await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ admin: a }) });
+        let j = {}; try { j = await r.json(); } catch (e) {}
+        if (!r.ok || !j.ok) throw new Error(j.error || 'No se pudo (error ' + r.status + ')');
+        return j;
+      },
       onConnection(cb) {
         const f = () => cb(navigator.onLine);
         addEventListener('online', f); addEventListener('offline', f); f();
@@ -336,7 +378,9 @@
   /* ---------------- Demo ---------------- */
   function DemoStore() {
     const KEY = 'hornero-demo-v5';
-    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo' };
+    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo', admin: 'demo', procesos1: 'demo' };
+    const demoRol = u => u === 'admin' ? 'admin' : /^procesos/.test(u) ? 'produccion' : 'socio';
+    const demoName = u => /^procesos(\d)$/.test(u) ? 'Procesos ' + u.slice(-1) : HL.displayName(u);
     let mem = null, me = null;
     const listeners = new Set();
     let bc = null; try { bc = new BroadcastChannel('hornero-demo'); } catch (e) {}
@@ -414,7 +458,7 @@
       const c = HL.num(mv.cantidad) * sign;
       if (mv.tipo === 'compra') { o.comprasCant = HL.round2(o.comprasCant + c); o.comprasTotal = HL.round2(o.comprasTotal + c * HL.num(mv.precioUnit)); }
       else if (mv.tipo === 'venta') o.ventasCant = HL.round2(o.ventasCant + c); else o.ajustesCant = HL.round2(o.ajustesCant + c);
-      o.stock = HL.round2(o.comprasCant - o.ventasCant + o.ajustesCant); o.costo = o.comprasCant > 0 ? HL.avgCost(o) : HL.num(p.costo); return o;
+      o.stock = HL.round2(o.comprasCant - o.ventasCant + o.ajustesCant); return Object.assign(o, HL.costFields(p, mv, sign, o));
     };
     const addMov = (m, pid, mv) => {
       const p = m.productos[pid]; if (!p) return; const after = effect(p, mv, 1);
@@ -435,14 +479,14 @@
       onAuth(cb) {
         authCb = cb;
         let saved = null; try { saved = sessionStorage.getItem('hornero-demo-user'); } catch (e) {}
-        me = saved ? { uid: saved, email: saved + '@demo', name: HL.displayName(saved) } : null;
+        me = saved ? { uid: saved, email: saved + '@demo', name: demoName(saved), rol: demoRol(saved) } : null;
         setTimeout(() => cb(me), 0);
         return () => {};
       },
       async login(user, pass) {
         const u = String(user || '').trim().toLowerCase();
         if (!USERS[u] || USERS[u] !== pass) throw new Error('Usuario o contraseña incorrectos');
-        me = { uid: u, email: u + '@demo', name: HL.displayName(u) };
+        me = { uid: u, email: u + '@demo', name: demoName(u), rol: demoRol(u) };
         try { sessionStorage.setItem('hornero-demo-user', u); } catch (e) {}
         authCb && authCb(me);
       },
@@ -527,6 +571,23 @@
       async addMedia(d) { const m = load(); m.media = m.media || {}; const id = uid(); m.media[id] = Object.assign(clone(d), { id, at: Date.now(), by: me.uid, byName: me.name }); persist(); return { id }; },
       async updateMedia(id, patch) { const x = (load().media || {})[id]; if (!x) return; const o = clone(patch); ['id', 'by', 'byName', 'at'].forEach(k => delete o[k]); Object.assign(x, o); persist(); },
       async deleteMedia(x) { const m = load(); if (m.media) delete m.media[x.id]; persist(); },
+      watchPlanos(cb) { return sub(() => cb(Object.values(load().planos || {}).map(clone).sort((a, b) => b.at - a.at))); },
+      async addPlano(d) { const m = load(); m.planos = m.planos || {}; const id = uid(); m.planos[id] = Object.assign(clone(d), { id, deleted: false, at: Date.now(), by: me.uid, byName: me.name }); persist(); return { id }; },
+      async delPlano(x) { const p = (load().planos || {})[x.id]; if (p) { Object.assign(p, { deleted: true, deletedBy: me.uid, deletedByName: me.name, deletedAt: Date.now() }); persist(); } },
+      async log(tipo, accion, detalle) {
+        if (!me) return; const m = load(), col = tipo === 'accion' ? 'registro' : 'accesos'; m[col] = m[col] || [];
+        m[col].unshift({ id: uid(), tipo, accion, detalle: detalle || '', donde: (this.where && this.where()) || '', disp: this.device || '', rol: me.rol || '', by: me.uid, byName: me.name, at: Date.now() }); m[col] = m[col].slice(0, 800); persist();
+      },
+      watchLog(col, cb) { return sub(() => cb(clone(load()[col] || []))); },
+      watchRoles(cb) { return sub(() => cb(Object.values(load().roles || {}).map(clone))); },
+      async adminOp(a) {
+        if (me.rol !== 'admin') throw new Error('Solo el admin');
+        const m = load(); m.roles = m.roles || {}; const user = String(a.usuario || '').trim().toLowerCase(); if (!/^[a-z0-9._-]{3,30}$/.test(user)) throw new Error('Usuario inválido');
+        const id = user + '@ferrox.app';
+        if (a.op === 'create') { if (!a.password || a.password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres'); USERS[user] = a.password; }
+        if (a.op === 'password') { USERS[user] = a.password; persist(); return { ok: true }; }
+        m.roles[id] = Object.assign(m.roles[id] || {}, { id, rol: a.rol === 'admin' ? 'admin' : 'produccion', nombre: a.nombre || user, usuario: user, uid: user, activo: a.activo !== false, at: Date.now() }); persist(); return { ok: true };
+      },
       async updateChapa(id, patch) {
         const c = (load().chapas || {})[id]; if (!c) throw Object.assign(new Error('missing'), { code: 'missing' });
         const o = clone(patch); ['id', 'codigo', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
@@ -549,6 +610,13 @@
         const o = clone(data); ['stock', 'comprasCant', 'comprasTotal', 'ventasCant', 'ajustesCant', 'costo', 'id', 'version', 'createdAt', 'createdBy', 'createdByName'].forEach(k => delete o[k]);
         Object.assign(cur, o, { version: cur.version + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
       },
+      async setCostBasis(id, basis) {
+        const m = ensureStock(load()), p = m.productos[id]; if (!p) throw Object.assign(new Error('missing'), { code: 'missing' });
+        const o = { costoRef: basis.costoRef || 'ult', costo: HL.round2(basis.costo) }; if (basis.margen != null) o.margen = HL.num(basis.margen);
+        const mg = basis.margen != null ? HL.num(basis.margen) : HL.num(p.margen);
+        if (mg > 0) { o.precio = HL.priceFor(o.costo, mg); o.precioFecha = new Date().toLocaleDateString('es-AR'); }
+        Object.assign(p, o, { version: (p.version || 0) + 1, updatedAt: Date.now(), updatedBy: me.uid, updatedByName: me.name }); persist();
+      },
       async addMovement(pid, mv) { const m = ensureStock(load()); if (!m.productos[pid]) throw Object.assign(new Error('missing'), { code: 'missing' }); addMov(m, pid, mv); persist(); },
       async voidMovement(movId) {
         const m = ensureStock(load()), mv = m.movimientos.find(x => x.id === movId); if (!mv || mv.anulado) return;
@@ -565,5 +633,43 @@
     };
   }
 
-  root.HornStore = { create(cfg) { return cfg && cfg.firebase && root.firebase ? FirebaseStore(cfg) : DemoStore(); }, DEFAULT_CONFIG };
+  // Registro automático de acciones: quién cargó qué (y desde qué pantalla)
+  const SL = { cotizaciones: n => 'cotización ' + HL.cotLabel(n), remitos: n => 'remito ' + HL.remLabel(n) };
+  const cli = d => (d && d.cliente && (d.cliente.razon || d.cliente)) || '';
+  const LOGS = {
+    create: ([col, d], r) => ['Creó ' + SL[col](r && r.numero), cli(d)],
+    update: ([col, , d, , ac]) => [(ac || 'Modificó') + ' · ' + SL[col](d && d.numero), [cli(d), d && d.estado ? 'estado ' + d.estado : '', d && d.deleted ? 'ELIMINADA' : ''].filter(Boolean).join(' · ')],
+    createProduct: ([d], r) => ['Cargó producto ' + ((r && r.codigo) || ''), d && d.nombre],
+    updateProduct: ([, d]) => ['Modificó producto', Object.keys(d || {}).map(k => HL.fieldName(k) + (typeof d[k] === 'object' ? '' : ': ' + d[k])).join(' · ')],
+    setCostBasis: ([, b]) => ['Cambió costo / margen', `costo ${b.costo}${b.margen != null ? ' · margen ' + b.margen + ' %' : ''}`],
+    addMovement: ([, m]) => ['Cargó ' + (m.tipo || 'movimiento'), [m.cantidad, m.precioUnit != null && m.precioUnit !== '' ? 'a ' + m.precioUnit : '', m.proveedor, m.cliente, m.nota].filter(Boolean).join(' · ')],
+    voidMovement: () => ['Anuló un movimiento de stock', ''],
+    createJob: ([d]) => ['Pasó a producción', [d.cotNumero ? HL.cotLabel(d.cotNumero) : '', d.cliente, d.titulo].filter(Boolean).join(' · ')],
+    updateJob: ([, p]) => [p.deleted === true ? 'Quitó un trabajo de producción' : p.deleted === false ? 'Restauró un trabajo' : 'Editó un trabajo', Object.keys(p).filter(k => k !== 'deleted').map(HL.fieldName).join(', ')],
+    setStage: ([, k, p]) => ['done' in p ? (p.done ? 'Terminó ' : 'Reabrió ') + HL.stageLabel(k) : 'Cambió etapas', ''],
+    startStage: ([, k, h]) => ['Inició ' + HL.stageLabel(k), h ? h + ' h estimadas' : ''],
+    cancelStart: ([, k]) => ['Canceló inicio de ' + HL.stageLabel(k), ''],
+    addStageNote: ([, k, t]) => ['Nota en ' + HL.stageLabel(k), t],
+    createChapa: ([d]) => ['Cargó chapa', [d.material, d.espesor ? d.espesor + ' mm' : ''].filter(Boolean).join(' ')],
+    updateChapa: ([, p]) => ['Modificó chapa', Object.keys(p).join(', ')],
+    addDoc: ([col, d]) => ['Cargó ' + ({ pedidos: 'pedido a proveedor', eventos: 'evento' }[col] || col), d.proveedor || d.titulo || ''],
+    patchDoc: ([col, , p]) => ['Modificó ' + ({ servicios: 'servicio', pedidos: 'pedido', eventos: 'evento' }[col] || col), Object.keys(p).join(', ')],
+    createServicio: ([d], r) => ['Creó servicio ' + HL.srvLabel(r && r.numero), d.cliente],
+    createCliente: ([d]) => ['Cargó cliente', d.razon],
+    updateCliente: ([, p]) => ['Modificó cliente', p.razon || Object.keys(p).join(', ')],
+    addMedia: ([d]) => ['Subió ' + (d.tipo === 'video' ? 'un video' : 'una foto'), d.jobLabel || d.docLabel || ''],
+    deleteMedia: () => ['Borró una foto / video', ''],
+    addPlano: ([d]) => ['Subió plano', [d.nombre, d.label].filter(Boolean).join(' · ')],
+    delPlano: ([x]) => ['Quitó plano', x && x.nombre],
+    saveConfig: ([p]) => ['Cambió ajustes', Object.keys(p).join(', ')],
+    adminOp: ([a]) => ['Usuarios: ' + ({ create: 'creó', update: 'modificó', password: 'cambió la contraseña de' }[a.op] || a.op) + ' ' + a.usuario, a.rol || '']
+  };
+  function withLog(st) {
+    Object.keys(LOGS).forEach(k => {
+      const f = st[k]; if (typeof f !== 'function') return;
+      st[k] = async function (...a) { const r = await f.apply(st, a); try { const [ac, det] = LOGS[k](a, r); st.log('accion', ac, det); } catch (e) {} return r; };
+    });
+    return st;
+  }
+  root.HornStore = { create(cfg) { return withLog(cfg && cfg.firebase && root.firebase ? FirebaseStore(cfg) : DemoStore()); }, DEFAULT_CONFIG };
 })(this);

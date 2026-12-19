@@ -1,0 +1,39 @@
+rules_version = '2';
+// Ferrox Hornero — reglas de Firebase Storage. Socios y admin: todo. Producción: fotos de trabajos y planos.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function socio() {
+      return request.auth != null && request.auth.token.email in [
+        'agustin@ferrox.app',
+        'maximiliano@ferrox.app',
+        'simon@ferrox.app'
+      ];
+    }
+    function rol(r) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/roles/$(request.auth.token.email))
+        && firestore.get(/databases/(default)/documents/roles/$(request.auth.token.email)).data.rol == r
+        && firestore.get(/databases/(default)/documents/roles/$(request.auth.token.email)).data.activo == true;
+    }
+    function equipo() { return socio() || (request.auth != null && request.auth.token.email == 'admin@ferrox.app') || rol('admin'); }
+    function planta() { return equipo() || rol('produccion'); }
+    // Foto de referencia de cada producto (la app la achica a ~1600 px)
+    match /productos/{pid}/{file} {
+      allow read: if equipo();
+      allow create: if equipo() && request.resource.size < 8 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow delete: if equipo();
+    }
+    // Fotos y videos de los trabajos (máximo 500 MB por archivo)
+    match /media/{file} {
+      allow read: if planta();
+      allow create: if planta() && request.resource.size < 500 * 1024 * 1024 && request.resource.contentType.matches('(image|video)/.*');
+      allow delete: if planta();
+    }
+    // Planos: PDF, DXF, DWG, imágenes… (máximo 50 MB por archivo)
+    match /planos/{rid}/{file} {
+      allow read: if planta();
+      allow create: if planta() && request.resource.size < 50 * 1024 * 1024;
+      allow delete: if equipo();
+    }
+  }
+}

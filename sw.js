@@ -1,8 +1,8 @@
 // Ferrox Hornero — service worker.
 // Abre al instante: la app sale de la copia guardada en el celular y las novedades se bajan en segundo plano.
 // Cada versión nueva cambia CACHE: el celular la descarga entera y la usa al volver a abrir.
-const CACHE = 'hornero-v11';
-const SHELL = ['./', './index.html', './config.js', './assets.js', './logic.js', './store.js', './pdf.js', './taller.js', './agenda.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'hornero-v12';
+const SHELL = ['./', './index.html', './config.js', './assets.js', './logic.js', './store.js', './pdf.js', './taller.js', './agenda.js', './extras.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const FB = 'https://cdn.jsdelivr.net/npm/firebase@10.14.1/';
 const LIBS = ['app', 'auth', 'firestore', 'storage'].map(m => `${FB}firebase-${m}-compat.js`);
 self.addEventListener('install', e => {
