@@ -1496,6 +1496,8 @@ addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefau
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
 }
 
+// F5 o Ctrl+R: recargar (la app de PC no tiene menú)
+document.addEventListener('keydown', e => { if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && (e.key === 'r' || e.key === 'R'))) { e.preventDefault(); guardLeave(() => location.reload()); } });
 // Mantener actualizada la app: si quedó una copia vieja guardada (service worker), se baja la nueva y recarga
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
   const t0 = Date.now(), hadSW = !!navigator.serviceWorker.controller;
