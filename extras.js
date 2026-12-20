@@ -438,41 +438,80 @@
       ${full() || has('cli_ver') ? `<label style="display:inline-flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer"><input type="checkbox" data-mina ${MP.inact ? 'checked' : ''} style="width:18px;height:18px;min-height:0"> Mostrar clientes sin actividad (${all.filter(g => g.st === 'none').length})</label>` : ''}
       <div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${used.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${MST[k][1]};border:1px solid #555;display:inline-block;${k === 'srv_pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(MST[k][0])} (${pts.filter(p => p.st === k).length})</span>`).join('') || '<span class="hx-help">No hay clientes con actividad en tu área.</span>'}</div>
       <div data-mm style="height:${A().mobile ? '62vh' : '68vh'};border-radius:10px;overflow:hidden;border:1px solid var(--hl,#3a4250)"></div>
-      ${sinUb.length ? `<p class="hx-help" style="margin-top:8px">${sinUb.length} cliente${sinUb.length > 1 ? 's' : ''} sin ubicación${MP.geoBusy ? ' (buscando direcciones…)' : ''}: ${sinUb.slice(0, 30).map(p => esc(p.name)).join(', ')}${sinUb.length > 30 ? '…' : ''}. Se van ubicando solos con la dirección cargada del cliente (los que no tienen dirección, cargásela en Clientes).</p>` : ''}</div>`;
+      <div class="hx-row" style="margin-top:8px;align-items:center"><button class="hx-b" data-mfit>Ver todos los clientes</button><span class="hx-help" data-mprog style="flex:1"></span></div>
+      ${sinUb.length ? `<div class="hx-help" style="margin-top:6px"><b>${sinUb.length} sin ubicación</b> (tocá uno para marcarlo a mano): ${sinUb.slice(0, 80).map((p, i) => p.c ? `<button class="hx-b" data-mub="${esc(p.c.id)}" style="min-height:0;padding:2px 8px;margin:2px">${esc(p.name)}${p.c.direccion || p.c.localidad ? '' : ' · sin dirección'}</button>` : `<span style="margin:2px 6px 2px 0;display:inline-block">${esc(p.name)} (no está en Clientes)</span>`).join('')}${sinUb.length > 80 ? ' …' : ''}</div>` : ''}</div>`;
     el.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { MP.lay = b.dataset.ml; drawGeneral(); });
     const ina = el.querySelector('[data-mina]'); if (ina) ina.onchange = () => { MP.inact = ina.checked; drawGeneral(); };
+    el.querySelectorAll('[data-mub]').forEach(b => b.onclick = () => { const c = (A().clientes ? A().clientes() : []).find(x => x.id === b.dataset.mub); if (c) ubicarCliente(c, drawGeneral); });
     let L; try { L = await root.HA.leaflet(); } catch (e) { el.querySelector('[data-mm]').innerHTML = `<p class="hx-help" style="padding:14px">${esc(e.message)}</p>`; return; }
     const mm = el.querySelector('[data-mm]'); if (!mm || !mm.isConnected) return;
     if (MP.map) { try { MP.map.remove(); } catch (e) {} }
     const map = MP.map = L.map(mm).setView([-34.57, -58.54], 11);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     const ll = [];
-    pts.filter(p => p.lat && p.lng).sort((a, b) => MORD.indexOf(b.st) - MORD.indexOf(a.st)).forEach(p => {
+    const addPt = p => {
       const big = p.st === 'srv_pend';
-      const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : p.st === 'none' ? 6 : 8, color: big ? '#7f1d1d' : '#1f2937', weight: big ? 3 : 1.5, fillColor: MST[p.st][1], fillOpacity: p.st === 'none' ? .8 : .95 }).addTo(map);
+      const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : p.st === 'none' ? 6 : 8, color: big ? '#7f1d1d' : p.st === 'none' ? '#444' : '#1f2937', weight: big ? 3 : 1.5, fillColor: MST[p.st][1], fillOpacity: p.st === 'none' ? .85 : .95 }).addTo(map);
       const items = p.items.slice().sort((a, b) => MORD.indexOf(a.st) - MORD.indexOf(b.st)).slice(0, 10);
-      m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}<div>${gpsHtml(p.lat, p.lng, p.name, p.dir)}</div></div>`);
-      m.on('popupopen', e => { const pe = e.popup.getElement(); pe && pe.querySelectorAll('[data-mi]').forEach(a => a.onclick = ev => { ev.preventDefault(); const it = items[+a.dataset.mi]; map.closePopup(); it.open && it.open(); }); });
+      m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}${p.c && p.c.geoAprox ? ' (ubicación aproximada por localidad)' : ''}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}<div>${gpsHtml(p.lat, p.lng, p.name, p.dir)}${p.c ? `<a href="#" data-mfix style="display:inline-block;margin:6px 0 0;font-size:12px">Corregir ubicación</a>` : ''}</div></div>`);
+      m.on('popupopen', e => { const pe = e.popup.getElement(); if (!pe) return; pe.querySelectorAll('[data-mi]').forEach(a => a.onclick = ev => { ev.preventDefault(); const it = items[+a.dataset.mi]; map.closePopup(); it.open && it.open(); });
+        const fx = pe.querySelector('[data-mfix]'); if (fx) fx.onclick = ev => { ev.preventDefault(); map.closePopup(); ubicarCliente(p.c, drawGeneral); }; });
       ll.push([p.lat, p.lng]);
-    });
-    if (ll.length) map.fitBounds(ll, { padding: [30, 30], maxZoom: 15 });
+    };
+    pts.filter(p => p.lat && p.lng).sort((a, b) => MORD.indexOf(b.st) - MORD.indexOf(a.st)).forEach(addPt);
+    MP.addPt = addPt; MP.ll = ll;
+    const fit = () => { if (ll.length) map.fitBounds(ll, { padding: [30, 30], maxZoom: 15 }); };
+    fit(); el.querySelector('[data-mfit]').onclick = fit;
     setTimeout(() => map.invalidateSize(), 150);
     autoGeo(sinUb);
   }
-  // Busca de a una (OpenStreetMap pide no más de 1 por segundo) la ubicación de clientes con dirección cargada
+  // Ubica TODOS los clientes sin coordenadas, de a uno (OpenStreetMap pide no más de 1 por segundo).
+  // Si la dirección exacta no aparece, usa la localidad (queda marcado como aproximado). Los va agregando al mapa.
   async function autoGeo(list) {
     if (MP.geoBusy || !['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar'].some(has)) return;
-    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !p.c.geoFail).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)).slice(0, 40); if (!todo.length) return;
-    MP.geoBusy = true; let n = 0;
+    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !(HL.num(p.c.geoTry) >= 2)).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)); if (!todo.length) return;
+    MP.geoBusy = true; let n = 0, k = 0;
+    const prog = () => { const e = MP.el && MP.el.querySelector('[data-mprog]'); if (e) e.textContent = k < todo.length ? `Ubicando clientes en el mapa: ${k} de ${todo.length}…` : `Listo: se ubicaron ${n} de ${todo.length}.`; };
     for (const p of todo) {
-      const g = await root.HA.geocode([p.c.direccion, p.c.localidad].filter(Boolean).join(', '));
-      try { await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng } : { geoFail: true }); if (g) n++; } catch (e) {}
+      if (!MP.el || !MP.el.isConnected || MP.el.closest('.hide')) break;
+      prog();
+      const dir = [p.c.direccion, p.c.localidad].filter(Boolean).join(', ');
+      let g = await root.HA.geocode(dir), aprox = false;
       await new Promise(r => setTimeout(r, 1100));
+      if (!g && p.c.localidad && p.c.direccion) { g = await root.HA.geocode(p.c.localidad); aprox = !!g; await new Promise(r => setTimeout(r, 1100)); }
+      k++;
+      try {
+        await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng, geoAprox: aprox, geoTry: 2, geoFail: false } : { geoTry: 2, geoFail: true });
+        if (g) { n++; p.c.lat = g.lat; p.c.lng = g.lng; p.c.geoAprox = aprox; if (MP.addPt) MP.addPt(Object.assign({}, p, { lat: g.lat, lng: g.lng })); }
+      } catch (e) {}
     }
-    MP.geoBusy = false; if (n && MP.el && MP.el.isConnected) setTimeout(drawGeneral, 800);
+    MP.geoBusy = false;
+    if (n && MP.el && MP.el.isConnected && !MP.el.closest('.hide')) { await drawGeneral(); const e = MP.el.querySelector('[data-mprog]'); if (e) e.textContent = `Se ubicaron ${n} cliente${n > 1 ? 's' : ''} más.`; } else prog();
   }
-
-
+  // Marcar a mano dónde está un cliente (buscar la dirección o tocar el mapa)
+  async function ubicarCliente(c, after) {
+    if (!c) return;
+    let pos = c.lat && c.lng ? { lat: c.lat, lng: c.lng } : null;
+    A().modal(`<div class="hx hx-dlg"><h3>Ubicación de ${esc(c.razon)}</h3>
+      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc([c.direccion, c.localidad].filter(Boolean).join(', '))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
+      <p class="hx-help">Si el punto no queda bien, tocá en el mapa el lugar exacto.</p><div data-m style="height:300px;border-radius:8px;overflow:hidden"></div><div class="hx-err" data-er></div></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar ubicación</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, async (d, close) => {
+        d.querySelector('[data-x]').onclick = close;
+        let L; try { L = await root.HA.leaflet(); } catch (e) { d.querySelector('[data-er]').textContent = e.message; return; }
+        const map = L.map(d.querySelector('[data-m]')).setView(pos ? [pos.lat, pos.lng] : [-34.57, -58.54], pos ? 16 : 11);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+        let mk = pos ? L.marker([pos.lat, pos.lng]).addTo(map) : null;
+        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng]).addTo(map); if (z) map.setView([lat, lng], z); };
+        map.on('click', e => put(e.latlng.lat, e.latlng.lng));
+        setTimeout(() => map.invalidateSize(), 200);
+        d.querySelector('[data-bus]').onclick = async () => { const g = await root.HA.geocode(d.querySelector('[data-d]').value); if (g) put(g.lat, g.lng, 16); else d.querySelector('[data-er]').textContent = 'No encontré esa dirección: tocá el lugar en el mapa'; };
+        d.querySelector('[data-ok]').onclick = async () => {
+          if (!pos) { d.querySelector('[data-er]').textContent = 'Buscá la dirección o tocá el mapa'; return; }
+          try { await st().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoAprox: false, geoTry: 2, geoFail: false }); close(); A().toast('Ubicación guardada'); if (after) setTimeout(after, 400); }
+          catch (x) { d.querySelector('[data-er]').textContent = A().errMsg ? A().errMsg(x) : x.message; }
+        };
+      });
+  }
   /* ================= Costo de viaje (servicio técnico) ================= */
   const VJ = { el: null, res: null };
   const pesos = v => '$ ' + Math.round(HL.num(v)).toLocaleString('es-AR');
@@ -612,6 +651,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    rolesList: () => AD.roles, gpsHtml, viajesMount, viajeCard, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, gpsHtml, ubicarCliente, viajesMount, viajeCard, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);

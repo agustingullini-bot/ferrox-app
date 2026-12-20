@@ -925,7 +925,7 @@
 `;
   const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Dirección'], ['localidad', 'Localidad']];
   const norm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const CL = { list: [], el: null, view: 'list', id: null, q: '' };
+  const CL = { list: [], el: null, view: 'list', id: null, q: '', papelera: false };
   const clientes = () => CL.list.filter(c => !c.deleted).sort((a, b) => String(a.razon).localeCompare(String(b.razon), 'es'));
   const docsOf = (c, col) => (col === 'rem' ? (A.remitos ? A.remitos() : []) : (A.quotes ? A.quotes() : [])).filter(d => !d.deleted && (d.clienteId === c.id || (!!norm(c.razon) && norm(d.cliente && d.cliente.razon) === norm(c.razon)))).sort((a, b) => (b.numero || 0) - (a.numero || 0));
   const mediaOf = c => MD.list.filter(m => m.clienteId === c.id);
@@ -933,7 +933,7 @@
   const pickCli = c => { const o = {}; CLF.forEach(([k]) => { o[k] = String((c && c[k]) || '').trim(); }); return o; };
   // Clientes que están en cotizaciones/remitos pero todavía no en la base
   function pendingImport() {
-    const have = new Set(clientes().map(c => norm(c.razon))), out = {};
+    const have = new Set(CL.list.map(c => norm(c.razon))), out = {}; // los eliminados tampoco se vuelven a sugerir
     [...(A.quotes ? A.quotes() : []), ...(A.remitos ? A.remitos() : [])].filter(d => !d.deleted && d.cliente && norm(d.cliente.razon))
       .sort((a, b) => (a.updatedAt || a.createdAt || 0) - (b.updatedAt || b.createdAt || 0))
       .forEach(d => { const k = norm(d.cliente.razon); if (have.has(k)) return; const prev = out[k] || {}, nc = pickCli(d.cliente); CLF.forEach(([f]) => { if (!nc[f]) nc[f] = prev[f] || ''; }); out[k] = nc; });
@@ -949,11 +949,12 @@
     const pend = pendingImport().length;
     el.innerHTML = `<div class="hx hx-cli">
       <div class="hx-tools"><input type="search" data-clq placeholder="Buscar cliente por nombre, CUIT, contacto, teléfono o localidad" value="${esc(CL.q)}" aria-label="Buscar cliente">
-        <button class="hx-b hxpri" data-cln>+ Nuevo cliente</button></div>
+        <button class="hx-b hxpri" data-cln>+ Nuevo cliente</button>${CL.list.some(c => c.deleted) ? `<button class="hx-b" data-clpap>${CL.papelera ? '← Volver a la lista' : `Eliminados (${CL.list.filter(c => c.deleted).length})`}</button>` : ''}</div>
       ${pend ? `<div class="hx-card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px">Hay <b>${pend}</b> cliente${pend > 1 ? 's' : ''} en cotizaciones y remitos que todavía no están en la base.</span><button class="hx-b" data-clim>Agregarlos a la base</button></div>` : ''}
       <div class="hx-list" data-clrows></div></div>`;
     const q = el.querySelector('[data-clq]'); q.oninput = () => { CL.q = q.value; renderCliRows(); };
     el.querySelector('[data-cln]').onclick = () => clienteDialog(null);
+    const pap = el.querySelector('[data-clpap]'); if (pap) pap.onclick = () => { CL.papelera = !CL.papelera; renderClientes(); };
     const im = el.querySelector('[data-clim]'); if (im) im.onclick = async () => {
       const l = pendingImport(); im.disabled = true;
       try { const n = await A.store().importClientes(l); A.toast(`${n} cliente${n > 1 ? 's' : ''} agregado${n > 1 ? 's' : ''} a la base`); } catch (x) { A.toast(A.errMsg(x)); im.disabled = false; }
@@ -962,7 +963,12 @@
   }
   function renderCliRows() {
     const box = CL.el && CL.el.querySelector('[data-clrows]'); if (!box) return;
-    const f = norm(CL.q), all = clientes();
+    const f = norm(CL.q), all = CL.papelera ? CL.list.filter(c => c.deleted).sort((a, b) => String(a.razon).localeCompare(String(b.razon), 'es')) : clientes();
+    if (CL.papelera) {
+      box.innerHTML = all.filter(c => !f || norm(c.razon).includes(f)).map(c => `<div class="hx-cr" style="cursor:default"><span><b>${esc(c.razon)}</b><small>Eliminado${c.deletedByName ? ' por ' + esc(c.deletedByName) : ''}${c.deletedAt ? ' · ' + esc(new Date(c.deletedAt).toLocaleDateString('es-AR')) : ''}</small></span><button class="hx-b" data-clres="${esc(c.id)}">Restaurar</button></div>`).join('') || '<p class="hx-help">No hay clientes eliminados.</p>';
+      box.querySelectorAll('[data-clres]').forEach(b => b.onclick = async () => { try { await A.store().updateCliente(b.dataset.clres, { deleted: false }); A.toast('Cliente restaurado'); } catch (e) { A.toast(A.errMsg(e)); } });
+      return;
+    }
     const rows = all.filter(c => !f || CLF.some(([k]) => norm(c[k]).includes(f)) || norm(c.notas).includes(f)).slice(0, 300);
     box.innerHTML = rows.map(c => { const nq = docsOf(c, 'cot').length, nr = docsOf(c, 'rem').length, nf = mediaOf(c).length;
       return `<button class="hx-cr" data-cl="${esc(c.id)}"><span><b>${esc(c.razon)}</b><small>${esc([c.cuit && 'CUIT ' + c.cuit, c.localidad, c.contacto, c.tel].filter(Boolean).join(' · ') || 'sin datos de contacto')}</small></span>
@@ -977,7 +983,7 @@
     const tel = String(c.tel || '').replace(/[^\d]/g, ''), wa = tel ? 'https://wa.me/' + (tel.startsWith('54') ? tel : '549' + tel.replace(/^0/, '')) : '';
     el.innerHTML = `<div class="hx hx-cd">
       <div class="hx-jh"><button class="hx-b" data-clb>← Clientes</button><div class="t"><h2>${esc(c.razon)}</h2><p>${cots.length} cotizaci${cots.length === 1 ? 'ón' : 'ones'} · ${acc.length} aceptada${acc.length === 1 ? '' : 's'} · ${rems.length} remito${rems.length === 1 ? '' : 's'}</p></div>
-        <button class="hx-b" data-cle>Editar</button></div>
+        <button class="hx-b" data-cle>Editar</button>${root.HP ? '<button class="hx-b" data-clmap>Ubicar en el mapa</button>' : ''}<button class="hx-b" data-cldel>Eliminar</button></div>
       <div class="hx-tools"><button class="hx-b hxpri" data-clnq>+ Nueva cotización</button><button class="hx-b" data-clnr>+ Nuevo remito</button><button class="hx-b" data-clph>Agregar fotos</button>${wa ? `<a class="hx-b" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${c.email ? `<a class="hx-b" style="display:inline-grid;place-items:center;text-decoration:none" href="mailto:${esc(c.email)}">E-mail</a>` : ''}</div>
       <div class="hx-card"><div class="kv2">${CLF.slice(1).map(([k, l]) => `<div><span>${esc(l)}</span><b>${esc(c[k] || '—')}</b></div>`).join('')}</div>${c.notas ? `<p style="margin:10px 0 0;white-space:pre-wrap"><span class="hx-m">Notas:</span> ${esc(c.notas)}</p>` : ''}</div>
       <div class="hx-h">COTIZACIONES (${cots.length})</div>
@@ -990,6 +996,12 @@
     </div>`;
     el.querySelector('[data-clb]').onclick = () => { clientesBack(); };
     el.querySelector('[data-cle]').onclick = () => clienteDialog(c);
+    const um = el.querySelector('[data-clmap]'); if (um) um.onclick = () => root.HP.ubicarCliente(c);
+    el.querySelector('[data-cldel]').onclick = async () => {
+      if (!(await A.confirm('Eliminar cliente', `¿Eliminar a ${c.razon} de la lista de clientes? Sus cotizaciones, remitos y fotos no se borran. Se puede restaurar desde “Eliminados”.`, 'Eliminar', true))) return;
+      try { await A.store().updateCliente(c.id, { deleted: true, deletedAt: Date.now(), deletedBy: A.me().uid, deletedByName: A.me().name || '' }); A.toast('Cliente eliminado'); CL.view = 'list'; CL.id = null; renderClientes(); }
+      catch (e) { A.toast(A.errMsg(e)); }
+    };
     el.querySelector('[data-clnq]').onclick = () => A.newDocFor('cotizaciones', c);
     el.querySelector('[data-clnr]').onclick = () => A.newDocFor('remitos', c);
     el.querySelector('[data-clph]').onclick = () => clientePhotos(c);
@@ -1015,7 +1027,7 @@
           if (dup) { err.textContent = `Ya existe “${dup.razon}” en la base`; return; }
           try {
             const dirTxt = [o.direccion, o.localidad].filter(Boolean).join(', '), dirCambio = !c || dirTxt !== [c.direccion, c.localidad].filter(Boolean).join(', ');
-            if (c && dirCambio) { o.lat = null; o.lng = null; o.geoFail = false; }
+            if (c && dirCambio) { o.lat = null; o.lng = null; o.geoFail = false; o.geoTry = 0; o.geoAprox = false; }
             const geo = id => { if (dirTxt && dirCambio && root.HA && root.HA.geocode) root.HA.geocode(dirTxt).then(g => { if (g) A.store().updateCliente(id, { lat: g.lat, lng: g.lng }).catch(() => {}); }); };
             if (c) { await A.store().updateCliente(c.id, o); geo(c.id); A.toast('Cliente guardado'); close(); after && after(c.id); }
             else { const r = await A.store().createCliente(o); geo(r.id); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
