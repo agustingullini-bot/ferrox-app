@@ -470,6 +470,125 @@
     MP.geoBusy = false; if (n && MP.el && MP.el.isConnected) setTimeout(drawGeneral, 800);
   }
 
+
+  /* ================= Costo de viaje (servicio técnico) ================= */
+  const VJ = { el: null, res: null };
+  const pesos = v => '$ ' + Math.round(HL.num(v)).toLocaleString('es-AR');
+  const vehs = () => ((O.config() || {}).vehiculos || []).filter(v => v && v.id);
+  // Costo por km sin carga: combustible + cubiertas + service (aceite y filtros) + mantenimiento extra
+  const kmComb = v => HL.num(v.autonomia) > 0 ? HL.num(v.tanque) / HL.num(v.autonomia) : 0;
+  const kmCub = v => HL.num(v.cubVida) > 0 ? HL.num(v.cubCosto) / HL.num(v.cubVida) : 0;
+  const kmServ = v => (HL.num(v.servKm) > 0 ? HL.num(v.servCosto) / HL.num(v.servKm) : 0) + HL.num(v.extraKm);
+  const costoKm = v => kmComb(v) + kmCub(v) + kmServ(v);
+  const cargaPct = v => v.cargaPct == null || v.cargaPct === '' ? 20 : HL.num(v.cargaPct);
+  const CARGA = [['no', 'Sin carga'], ['ida', 'Con carga a la ida (vuelve vacío)'], ['ambas', 'Con carga ida y vuelta']];
+  async function baseLoc() {
+    const c = O.config() || {}; if (c.base && c.base.lat) return c.base;
+    const dir = 'Billinghurst, San Martín, Buenos Aires', g = await root.HA.geocode(dir);
+    return g ? { lat: g.lat, lng: g.lng, dir } : { lat: -34.5745, lng: -58.5383, dir };
+  }
+  const haversine = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lng - a.lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  // Distancia por calle (OpenStreetMap); si no responde, línea recta × 1,3
+  async function ruta(a, b) {
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=false`); const j = await r.json();
+      if (j && j.routes && j.routes[0]) return { km: j.routes[0].distance / 1000, min: j.routes[0].duration / 60, aprox: false };
+    } catch (e) {}
+    const km = haversine(a, b) * 1.3; return { km, min: km / 40 * 60, aprox: true };
+  }
+  // carga: 'no' | 'ida' | 'ambas'. Con carga el combustible sube el % del vehículo y las cubiertas se gastan un 10 % más
+  function calcViaje(v, km, idaVuelta, peajes, carga) {
+    const tramos = idaVuelta ? 2 : 1, k = HL.round2(km * tramos), kc = carga === 'ambas' ? k : carga === 'ida' ? km : 0, f = 1 + cargaPct(v) / 100;
+    const comb = kmComb(v) * (k - kc) + kmComb(v) * kc * f, cub = kmCub(v) * (k - kc) + kmCub(v) * kc * 1.1, ext = kmServ(v) * k;
+    return { km: k, kmCarga: kc, carga: carga || 'no', comb, cub, ext, peajes: HL.num(peajes), total: comb + cub + ext + HL.num(peajes) };
+  }
+  async function destinoDe(txt) {
+    const cl = (A().clientes ? A().clientes() : []).find(c => nrm(c.razon) === nrm(txt));
+    if (cl && cl.lat) return { lat: cl.lat, lng: cl.lng, name: cl.razon };
+    const dir = cl ? [cl.direccion, cl.localidad].filter(Boolean).join(', ') : txt;
+    const g = await root.HA.geocode(dir); return g ? Object.assign({ name: cl ? cl.razon : txt }, g) : null;
+  }
+  function viajesMount(el) { css(); VJ.el = el; drawViajes(); }
+  function drawViajes() {
+    const el = VJ.el; if (!el || !el.isConnected) return;
+    const V = vehs(), cl = (A().clientes ? A().clientes() : []).filter(c => !c.deleted), c = O.config() || {}, r = VJ.res;
+    el.innerHTML = `<div class="hx" style="display:grid;gap:16px">
+      <div class="hp-sec"><div class="hx-row" style="align-items:center"><h3 style="flex:1">Calcular costo de un viaje</h3></div>
+        <div class="hx-row"><label style="flex:2 1 240px">Destino (cliente o dirección)<input data-vd list="hpCli" placeholder="Elegí un cliente o escribí una dirección"></label>
+        <label style="flex:1 1 160px">Vehículo<select data-vv>${V.map(v => `<option value="${esc(v.id)}">${esc(v.nombre)}</option>`).join('') || '<option value="">— Cargá un vehículo abajo —</option>'}</select></label></div>
+        <div class="hx-row" style="align-items:end"><label style="flex:1 1 220px">Carga<select data-vc>${CARGA.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label><label style="flex:0 1 160px">Peajes / estacionamiento ($)<input data-vp inputmode="decimal" placeholder="0"></label>
+        <label style="display:flex;gap:8px;align-items:center;flex:0 0 auto"><input type="checkbox" data-viv checked style="width:18px;height:18px;min-height:0"> Ida y vuelta</label><button class="hx-b hxpri" data-vcalc>Calcular</button></div>
+        <datalist id="hpCli">${cl.map(x => `<option value="${esc(x.razon)}"></option>`).join('')}</datalist>
+        <div data-vres>${r ? resHtml(r) : '<p class="hx-help">Sale desde Ferrox (' + esc((c.base && c.base.dir) || 'Billinghurst, San Martín') + '). La distancia se calcula por calle.</p>'}</div></div>
+      <div class="hp-sec"><div class="hx-row" style="align-items:center"><h3 style="flex:1">Vehículos</h3><button class="hx-b" data-vnew>+ Vehículo</button></div>
+        <div class="hp-wrap"><table class="hp-tbl"><thead><tr><th>Vehículo</th><th>Tanque lleno</th><th>Autonomía</th><th>Cubiertas</th><th>Service</th><th>Costo por km</th><th></th></tr></thead><tbody>
+        ${V.map(v => `<tr><td><b>${esc(v.nombre)}</b>${v.cubMedida ? `<br><small>cubiertas ${esc(v.cubMedida)}</small>` : ''}</td><td>${esc(pesos(v.tanque))}</td><td>${esc(HL.fmtQty(v.autonomia))} km<br><small>con carga +${esc(HL.fmtQty(cargaPct(v)))} %</small></td><td>${esc(pesos(v.cubCosto))} el juego · ${esc(HL.fmtQty(v.cubVida))} km</td><td>${HL.num(v.servKm) ? `${esc(pesos(v.servCosto))} c/ ${esc(HL.fmtQty(v.servKm))} km` : '—'}</td><td><b>${esc(pesos(costoKm(v)))}</b>/km vacío<br><small>${esc(pesos(kmComb(v) * (1 + cargaPct(v) / 100) + kmCub(v) * 1.1 + kmServ(v)))}/km cargado</small></td>
+          <td class="w" style="white-space:nowrap"><button class="hx-b" data-ved="${esc(v.id)}">Editar</button> <button class="hx-b" data-vdel="${esc(v.id)}" aria-label="Borrar">✕</button></td></tr>`).join('') || '<tr><td colspan="7" class="hx-m">Todavía no hay vehículos.</td></tr>'}
+        </tbody></table></div>
+        <p class="hx-help">Costo por km = tanque lleno ÷ autonomía + juego de cubiertas ÷ km que duran + service ÷ km entre services. Con carga, el combustible sube el % que cargues en el vehículo (20 % si no ponés nada) y las cubiertas se gastan un 10 % más. Actualizá el precio del tanque cuando cambie el combustible.</p>
+        <div class="hx-row" style="align-items:end"><label style="flex:1 1 260px">Punto de salida<input data-vb value="${esc((c.base && c.base.dir) || 'Billinghurst, San Martín, Buenos Aires')}"></label><button class="hx-b" data-vbs>Guardar salida</button></div></div></div>`;
+    el.querySelector('[data-vnew]').onclick = () => vehDialog(null);
+    el.querySelectorAll('[data-ved]').forEach(b => b.onclick = () => vehDialog(V.find(v => v.id === b.dataset.ved)));
+    el.querySelectorAll('[data-vdel]').forEach(b => b.onclick = async () => { const v = V.find(x => x.id === b.dataset.vdel); if (!(await A().confirm('Borrar vehículo', `¿Borrar ${v.nombre}?`, 'Borrar', true))) return; await saveVehs(V.filter(x => x.id !== v.id)); drawViajes(); });
+    el.querySelector('[data-vbs]').onclick = async () => { const dir = el.querySelector('[data-vb]').value.trim(), g = await root.HA.geocode(dir); if (!g) { A().toast('No encontré esa dirección'); return; } try { await st().saveConfig({ base: { lat: g.lat, lng: g.lng, dir } }); (O.config() || {}).base = { lat: g.lat, lng: g.lng, dir }; A().toast('Punto de salida guardado'); } catch (e) { A().toast(A().errMsg ? A().errMsg(e) : e.message); } };
+    el.querySelector('[data-vcalc]').onclick = async () => {
+      const v = V.find(x => x.id === el.querySelector('[data-vv]').value); if (!v) { A().toast('Cargá un vehículo primero'); return; }
+      const box = el.querySelector('[data-vres]'); box.innerHTML = '<p class="hx-help">Calculando…</p>';
+      const d = await destinoDe(el.querySelector('[data-vd]').value.trim()); if (!d) { box.innerHTML = '<p class="hx-r">No encontré ese destino. Probá con la dirección completa.</p>'; return; }
+      const b = await baseLoc(), rt = await ruta(b, d), iv = el.querySelector('[data-viv]').checked;
+      VJ.res = Object.assign({ dest: d.name, veh: v.nombre, min: rt.min * (iv ? 2 : 1), aprox: rt.aprox, iv }, calcViaje(v, rt.km, iv, el.querySelector('[data-vp]').value, el.querySelector('[data-vc]').value));
+      box.innerHTML = resHtml(VJ.res);
+    };
+  }
+  function resHtml(r) {
+    return `<div class="hx-card" style="display:grid;gap:6px"><div><b>${esc(r.dest)}</b> · ${esc(r.veh)} · ${r.iv ? 'ida y vuelta' : 'solo ida'}</div>
+      <div class="hx-kv"><span>Distancia</span><b>${esc(HL.fmtQty(Math.round(r.km)))} km${r.aprox ? ' (aprox.)' : ''}${r.kmCarga ? ` · ${esc(HL.fmtQty(Math.round(r.kmCarga)))} km con carga` : ''}</b><span>Tiempo de manejo</span><b>${esc(HL.fmtDur(r.min * 60e3))}</b>
+      <span>Combustible</span><b>${esc(pesos(r.comb))}</b><span>Desgaste de cubiertas</span><b>${esc(pesos(r.cub))}</b>${r.ext ? `<span>Service y mantenimiento</span><b>${esc(pesos(r.ext))}</b>` : ''}${r.peajes ? `<span>Peajes / estac.</span><b>${esc(pesos(r.peajes))}</b>` : ''}
+      <span>Total del viaje</span><b style="font-size:18px">${esc(pesos(r.total))}</b></div></div>`;
+  }
+  async function saveVehs(L) { const c = O.config() || {}; c.vehiculos = L; await st().saveConfig({ vehiculos: L }); }
+  function vehDialog(v) {
+    const x = v || { id: Date.now().toString(36), nombre: '', tanque: '', autonomia: '', cargaPct: 20, cubCosto: '', cubVida: '', cubMedida: '', servCosto: '', servKm: '', extraKm: '' };
+    const f = (k, l, ph, num) => `<label>${l}<input data-f="${k}" ${num ? 'inputmode="decimal"' : ''} value="${esc(x[k] == null ? '' : String(x[k]).replace('.', ','))}" placeholder="${esc(ph || '')}"></label>`;
+    A().modal(`<div class="hx hx-dlg"><h3>${v ? 'Editar vehículo' : 'Nuevo vehículo'}</h3>
+      <div class="hx-row">${f('nombre', 'Nombre', 'Ej: Amarok')}</div>
+      <div class="hx-h">COMBUSTIBLE</div>
+      <div class="hx-row">${f('tanque', 'Costo del tanque lleno ($)', 'Ej: 95000', 1)}${f('autonomia', 'Autonomía con el tanque, sin carga (km)', 'Ej: 750', 1)}${f('cargaPct', 'Consumo extra con carga (%)', 'Ej: 20', 1)}</div>
+      <div class="hx-h">CUBIERTAS</div>
+      <div class="hx-row">${f('cubMedida', 'Medida', 'Ej: 245/70 R16')}${f('cubCosto', 'Costo del juego completo ($)', 'Ej: 1200000', 1)}${f('cubVida', 'Cuántos km duran', 'Ej: 50000', 1)}</div>
+      <div class="hx-h">SERVICE (aceite y filtros)</div>
+      <div class="hx-row">${f('servCosto', 'Costo del service ($)', 'Ej: 180000', 1)}${f('servKm', 'Cada cuántos km', 'Ej: 10000', 1)}${f('extraKm', 'Otro mantenimiento por km ($, opcional)', 'Ej: 0', 1)}</div>
+      <p class="hx-help">Con eso calcula el costo por km vacío y cargado. Lo fijo (seguro, patente, cuota) no entra porque no depende de los km.</p><div class="hx-err" data-er></div></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        d.querySelector('[data-x]').onclick = close;
+        d.querySelector('[data-ok]').onclick = async () => {
+          const o = { id: x.id }; d.querySelectorAll('[data-f]').forEach(i => { o[i.dataset.f] = ['nombre', 'cubMedida'].includes(i.dataset.f) ? i.value.trim() : HL.num(i.value); });
+          if (!o.nombre) { d.querySelector('[data-er]').textContent = 'Poné el nombre'; return; }
+          if (!(o.tanque > 0 && o.autonomia > 0)) { d.querySelector('[data-er]').textContent = 'Cargá el costo del tanque y la autonomía'; return; }
+          const L = vehs().filter(z => z.id !== o.id).concat(o);
+          try { await saveVehs(L); close(); A().toast('Vehículo guardado'); drawViajes(); } catch (e) { d.querySelector('[data-er]').textContent = A().errMsg ? A().errMsg(e) : e.message; }
+        };
+      });
+  }
+  // Tarjeta de costo de viaje dentro de un servicio
+  function viajeCard(el, s) {
+    if (!el) return; const V = vehs(), vj = s.viaje;
+    el.innerHTML = `${vj ? `<p style="margin:0 0 8px"><b>${esc(pesos(vj.total))}</b> · ${esc(HL.fmtQty(Math.round(vj.km)))} km ${vj.iv ? 'ida y vuelta' : 'solo ida'} · ${esc(vj.veh || '')}${vj.carga && vj.carga !== 'no' ? ' · con carga' + (vj.carga === 'ida' ? ' a la ida' : '') : ''}${vj.peajes ? ' · peajes ' + esc(pesos(vj.peajes)) : ''}</p>` : '<p class="hx-help" style="margin:0 0 8px">Sin calcular.</p>'}
+      <div class="hx-row" style="align-items:end"><label style="flex:1 1 150px">Vehículo<select data-cv>${V.map(v => `<option value="${esc(v.id)}" ${vj && vj.vehId === v.id ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('') || '<option value="">— Cargá vehículos en “Viajes” —</option>'}</select></label>
+      <label style="flex:1 1 200px">Carga<select data-cg>${CARGA.map(([k, l]) => `<option value="${k}" ${(vj ? vj.carga : 'no') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label style="flex:0 1 120px">Peajes ($)<input data-cp inputmode="decimal" value="${vj && vj.peajes ? esc(vj.peajes) : ''}"></label>
+      <label style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" data-civ ${!vj || vj.iv ? 'checked' : ''} style="width:18px;height:18px;min-height:0"> Ida y vuelta</label>
+      <button class="hx-b" data-cc>${vj ? 'Recalcular' : 'Calcular'}</button></div>`;
+    el.querySelector('[data-cc]').onclick = async () => {
+      const v = V.find(x => x.id === el.querySelector('[data-cv]').value); if (!v) { A().toast('Cargá un vehículo en la pestaña Viajes'); return; }
+      let d = s.lat && s.lng ? { lat: s.lat, lng: s.lng } : await destinoDe(s.direccion || s.cliente || '');
+      if (!d) { A().toast('Ubicá el servicio en el mapa primero'); return; }
+      const b = await baseLoc(), rt = await ruta(b, d), iv = el.querySelector('[data-civ]').checked;
+      const r = Object.assign({ veh: v.nombre, vehId: v.id, iv, aprox: rt.aprox, at: Date.now() }, calcViaje(v, rt.km, iv, el.querySelector('[data-cp]').value, el.querySelector('[data-cg]').value));
+      try { await st().patchDoc('servicios', s.id, { viaje: r }); A().toast('Costo de viaje: ' + pesos(r.total)); } catch (e) { A().toast(A().errMsg ? A().errMsg(e) : e.message); }
+    };
+  }
+
   // Qué puede ver cada uno: socios y admin todo; los demás, la lista de permisos que les marcó el admin
   const has = p => HL.permsOf(O.me()).includes(p);
   const full = () => { const r = (O.me() || {}).rol; return r === 'socio' || r === 'admin'; };
@@ -491,6 +610,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    rolesList: () => AD.roles, gpsHtml, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, gpsHtml, viajesMount, viajeCard, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);

@@ -281,15 +281,15 @@
     const el = SV.el; if (!el) return;
     if (SV.id) return renderSrvDetail();
     const f = SV.q.trim().toLowerCase(), seen = novPrev('servicios'), L0 = mios(), llam = aLlamar();
-    const segs = [['curso', 'En curso'], ['pend', 'Pendientes'], ['fin', 'Finalizados'], ...(llam.length || P('srv_llamar') ? [['llamar', `A llamar${llam.length ? ' (' + llam.length + ')' : ''}`]] : []), ...(P('mapa') ? [['mapa', 'Mapa']] : []), ['todos', 'Todos']];
+    const segs = [['curso', 'En curso'], ['pend', 'Pendientes'], ['fin', 'Finalizados'], ...(llam.length || P('srv_llamar') ? [['llamar', `A llamar${llam.length ? ' (' + llam.length + ')' : ''}`]] : []), ...(P('mapa') ? [['mapa', 'Mapa']] : []), ...(P('srv_asignar') ? [['viajes', 'Viajes']] : []), ['todos', 'Todos']];
     if (!segs.some(x => x[0] === SV.f)) SV.f = 'pend';
     const filt = s => SV.f === 'todos' ? true : SV.f === 'curso' ? s.estado === 'en_curso' : SV.f === 'pend' ? s.estado === 'pendiente' || (s.pendAbierto && !s.pendAgendado && s.estado !== 'cancelado') : SV.f === 'fin' ? ['hecho', 'cancelado'].includes(s.estado) : SV.f === 'llamar' ? llam.includes(s) : true;
     const L = (SV.f === 'llamar' ? llam : L0).filter(filt)
       .filter(s => !f || `${HL.srvLabel(s.numero)} ${s.cliente} ${s.titulo} ${s.asignadoName} ${s.direccion} ${HL.cotLabel(s.cotNumero)}`.toLowerCase().includes(f))
       .sort((a, b) => SV.f === 'fin' ? (b.cerradoAt || 0) - (a.cerradoAt || 0) : (a.fecha || '9999').localeCompare(b.fecha || '9999') || b.numero - a.numero);
     el.innerHTML = `<div class="ha"><div class="hx-tools" style="margin-bottom:10px"><div class="hx-seg">${segs.map(([k, l]) => `<button data-sf="${k}" class="${SV.f === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
-      ${SV.f === 'mapa' ? '' : `<input type="search" data-sq placeholder="Buscar servicio, cliente, técnico o dirección" value="${esc(SV.q)}">`}${P('srv_asignar') ? '<button class="hx-b hxpri" data-snew>+ Nuevo servicio</button>' : ''}</div>
-      ${SV.f === 'mapa' ? '<div data-map></div>' : `<p class="hx-help" style="margin-bottom:10px">${SV.f === 'llamar' ? 'Servicios terminados hace 3 días hábiles: llamá al cliente para ver si quedó conforme.' : P('srv_todos') ? 'Los servicios llegan al aceptar una cotización de “Servicio técnico” o se crean con “+ Nuevo servicio”.' : 'Tus servicios asignados.'}</p>
+      ${SV.f === 'mapa' || SV.f === 'viajes' ? '' : `<input type="search" data-sq placeholder="Buscar servicio, cliente, técnico o dirección" value="${esc(SV.q)}">`}${P('srv_asignar') ? '<button class="hx-b hxpri" data-snew>+ Nuevo servicio</button>' : ''}</div>
+      ${SV.f === 'mapa' ? '<div data-map></div>' : SV.f === 'viajes' ? '<div data-viajes></div>' : `<p class="hx-help" style="margin-bottom:10px">${SV.f === 'llamar' ? 'Servicios terminados hace 3 días hábiles: llamá al cliente para ver si quedó conforme.' : P('srv_todos') ? 'Los servicios llegan al aceptar una cotización de “Servicio técnico” o se crean con “+ Nuevo servicio”.' : 'Tus servicios asignados.'}</p>
       <div class="hx-list">${L.map(s => { const res = (s.insumos || []).filter(i => (i.estado || 'reservado') === 'reservado'), k = HL.srvMapa(s) || 'fin';
         const isNew = seen != null && s.createdBy !== me().uid && (s.createdAt || 0) > seen;
         return `<button class="ha-srv ${isNew ? 'hx-new' : ''}" data-sid="${esc(s.id)}" style="border-left-color:${HL.SRV_MAPA[k][1]}"><span><b>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || 'sin cliente')}</b><small>${esc(s.titulo || '')}</small>
@@ -300,6 +300,7 @@
     const nb = el.querySelector('[data-snew]'); if (nb) nb.onclick = () => nuevoServicio();
     el.querySelectorAll('[data-sid]').forEach(b => b.onclick = () => { SV.id = b.dataset.sid; renderSrv(); if (A().mobile) root.scrollTo(0, 0); });
     if (SV.f === 'mapa') drawMap(el.querySelector('[data-map]'));
+    if (SV.f === 'viajes' && root.HP) root.HP.viajesMount(el.querySelector('[data-viajes]'));
   }
   function renderSrvKeep() { const pos = SV.q.length; renderSrv(); const q = SV.el.querySelector('[data-sq]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
   function renderSrvDetail() {
@@ -329,6 +330,7 @@
         ${s.pendAbierto && P('srv_asignar') ? (sig ? `<button class="hx-b" data-go="${esc(sig.id)}">Ver visita ${esc(HL.srvLabel(sig.numero))}</button>` : '<button class="hx-b hxpri" data-sa="reag">Re-agendar visita</button>') : ''}</div></div>
       ${s.estado === 'hecho' ? `<div class="hx-h" style="margin-top:14px">CONFORMIDAD DEL CLIENTE</div><div class="hx-card">${s.encuesta ? `<b class="${s.encuesta.ok ? 'hx-g' : 'hx-r'}">${s.encuesta.ok ? 'Conforme' : 'No conforme'}</b> <small class="hx-m">· llamó ${esc(s.encuesta.byName || '')} ${esc(new Date(s.encuesta.at || 0).toLocaleDateString('es-AR'))}</small>${s.encuesta.nota ? `<p style="margin:6px 0 0;white-space:pre-wrap">${esc(s.encuesta.nota)}</p>` : ''}`
         : `<p class="hx-help" style="margin:0 0 8px">${HL.llamarPendiente(s, Date.now()) ? 'Ya pasaron 3 días hábiles: llamá al cliente.' : 'A los 3 días hábiles de terminado se avisa para llamar al cliente.'}</p>${P('srv_llamar') ? '<button class="hx-b" data-sa="llamar">Registrar llamada</button>' : ''}`}</div>` : ''}
+      ${P('srv_asignar') ? '<div class="hx-h" style="margin-top:14px">COSTO DE VIAJE</div><div class="hx-card" data-sviaje></div>' : ''}
       <div class="hx-h" style="margin-top:14px">REPUESTOS</div>
       <table class="ha-tbl"><thead><tr><th>Producto</th><th>Cant.</th><th>Estado</th><th></th></tr></thead><tbody>
         ${ins.map((i, k) => { const p = prods.find(x => x.id === i.productoId); const est = i.estado || 'reservado';
@@ -341,6 +343,7 @@
       ${s.cotId && abierto ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar" data-need="prod_crear">Quitar de Servicios</button></div>' : ''}</div>`;
     el.querySelector('[data-sb]').onclick = srvBack;
     if (root.HP) root.HP.planosMount(el.querySelector('[data-splanos]'), { srvId: s.id, cotId: s.cotId || '', label: HL.srvLabel(s.numero) });
+    if (root.HP && el.querySelector('[data-sviaje]')) root.HP.viajeCard(el.querySelector('[data-sviaje]'), s);
     el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { SV.id = b.dataset.go; renderSrv(); });
     const st = () => A().store();
     el.querySelectorAll('[data-sa]').forEach(b => b.onclick = async () => {
