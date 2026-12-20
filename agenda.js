@@ -402,14 +402,14 @@
       <datalist id="haCli">${cl.map(c => `<option value="${esc(c.razon)}"></option>`).join('')}</datalist><div class="hx-err" data-er></div></div>`,
       `<button class="${A().btn.pri}" data-ok>Crear</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
         const ci = d.querySelector('[data-f=cli]');
-        ci.onchange = () => { const c = cl.find(x => x.razon === ci.value); if (c) { const di = d.querySelector('[data-f=dir]'); if (!di.value) di.value = [c.direccion, c.localidad].filter(Boolean).join(', '); } };
+        ci.onchange = () => { const c = cl.find(x => x.razon === ci.value); if (c) { const di = d.querySelector('[data-f=dir]'); if (!di.value) di.value = cliDir(c); } };
         d.querySelector('[data-x]').onclick = close;
         d.querySelector('[data-ok]').onclick = async () => {
           const v = k => d.querySelector(`[data-f="${k}"]`).value.trim(), c = cl.find(x => x.razon === v('cli')), uid = v('asig');
           if (!v('cli')) { d.querySelector('[data-er]').textContent = 'Elegí el cliente'; return; }
           const o = { cotId: base ? base.cotId || '' : '', cotNumero: base ? base.cotNumero || null : null, cliente: v('cli'), clienteId: c ? c.id : (base ? base.clienteId || '' : ''), titulo: v('titulo'), fecha: v('fecha'), hora: v('hora'),
             asignado: uid, asignadoName: uid ? whoName(uid) : '', direccion: v('dir'), estado: 'pendiente', insumos: [], notas: v('notas'), prevId: base ? base.id : '' };
-          if (c && c.lat && o.direccion === [c.direccion, c.localidad].filter(Boolean).join(', ')) { o.lat = c.lat; o.lng = c.lng; }
+          if (c && c.lat && o.direccion === cliDir(c)) { o.lat = c.lat; o.lng = c.lng; }
           try {
             const r = await A().store().createServicio(o); close();
             if (base) await A().store().patchDoc('servicios', base.id, { pendAgendado: r.id });
@@ -463,22 +463,39 @@
   }
   // Dirección -> coordenadas (OpenStreetMap). Devuelve null si no la encuentra.
   const GEO = {};
-  async function geocode(q) {
-    q = String(q || '').trim(); if (!q) return null; if (GEO[q] !== undefined) return GEO[q];
+  // Dirección completa de un cliente: calle, localidad y provincia
+  const cliDir = c => c ? [c.direccion, c.localidad, c.provincia].map(x => String(x || '').trim()).filter(Boolean).join(', ') : '';
+  // Busca en OpenStreetMap (solo Argentina). Sin provincia, da prioridad al AMBA pero acepta cualquier lugar del país.
+  async function geocode(q, opt) {
+    q = String(q || '').trim(); if (!q) return null; const key = q + (opt && opt.amba === false ? '|n' : '');
+    if (GEO[key] !== undefined) return GEO[key];
     try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&q=' + encodeURIComponent(/argentina/i.test(q) ? q : q + ', Buenos Aires, Argentina'), { headers: { 'Accept-Language': 'es' } });
-      const j = await r.json(); GEO[q] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null;
+      const qq = /argentina/i.test(q) ? q : q + ', Argentina';
+      const vb = opt && opt.amba === false ? '' : '&viewbox=-59.3,-34.1,-57.8,-35.2&bounded=0';
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar' + vb + '&q=' + encodeURIComponent(qq), { headers: { 'Accept-Language': 'es' } });
+      const j = await r.json(); GEO[key] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null;
     } catch (e) { return null; }
-    return GEO[q];
+    return GEO[key];
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  // Ubica un cliente: dirección exacta; si no aparece, localidad + provincia (aproximado). OpenStreetMap: 1 consulta por segundo.
+  async function geoCliente(c) {
+    const prov = String(c.provincia || '').trim(), loc = String(c.localidad || '').trim(), dir = String(c.direccion || '').trim();
+    const lejos = !!prov && !/buenos aires|caba|capital federal/i.test(prov), o = { amba: !lejos };
+    let g = (dir || loc) ? await geocode(cliDir(c), o) : null;
+    if (g) return Object.assign({ aprox: !dir }, g);
+    if (loc && dir) { await wait(1100); g = await geocode([loc, prov].filter(Boolean).join(', '), o); if (g) return Object.assign({ aprox: true }, g); }
+    if (prov && lejos && (dir || loc)) { await wait(1100); g = await geocode(prov, { amba: false }); if (g) return Object.assign({ aprox: true }, g); }
+    return null;
   }
   // Puntos: un punto por cliente (con su servicio más importante) y los servicios sin cliente
   function mapPoints() {
     const cl = clientes(), byCli = new Map(), pts = [];
     const svs = (P('srv_todos') ? D.servicios : mios()).filter(s => HL.srvMapa(s));
     svs.forEach(s => { const c = s.clienteId ? cl.find(x => x.id === s.clienteId) : cl.find(x => x.razon === s.cliente); const key = c ? 'c' + c.id : 's' + s.id;
-      if (!byCli.has(key)) byCli.set(key, { c, s: [], lat: (c && c.lat) || s.lat, lng: (c && c.lng) || s.lng, name: c ? c.razon : s.cliente || HL.srvLabel(s.numero), dir: c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : s.direccion });
+      if (!byCli.has(key)) byCli.set(key, { c, s: [], lat: (c && c.lat) || s.lat, lng: (c && c.lng) || s.lng, name: c ? c.razon : s.cliente || HL.srvLabel(s.numero), dir: c ? cliDir(c) : s.direccion });
       const g = byCli.get(key); g.s.push(s); if (!g.lat && s.lat) { g.lat = s.lat; g.lng = s.lng; } });
-    if (P('srv_todos')) cl.filter(c => c.lat && c.lng && !byCli.has('c' + c.id)).forEach(c => byCli.set('c' + c.id, { c, s: [], lat: c.lat, lng: c.lng, name: c.razon, dir: [c.direccion, c.localidad].filter(Boolean).join(', ') }));
+    if (P('srv_todos')) cl.filter(c => c.lat && c.lng && !byCli.has('c' + c.id)).forEach(c => byCli.set('c' + c.id, { c, s: [], lat: c.lat, lng: c.lng, name: c.razon, dir: cliDir(c) }));
     byCli.forEach(g => { const ks = g.s.map(HL.srvMapa); g.k = HL.SRV_ORDEN.find(k => ks.includes(k)) || 'none'; pts.push(g); });
     return pts;
   }
@@ -513,7 +530,7 @@
     const cl = clientes(), c = s.clienteId ? cl.find(x => x.id === s.clienteId) : cl.find(x => x.razon === s.cliente);
     let pos = s.lat && s.lng ? { lat: s.lat, lng: s.lng } : c && c.lat ? { lat: c.lat, lng: c.lng } : null;
     A().modal(`<div class="hx hx-dlg"><h3>Ubicación de ${esc(s.cliente || HL.srvLabel(s.numero))}</h3>
-      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc(s.direccion || (c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : ''))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
+      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc(s.direccion || (c ? cliDir(c) : ''))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
       <p class="hx-help">Si el punto no queda bien, tocá en el mapa el lugar exacto.</p><div data-m style="height:300px;border-radius:8px;overflow:hidden"></div><div class="hx-err" data-er></div></div>`,
       `<button class="${A().btn.pri}" data-ok>Guardar ubicación</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, async (d, close) => {
         d.querySelector('[data-x]').onclick = close;
@@ -530,7 +547,7 @@
           const dir = d.querySelector('[data-d]').value.trim();
           try {
             await A().store().patchDoc('servicios', s.id, { lat: pos.lat, lng: pos.lng, direccion: dir });
-            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng }).catch(() => {});
+            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoV: 3, geoManual: true, geoAprox: false, geoFail: false }).catch(() => {});
             close(); A().toast('Ubicación guardada');
           } catch (x) { d.querySelector('[data-er]').textContent = A().errMsg(x); }
         };
@@ -785,7 +802,7 @@
   // Al iniciar sesión: crea mi ficha de usuario (para asignar responsables y para las confirmaciones de lectura)
   function ensureMe() { const u = me(); if (!u.uid) return; const mine = D.users.find(x => x.id === u.uid); if (!mine || mine.name !== u.name) A().store().setMine({}).catch(() => {}); }
 
-  root.HA = { geocode, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
+  root.HA = { geocode, geoCliente, cliDir, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
     novSeen, isNew, novRefresh, novCounts, prefsMount, ensureMe, checkPending, team, refresh: refreshViews,
     reset() { D.servicios = []; D.pedidos = []; D.eventos = []; D.users = []; NC.seen = null; SV.id = null; CO.skip = new Set(); } };
 })(this);

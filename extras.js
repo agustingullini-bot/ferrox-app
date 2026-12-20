@@ -413,7 +413,7 @@
     const ad = A(), cl = (ad.clientes ? ad.clientes() : []).filter(c => !c.deleted), quotes = ad.quotes ? ad.quotes() : [], jobs = ad.jobs ? ad.jobs() : [], srvs = ad.servicios ? ad.servicios() : [];
     const vis = new Set(LAYERS.filter(l => l[2]()).map(l => l[0]));
     const G = new Map(), keyOf = (id, name) => { const c = (id && cl.find(x => x.id === id)) || cl.find(x => nrm(x.razon) === nrm(name)); return c ? 'c' + c.id : 'n' + nrm(name); };
-    const get = (k, name, c) => { if (!G.has(k)) G.set(k, { k, c: c || null, name, items: [], lat: c && c.lat, lng: c && c.lng, dir: c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : '' }); return G.get(k); };
+    const get = (k, name, c) => { if (!G.has(k)) G.set(k, { k, c: c || null, name, items: [], lat: c && c.lat, lng: c && c.lng, dir: c ? root.HA.cliDir(c) : '' }); return G.get(k); };
     const add = (id, name, it, lat, lng, dir) => { if (!name && !id) return; const k = keyOf(id, name), c = k[0] === 'c' ? cl.find(x => 'c' + x.id === k) : null, g = get(k, c ? c.razon : name, c); g.items.push(it); if (!g.lat && lat) { g.lat = lat; g.lng = lng; } if (!g.dir && dir) g.dir = dir; };
     if (vis.has('cot')) quotes.filter(q => !q.deleted && !q.historica && ['Pendiente', 'Enviada'].includes(q.estado || 'Pendiente')).forEach(q => add(q.clienteId, q.cliente && q.cliente.razon, { st: 'cot', t: HL.cotLabel(q.numero) + ' · ' + (q.estado || 'Pendiente'), open: () => ad.openQuote(q.id) }));
     if (vis.has('prod') || vis.has('log')) jobs.forEach(j => { let st = jobState(j); if (!st) return; if (st === 'log' && !vis.has('log')) st = 'prod'; if (st === 'prod' && !vis.has('prod')) return;
@@ -470,19 +470,17 @@
   // Si la dirección exacta no aparece, usa la localidad (queda marcado como aproximado). Los va agregando al mapa.
   async function autoGeo(list) {
     if (MP.geoBusy || !['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar'].some(has)) return;
-    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !(HL.num(p.c.geoTry) >= 2)).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)); if (!todo.length) return;
+    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad || p.c.provincia) && !(HL.num(p.c.geoV) >= 3)).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)); if (!todo.length) return;
     MP.geoBusy = true; let n = 0, k = 0;
     const prog = () => { const e = MP.el && MP.el.querySelector('[data-mprog]'); if (e) e.textContent = k < todo.length ? `Ubicando clientes en el mapa: ${k} de ${todo.length}…` : `Listo: se ubicaron ${n} de ${todo.length}.`; };
     for (const p of todo) {
       if (!MP.el || !MP.el.isConnected || MP.el.closest('.hide')) break;
       prog();
-      const dir = [p.c.direccion, p.c.localidad].filter(Boolean).join(', ');
-      let g = await root.HA.geocode(dir), aprox = false;
+      const g0 = await root.HA.geoCliente(p.c), g = g0, aprox = !!(g0 && g0.aprox);
       await new Promise(r => setTimeout(r, 1100));
-      if (!g && p.c.localidad && p.c.direccion) { g = await root.HA.geocode(p.c.localidad); aprox = !!g; await new Promise(r => setTimeout(r, 1100)); }
       k++;
       try {
-        await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng, geoAprox: aprox, geoTry: 2, geoFail: false } : { geoTry: 2, geoFail: true });
+        await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng, geoAprox: aprox, geoV: 3, geoFail: false } : { lat: null, lng: null, geoV: 3, geoFail: true });
         if (g) { n++; p.c.lat = g.lat; p.c.lng = g.lng; p.c.geoAprox = aprox; if (MP.addPt) MP.addPt(Object.assign({}, p, { lat: g.lat, lng: g.lng })); }
       } catch (e) {}
     }
@@ -494,7 +492,7 @@
     if (!c) return;
     let pos = c.lat && c.lng ? { lat: c.lat, lng: c.lng } : null;
     A().modal(`<div class="hx hx-dlg"><h3>Ubicación de ${esc(c.razon)}</h3>
-      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc([c.direccion, c.localidad].filter(Boolean).join(', '))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
+      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc(root.HA.cliDir(c))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
       <p class="hx-help">Si el punto no queda bien, tocá en el mapa el lugar exacto.</p><div data-m style="height:300px;border-radius:8px;overflow:hidden"></div><div class="hx-err" data-er></div></div>`,
       `<button class="${A().btn.pri}" data-ok>Guardar ubicación</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, async (d, close) => {
         d.querySelector('[data-x]').onclick = close;
@@ -508,7 +506,7 @@
         d.querySelector('[data-bus]').onclick = async () => { const g = await root.HA.geocode(d.querySelector('[data-d]').value); if (g) put(g.lat, g.lng, 16); else d.querySelector('[data-er]').textContent = 'No encontré esa dirección: tocá el lugar en el mapa'; };
         d.querySelector('[data-ok]').onclick = async () => {
           if (!pos) { d.querySelector('[data-er]').textContent = 'Buscá la dirección o tocá el mapa'; return; }
-          try { await st().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoAprox: false, geoTry: 2, geoFail: false }); close(); A().toast('Ubicación guardada'); if (after) setTimeout(after, 400); }
+          try { await st().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoAprox: false, geoV: 3, geoManual: true, geoFail: false }); close(); A().toast('Ubicación guardada'); if (after) setTimeout(after, 400); }
           catch (x) { d.querySelector('[data-er]').textContent = A().errMsg ? A().errMsg(x) : x.message; }
         };
       });
@@ -547,8 +545,7 @@
   async function destinoDe(txt) {
     const cl = (A().clientes ? A().clientes() : []).find(c => nrm(c.razon) === nrm(txt));
     if (cl && cl.lat) return { lat: cl.lat, lng: cl.lng, name: cl.razon };
-    const dir = cl ? [cl.direccion, cl.localidad].filter(Boolean).join(', ') : txt;
-    const g = await root.HA.geocode(dir); return g ? Object.assign({ name: cl ? cl.razon : txt }, g) : null;
+    const g = cl ? await root.HA.geoCliente(cl) : await root.HA.geocode(txt); return g ? Object.assign({ name: cl ? cl.razon : txt }, g) : null;
   }
   function viajesMount(el) { css(); VJ.el = el; drawViajes(); }
   function drawViajes() {

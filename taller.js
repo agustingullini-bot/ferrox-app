@@ -923,7 +923,7 @@
 .hx-sug .tag{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 6px;margin-left:6px;opacity:.7}
 @media (max-width:760px){.hx-dr{grid-template-columns:22px 80px minmax(0,1fr)}.hx-dr .t{grid-column:2/4;text-align:left}}
 `;
-  const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Dirección'], ['localidad', 'Localidad']];
+  const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Dirección'], ['localidad', 'Localidad'], ['provincia', 'Provincia']];
   const norm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const CL = { list: [], el: null, view: 'list', id: null, q: '', papelera: false };
   const clientes = () => CL.list.filter(c => !c.deleted).sort((a, b) => String(a.razon).localeCompare(String(b.razon), 'es'));
@@ -938,6 +938,12 @@
       .sort((a, b) => (a.updatedAt || a.createdAt || 0) - (b.updatedAt || b.createdAt || 0))
       .forEach(d => { const k = norm(d.cliente.razon); if (have.has(k)) return; const prev = out[k] || {}, nc = pickCli(d.cliente); CLF.forEach(([f]) => { if (!nc[f]) nc[f] = prev[f] || ''; }); out[k] = nc; });
     return Object.values(out);
+  }
+  async function eliminarCliente(c) {
+    if (!c) return;
+    if (!(await A.confirm('Eliminar cliente', `¿Eliminar a ${c.razon} de la lista de clientes? Sus cotizaciones, remitos y fotos no se borran. Se puede restaurar desde “Eliminados”.`, 'Eliminar', true))) return;
+    try { await A.store().updateCliente(c.id, { deleted: true, deletedAt: Date.now(), deletedBy: A.me().uid, deletedByName: A.me().name || '' }); A.toast('Cliente eliminado'); if (CL.id === c.id) { CL.view = 'list'; CL.id = null; } if (CL.el && CL.el.isConnected) renderClientes(); }
+    catch (e) { A.toast(A.errMsg(e)); }
   }
   function clientesSet(l) { CL.list = l; if (CL.el && CL.el.isConnected && !CL.el.closest('.hide') && !(document.activeElement && CL.el.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) renderClientes(); }
   function clientesRefresh() { if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { if (CL.view === 'list') renderCliRows(); else renderClientes(); } }
@@ -997,11 +1003,7 @@
     el.querySelector('[data-clb]').onclick = () => { clientesBack(); };
     el.querySelector('[data-cle]').onclick = () => clienteDialog(c);
     const um = el.querySelector('[data-clmap]'); if (um) um.onclick = () => root.HP.ubicarCliente(c);
-    el.querySelector('[data-cldel]').onclick = async () => {
-      if (!(await A.confirm('Eliminar cliente', `¿Eliminar a ${c.razon} de la lista de clientes? Sus cotizaciones, remitos y fotos no se borran. Se puede restaurar desde “Eliminados”.`, 'Eliminar', true))) return;
-      try { await A.store().updateCliente(c.id, { deleted: true, deletedAt: Date.now(), deletedBy: A.me().uid, deletedByName: A.me().name || '' }); A.toast('Cliente eliminado'); CL.view = 'list'; CL.id = null; renderClientes(); }
-      catch (e) { A.toast(A.errMsg(e)); }
-    };
+    el.querySelector('[data-cldel]').onclick = () => eliminarCliente(c);
     el.querySelector('[data-clnq]').onclick = () => A.newDocFor('cotizaciones', c);
     el.querySelector('[data-clnr]').onclick = () => A.newDocFor('remitos', c);
     el.querySelector('[data-clph]').onclick = () => clientePhotos(c);
@@ -1015,7 +1017,8 @@
       <div class="hx-row">${CLF.map(([k, l]) => `<label style="${k === 'razon' || k === 'direccion' ? 'flex-basis:100%' : ''}">${esc(l)}${k === 'razon' ? ' *' : ''}<input data-cf="${k}" value="${esc(v[k] || '')}" ${k === 'tel' ? 'type="tel"' : k === 'email' ? 'type="email"' : ''}></label>`).join('')}</div>
       <label class="hx-m" style="display:grid;gap:4px;font-size:13px">Notas<textarea class="hx-ta" data-cf="notas" placeholder="Condiciones de pago, horario de entrega, a quién preguntar…">${esc(v.notas || '')}</textarea></label>
       <div class="hx-err" data-ce></div></div>`,
-      `<button class="${A.btn.pri}" data-ok>${c ? 'Guardar' : 'Crear cliente'}</button><button class="${A.btn.sec}" data-no>Cancelar</button>`, (d, close) => {
+      `<button class="${A.btn.pri}" data-ok>${c ? 'Guardar' : 'Crear cliente'}</button><button class="${A.btn.sec}" data-no>Cancelar</button>${c ? `<button class="${A.btn.sec}" data-cdel style="color:#e5484d">Eliminar cliente</button>` : ''}`, (d, close) => {
+        const del = d.querySelector('[data-cdel]'); if (del) del.onclick = () => { close(); eliminarCliente(c); };
         d.style.width = 'min(640px,100%)';
         d.querySelector('[data-no]').onclick = close;
         if (!A.mobile) setTimeout(() => { const f = d.querySelector('[data-cf=razon]'); if (f && !d.contains(document.activeElement)) f.focus(); }, 30);
@@ -1026,9 +1029,10 @@
           const dup = clientes().find(x => norm(x.razon) === norm(o.razon) && (!c || x.id !== c.id));
           if (dup) { err.textContent = `Ya existe “${dup.razon}” en la base`; return; }
           try {
-            const dirTxt = [o.direccion, o.localidad].filter(Boolean).join(', '), dirCambio = !c || dirTxt !== [c.direccion, c.localidad].filter(Boolean).join(', ');
-            if (c && dirCambio) { o.lat = null; o.lng = null; o.geoFail = false; o.geoTry = 0; o.geoAprox = false; }
-            const geo = id => { if (dirTxt && dirCambio && root.HA && root.HA.geocode) root.HA.geocode(dirTxt).then(g => { if (g) A.store().updateCliente(id, { lat: g.lat, lng: g.lng }).catch(() => {}); }); };
+            const dk = x => ['direccion', 'localidad', 'provincia'].map(k => String((x && x[k]) || '').trim().toLowerCase()).join('|');
+            const dirCambio = !c || dk(o) !== dk(c), tieneDir = !!(o.direccion || o.localidad || o.provincia);
+            if (c && dirCambio) { o.lat = null; o.lng = null; o.geoFail = false; o.geoV = 0; o.geoAprox = false; o.geoManual = false; }
+            const geo = id => { if (tieneDir && dirCambio && root.HA && root.HA.geoCliente) root.HA.geoCliente(o).then(g => A.store().updateCliente(id, g ? { lat: g.lat, lng: g.lng, geoAprox: !!g.aprox, geoV: 3, geoFail: false } : { geoV: 3, geoFail: true }).then(() => { if (!g) A.toast('No encontré la dirección en el mapa: marcala a mano con “Ubicar en el mapa”'); }).catch(() => {})); };
             if (c) { await A.store().updateCliente(c.id, o); geo(c.id); A.toast('Cliente guardado'); close(); after && after(c.id); }
             else { const r = await A.store().createCliente(o); geo(r.id); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
           } catch (x) { err.textContent = A.errMsg(x); }
