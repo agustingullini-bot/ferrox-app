@@ -400,7 +400,7 @@
   };
   const MORD = ['srv_pend', 'log', 'prod', 'srv_curso', 'srv_prog', 'cot', 'srv_sin', 'srv_fin', 'none'];
   const LAYERS = [['srv', 'Servicio técnico', () => has('srv_ver') || has('srv_asignar')], ['cot', 'Cotizaciones', () => has('cot_ver')], ['prod', 'Producción', () => has('prod_ver')], ['log', 'Logística', () => has('rem_ver')]];
-  const MP = { el: null, only: '', lay: '', map: null, geoBusy: false };
+  const MP = { el: null, only: '', lay: '', map: null, geoBusy: false, inact: true };
   const nrm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
   function jobState(j) {
     if (!j || j.deleted) return null;
@@ -421,7 +421,7 @@
       add(q && q.clienteId, j.cliente, { st, t: (j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '') + (j.titulo || 'Trabajo') + (j.fechaEntrega ? ' · entrega ' + j.fechaEntrega.split('-').reverse().slice(0, 2).join('/') : ''), open: () => ad.openJob && ad.openJob(j.id) }); });
     if (vis.has('srv')) srvs.filter(x => !x.deleted && (has('srv_todos') || x.asignado === (O.me() || {}).uid)).forEach(x => { const k = HL.srvMapa(x); if (!k) return;
       add(x.clienteId, x.cliente, { st: 'srv_' + k, t: HL.srvLabel(x.numero) + ' · ' + (x.titulo || '') + (x.asignadoName ? ' · ' + x.asignadoName : '') + (x.pendAbierto ? ' · PENDIENTE: ' + (x.pendiente || '') : ''), open: () => ad.openServicio && ad.openServicio(x.id) }, x.lat, x.lng, x.direccion); });
-    if (full()) cl.forEach(c => { if (!G.has('c' + c.id)) get('c' + c.id, c.razon, c); });
+    if (MP.inact && (full() || has('cli_ver'))) cl.forEach(c => { if (!G.has('c' + c.id)) get('c' + c.id, c.razon, c); });
     const out = [...G.values()];
     out.forEach(g => { const sts = g.items.map(i => i.st); g.all = MORD.filter(k => sts.includes(k)); g.st = g.all[0] || 'none'; });
     return out;
@@ -433,12 +433,14 @@
     if (MP.lay && !lays.some(l => l[0] === MP.lay)) MP.lay = '';
     const pts = all.filter(g => !MP.lay ? true : g.items.some(i => MST[i.st][2] === MP.lay)).map(g => { if (!MP.lay) return g; const sts = MORD.filter(k => MST[k][2] === MP.lay && g.items.some(i => i.st === k)); return Object.assign({}, g, { st: sts[0] || 'none', items: g.items.filter(i => MST[i.st][2] === MP.lay) }); });
     const used = MORD.filter(k => pts.some(p => p.st === k));
-    const sinUb = pts.filter(p => !(p.lat && p.lng) && p.items.length);
+    const sinUb = pts.filter(p => !(p.lat && p.lng));
     el.innerHTML = `<div class="hx">${MP.only ? '' : `<div class="hx-seg" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" data-ml="" class="${MP.lay ? '' : 'on'}">Todo</button>${lays.map(([k, l]) => `<button type="button" data-ml="${k}" class="${MP.lay === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`}
+      ${full() || has('cli_ver') ? `<label style="display:inline-flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer"><input type="checkbox" data-mina ${MP.inact ? 'checked' : ''} style="width:18px;height:18px;min-height:0"> Mostrar clientes sin actividad (${all.filter(g => g.st === 'none').length})</label>` : ''}
       <div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${used.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${MST[k][1]};border:1px solid #555;display:inline-block;${k === 'srv_pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(MST[k][0])} (${pts.filter(p => p.st === k).length})</span>`).join('') || '<span class="hx-help">No hay clientes con actividad en tu área.</span>'}</div>
       <div data-mm style="height:${A().mobile ? '62vh' : '68vh'};border-radius:10px;overflow:hidden;border:1px solid var(--hl,#3a4250)"></div>
-      ${sinUb.length ? `<p class="hx-help" style="margin-top:8px">${sinUb.length} cliente${sinUb.length > 1 ? 's' : ''} sin ubicación${MP.geoBusy ? ' (buscando direcciones…)' : ''}: ${sinUb.slice(0, 30).map(p => esc(p.name)).join(', ')}${sinUb.length > 30 ? '…' : ''}. Se ubican solos con la dirección cargada del cliente.</p>` : ''}</div>`;
+      ${sinUb.length ? `<p class="hx-help" style="margin-top:8px">${sinUb.length} cliente${sinUb.length > 1 ? 's' : ''} sin ubicación${MP.geoBusy ? ' (buscando direcciones…)' : ''}: ${sinUb.slice(0, 30).map(p => esc(p.name)).join(', ')}${sinUb.length > 30 ? '…' : ''}. Se van ubicando solos con la dirección cargada del cliente (los que no tienen dirección, cargásela en Clientes).</p>` : ''}</div>`;
     el.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { MP.lay = b.dataset.ml; drawGeneral(); });
+    const ina = el.querySelector('[data-mina]'); if (ina) ina.onchange = () => { MP.inact = ina.checked; drawGeneral(); };
     let L; try { L = await root.HA.leaflet(); } catch (e) { el.querySelector('[data-mm]').innerHTML = `<p class="hx-help" style="padding:14px">${esc(e.message)}</p>`; return; }
     const mm = el.querySelector('[data-mm]'); if (!mm || !mm.isConnected) return;
     if (MP.map) { try { MP.map.remove(); } catch (e) {} }
@@ -460,7 +462,7 @@
   // Busca de a una (OpenStreetMap pide no más de 1 por segundo) la ubicación de clientes con dirección cargada
   async function autoGeo(list) {
     if (MP.geoBusy || !['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar'].some(has)) return;
-    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !p.c.geoFail).slice(0, 15); if (!todo.length) return;
+    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !p.c.geoFail).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)).slice(0, 40); if (!todo.length) return;
     MP.geoBusy = true; let n = 0;
     for (const p of todo) {
       const g = await root.HA.geocode([p.c.direccion, p.c.localidad].filter(Boolean).join(', '));
