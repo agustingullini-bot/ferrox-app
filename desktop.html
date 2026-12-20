@@ -81,6 +81,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button class="nv" data-tab="chapas" title="Stock de chapa (Alt+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h18v12H3z"/><path d="M14 6v5h7"/></svg><span class="lbl">Stock de chapa</span><kbd>Alt+8</kbd></button>
   <button class="nv" data-tab="chat" title="Chat del equipo (Alt+C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="lbl">Chat</span><span class="hx-bdg nbdg" id="chatBdg" hidden></span><kbd>Alt+C</kbd></button>
   <button class="nv" data-tab="media" title="Media: fotos y videos (Alt+0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg><span class="lbl">Media</span><kbd>Alt+0</kbd></button>
+  <button class="nv" data-tab="mapa" title="Mapa de clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="lbl">Mapa</span></button>
   <span class="sp"></span>
   <button class="nv" data-tab="registro" title="Registro de cargas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span class="lbl">Registro</span></button>
   <button class="nv" data-tab="admin" title="Admin: usuarios y entradas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="lbl">Admin</span></button>
@@ -376,6 +377,10 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div class="hdr"><div><h1>Calendario</h1><p class="sub">Fechas límite y entregas de trabajos, pedidos de proveedores, servicios técnicos y otros eventos. Cada color es un tipo; al responsable le llegan los recordatorios.</p></div></div>
   <div id="calBox"></div>
 </section>
+<section id="vMapa" class="page hide">
+  <div class="hdr"><div><h1>Mapa de clientes</h1><p class="sub">Cada uno ve los clientes de su área: cotizaciones activas, trabajos en producción, entregas y servicio técnico.</p></div></div>
+  <div id="mapBox"></div>
+</section>
 <section id="vAdmin" class="page hide">
   <div class="hdr"><div><h1 id="admTitle">Admin</h1><p class="sub" id="admSub"></p></div></div>
   <div id="admBox"></div>
@@ -462,7 +467,7 @@ function confirmBox(title, text, okLabel) {
     (d, close) => { d.querySelector('[data-ok]').onclick = () => { close(); res(true); }; d.querySelector('[data-no]').onclick = () => { close(); res(false); }; }));
 }
 function show(view) {
-  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#vClientes', '#vCal', '#vServ', '#vAdmin', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
+  ['#vLogin', '#vList', '#vEdit', '#vSet', '#vStock', '#vPrecios', '#vCompras', '#vVentas', '#vProd', '#vTrab', '#vChapas', '#vJob', '#vMedia', '#vChat', '#vClientes', '#vCal', '#vServ', '#vAdmin', '#vMapa', '#boot'].forEach(v => $(v).classList.toggle('hide', v !== view));
   const inApp = view !== '#vLogin' && view !== '#boot';
   $('#nav').classList.toggle('hide', !inApp); $('#app').classList.toggle('nonav', !inApp);
   $('#main').scrollTop = 0;
@@ -530,7 +535,7 @@ function onList(col, docs) {
   if (col === 'cotizaciones') { clearTimeout(S.nzT); S.nzT = setTimeout(() => { if (!(S.ed && S.ed.dirty) && document.visibilityState === 'visible' && !$('#modal').innerHTML) HP.checkNudges(S.lists.cotizaciones, id => guardLeave(() => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); })); }, 2500); }
   if (flash.size) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
-const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicio técnico', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
+const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicio técnico', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', mapa: 'Mapa', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
 function openTab(tab) {
   if (S.me && !HP.can(tab)) tab = HP.firstTab();
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch();
@@ -544,6 +549,7 @@ function openTab(tab) {
   if (tab === 'clientes') { HA.novSeen('clientes'); show('#vClientes'); HT.clientesMount($('#clBox'), S.cliOpen || null); S.cliOpen = null; return; }
   if (tab === 'calendario') { HA.novSeen('calendario'); show('#vCal'); HA.calMount($('#calBox')); return; }
   if (tab === 'servicios') { HA.novSeen('servicios'); show('#vServ'); HA.srvMount($('#svBox')); return; }
+  if (tab === 'mapa') { show('#vMapa'); HP.mapMount($('#mapBox')); return; }
   if (tab === 'admin' || tab === 'registro') { $('#admTitle').textContent = tab === 'admin' ? 'Admin' : 'Registro de cargas'; $('#admSub').textContent = tab === 'admin' ? 'Usuarios de la app, entradas y actividad de cada uno.' : 'Quién cargó o cambió qué, y desde qué pantalla.'; show('#vAdmin'); HP.adminMount($('#admBox'), tab === 'admin' ? 'usuarios' : 'registro'); return; }
   if (tab === 'ajustes') { S.setDirty = false; renderSettings(); show('#vSet'); return; }
   const isCot = tab === 'cotizaciones';

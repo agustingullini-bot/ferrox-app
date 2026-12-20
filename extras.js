@@ -271,7 +271,7 @@
     const last = {}; AD.accesos.forEach(a => { if (a.tipo === 'login' && !last[a.by]) last[a.by] = a.at; });
     const uidOf = r => r.uid || r.usuario;
     return `<div class="hp-sec"><div class="hx-row" style="align-items:center"><h3 style="flex:1">Usuarios de la app</h3><button type="button" class="hx-b hxpri" data-adnew>+ Nuevo usuario</button></div>
-      <p class="hx-help">Socios y Admin ven y hacen todo (a los socios les podés cambiar nombre, usuario y contraseña, no los permisos). A cada usuario de Producción, Ventas, Compras o Despacho le podés tildar uno por uno qué puede ver y hacer (tocá <b>Editar</b>). Ellos no pueden cambiar su contraseña.</p>
+      <p class="hx-help">Socios y Admin ven y hacen todo (a los socios les podés cambiar nombre, usuario y contraseña, no los permisos). A cada usuario de Producción, Ventas, Compras, Logística o Servicio técnico le podés tildar uno por uno qué puede ver y hacer (tocá <b>Editar</b>). Ellos no pueden cambiar su contraseña.</p>
       <div class="hp-wrap"><table class="hp-tbl"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Puede</th><th>Última entrada</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><b>${esc(r.nombre || r.usuario)}</b></td><td>${esc(r.usuario || r.id.split('@')[0])}</td><td><span class="hp-tag tg-${esc(r.rol)}">${esc(ROL_TXT[r.rol] || r.rol)}</span></td>
         <td>${r.activo === false ? '<span class="hx-r">desactivado</span>' : 'activo'}</td><td><small>${r.fijo || r.rol === 'admin' ? 'todo' : esc(HL.permsOf(r).length + ' de ' + HL.PERM_KEYS.length + ' permisos')}</small></td><td>${esc(fmtT(last[uidOf(r)]) || '—')}</td>
@@ -381,10 +381,89 @@
   async function sessionEnd() { const s = st(); loggedFor = ''; try { const me = O.me() || {}; sessionStorage.removeItem('hornero-login-' + me.uid); await s.log('logout', 'Salió de la app', ''); } catch (e) {} adminReset(); planosReset(); }
 
   // Qué puede ver cada rol
+
+  /* ================= Mapa general de clientes ================= */
+  const MST = {
+    srv_pend: ['Servicio: quedó pendiente', '#e5484d', 'srv'], log: ['Listo para entregar', '#14b8a6', 'log'], prod: ['En producción', '#f97316', 'prod'],
+    srv_curso: ['Servicio en curso', '#f5a524', 'srv'], srv_prog: ['Servicio programado', '#3b82f6', 'srv'], cot: ['Cotización activa', '#a855f7', 'cot'],
+    srv_sin: ['Servicio sin agendar', '#9aa3af', 'srv'], srv_fin: ['Servicio finalizado', '#22c55e', 'srv'], none: ['Sin actividad', '#ffffff', '']
+  };
+  const MORD = ['srv_pend', 'log', 'prod', 'srv_curso', 'srv_prog', 'cot', 'srv_sin', 'srv_fin', 'none'];
+  const LAYERS = [['srv', 'Servicio técnico', () => has('srv_ver') || has('srv_asignar')], ['cot', 'Cotizaciones', () => has('cot_ver')], ['prod', 'Producción', () => has('prod_ver')], ['log', 'Logística', () => has('rem_ver')]];
+  const MP = { el: null, only: '', lay: '', map: null, geoBusy: false };
+  const nrm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  function jobState(j) {
+    if (!j || j.deleted) return null;
+    const et = j.etapas || {}, on = Object.keys(et).filter(k => et[k] && et[k].on);
+    if (on.length && on.every(k => et[k].done)) return null; // terminado y entregado
+    const resto = on.filter(k => k !== 'entrega');
+    return resto.length && resto.every(k => et[k].done) ? 'log' : 'prod';
+  }
+  function mapData() {
+    const ad = A(), cl = (ad.clientes ? ad.clientes() : []).filter(c => !c.deleted), quotes = ad.quotes ? ad.quotes() : [], jobs = ad.jobs ? ad.jobs() : [], srvs = ad.servicios ? ad.servicios() : [];
+    const vis = new Set(LAYERS.filter(l => l[2]()).map(l => l[0]));
+    const G = new Map(), keyOf = (id, name) => { const c = (id && cl.find(x => x.id === id)) || cl.find(x => nrm(x.razon) === nrm(name)); return c ? 'c' + c.id : 'n' + nrm(name); };
+    const get = (k, name, c) => { if (!G.has(k)) G.set(k, { k, c: c || null, name, items: [], lat: c && c.lat, lng: c && c.lng, dir: c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : '' }); return G.get(k); };
+    const add = (id, name, it, lat, lng, dir) => { if (!name && !id) return; const k = keyOf(id, name), c = k[0] === 'c' ? cl.find(x => 'c' + x.id === k) : null, g = get(k, c ? c.razon : name, c); g.items.push(it); if (!g.lat && lat) { g.lat = lat; g.lng = lng; } if (!g.dir && dir) g.dir = dir; };
+    if (vis.has('cot')) quotes.filter(q => !q.deleted && !q.historica && ['Pendiente', 'Enviada'].includes(q.estado || 'Pendiente')).forEach(q => add(q.clienteId, q.cliente && q.cliente.razon, { st: 'cot', t: HL.cotLabel(q.numero) + ' · ' + (q.estado || 'Pendiente'), open: () => ad.openQuote(q.id) }));
+    if (vis.has('prod') || vis.has('log')) jobs.forEach(j => { let st = jobState(j); if (!st) return; if (st === 'log' && !vis.has('log')) st = 'prod'; if (st === 'prod' && !vis.has('prod')) return;
+      const q = j.cotId && quotes.find(x => x.id === j.cotId);
+      add(q && q.clienteId, j.cliente, { st, t: (j.cotNumero ? HL.cotLabel(j.cotNumero) + ' · ' : '') + (j.titulo || 'Trabajo') + (j.fechaEntrega ? ' · entrega ' + j.fechaEntrega.split('-').reverse().slice(0, 2).join('/') : ''), open: () => ad.openJob && ad.openJob(j.id) }); });
+    if (vis.has('srv')) srvs.filter(x => !x.deleted && (has('srv_todos') || x.asignado === (O.me() || {}).uid)).forEach(x => { const k = HL.srvMapa(x); if (!k) return;
+      add(x.clienteId, x.cliente, { st: 'srv_' + k, t: HL.srvLabel(x.numero) + ' · ' + (x.titulo || '') + (x.asignadoName ? ' · ' + x.asignadoName : '') + (x.pendAbierto ? ' · PENDIENTE: ' + (x.pendiente || '') : ''), open: () => ad.openServicio && ad.openServicio(x.id) }, x.lat, x.lng, x.direccion); });
+    if (full()) cl.forEach(c => { if (!G.has('c' + c.id)) get('c' + c.id, c.razon, c); });
+    const out = [...G.values()];
+    out.forEach(g => { const sts = g.items.map(i => i.st); g.all = MORD.filter(k => sts.includes(k)); g.st = g.all[0] || 'none'; });
+    return out;
+  }
+  function mapMount(el, opt) { css(); MP.el = el; MP.only = (opt && opt.only) || ''; if (MP.only) MP.lay = MP.only; drawGeneral(); }
+  async function drawGeneral() {
+    const el = MP.el; if (!el || !el.isConnected) return;
+    const lays = LAYERS.filter(l => l[2]()), all = mapData();
+    if (MP.lay && !lays.some(l => l[0] === MP.lay)) MP.lay = '';
+    const pts = all.filter(g => !MP.lay ? true : g.items.some(i => MST[i.st][2] === MP.lay)).map(g => { if (!MP.lay) return g; const sts = MORD.filter(k => MST[k][2] === MP.lay && g.items.some(i => i.st === k)); return Object.assign({}, g, { st: sts[0] || 'none', items: g.items.filter(i => MST[i.st][2] === MP.lay) }); });
+    const used = MORD.filter(k => pts.some(p => p.st === k));
+    const sinUb = pts.filter(p => !(p.lat && p.lng) && p.items.length);
+    el.innerHTML = `<div class="hx">${MP.only ? '' : `<div class="hx-seg" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" data-ml="" class="${MP.lay ? '' : 'on'}">Todo</button>${lays.map(([k, l]) => `<button type="button" data-ml="${k}" class="${MP.lay === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`}
+      <div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${used.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${MST[k][1]};border:1px solid #555;display:inline-block;${k === 'srv_pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(MST[k][0])} (${pts.filter(p => p.st === k).length})</span>`).join('') || '<span class="hx-help">No hay clientes con actividad en tu área.</span>'}</div>
+      <div data-mm style="height:${A().mobile ? '62vh' : '68vh'};border-radius:10px;overflow:hidden;border:1px solid var(--hl,#3a4250)"></div>
+      ${sinUb.length ? `<p class="hx-help" style="margin-top:8px">${sinUb.length} cliente${sinUb.length > 1 ? 's' : ''} sin ubicación${MP.geoBusy ? ' (buscando direcciones…)' : ''}: ${sinUb.slice(0, 30).map(p => esc(p.name)).join(', ')}${sinUb.length > 30 ? '…' : ''}. Se ubican solos con la dirección cargada del cliente.</p>` : ''}</div>`;
+    el.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => { MP.lay = b.dataset.ml; drawGeneral(); });
+    let L; try { L = await root.HA.leaflet(); } catch (e) { el.querySelector('[data-mm]').innerHTML = `<p class="hx-help" style="padding:14px">${esc(e.message)}</p>`; return; }
+    const mm = el.querySelector('[data-mm]'); if (!mm || !mm.isConnected) return;
+    if (MP.map) { try { MP.map.remove(); } catch (e) {} }
+    const map = MP.map = L.map(mm).setView([-34.57, -58.54], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const ll = [];
+    pts.filter(p => p.lat && p.lng).sort((a, b) => MORD.indexOf(b.st) - MORD.indexOf(a.st)).forEach(p => {
+      const big = p.st === 'srv_pend';
+      const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : p.st === 'none' ? 6 : 8, color: big ? '#7f1d1d' : '#1f2937', weight: big ? 3 : 1.5, fillColor: MST[p.st][1], fillOpacity: p.st === 'none' ? .8 : .95 }).addTo(map);
+      const items = p.items.slice().sort((a, b) => MORD.indexOf(a.st) - MORD.indexOf(b.st)).slice(0, 10);
+      m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}</div>`);
+      m.on('popupopen', e => { const pe = e.popup.getElement(); pe && pe.querySelectorAll('[data-mi]').forEach(a => a.onclick = ev => { ev.preventDefault(); const it = items[+a.dataset.mi]; map.closePopup(); it.open && it.open(); }); });
+      ll.push([p.lat, p.lng]);
+    });
+    if (ll.length) map.fitBounds(ll, { padding: [30, 30], maxZoom: 15 });
+    setTimeout(() => map.invalidateSize(), 150);
+    autoGeo(sinUb);
+  }
+  // Busca de a una (OpenStreetMap pide no más de 1 por segundo) la ubicación de clientes con dirección cargada
+  async function autoGeo(list) {
+    if (MP.geoBusy || !['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar'].some(has)) return;
+    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad) && !p.c.geoFail).slice(0, 15); if (!todo.length) return;
+    MP.geoBusy = true; let n = 0;
+    for (const p of todo) {
+      const g = await root.HA.geocode([p.c.direccion, p.c.localidad].filter(Boolean).join(', '));
+      try { await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng } : { geoFail: true }); if (g) n++; } catch (e) {}
+      await new Promise(r => setTimeout(r, 1100));
+    }
+    MP.geoBusy = false; if (n && MP.el && MP.el.isConnected) setTimeout(drawGeneral, 800);
+  }
+
   // Qué puede ver cada uno: socios y admin todo; los demás, la lista de permisos que les marcó el admin
   const has = p => HL.permsOf(O.me()).includes(p);
   const full = () => { const r = (O.me() || {}).rol; return r === 'socio' || r === 'admin'; };
-  const TAB_PERM = { cotizaciones: 'cot_ver', remitos: 'rem_ver', clientes: 'cli_ver', produccion: 'prod_ver', calendario: 'cal_ver', servicios: 'srv_ver', stock: 'stock_ver', compras: 'compras_ver', ventas: 'ventas_ver', chapas: 'chapas', chat: 'chat', media: 'media', ajustes: 'ajustes', registro: 'registro' };
+  const TAB_PERM = { mapa: 'mapa', cotizaciones: 'cot_ver', remitos: 'rem_ver', clientes: 'cli_ver', produccion: 'prod_ver', calendario: 'cal_ver', servicios: 'srv_ver', stock: 'stock_ver', compras: 'compras_ver', ventas: 'ventas_ver', chapas: 'chapas', chat: 'chat', media: 'media', ajustes: 'ajustes', registro: 'registro' };
   const can = tab => { if (tab === 'admin') return (O.me() || {}).rol === 'admin'; if (tab === 'precios') return has('precios_ver') || has('costos_ver'); const p = TAB_PERM[tab]; return p ? has(p) : full(); };
   const firstTab = () => ['cotizaciones', 'produccion', 'servicios', 'remitos', 'compras', 'stock', 'chapas', 'calendario', 'chat', 'media'].find(can) || 'chat';
   const isProd = () => !full() && !has('cot_ver') && has('prod_ver');
@@ -402,6 +481,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    rolesList: () => AD.roles, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);

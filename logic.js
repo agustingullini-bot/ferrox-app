@@ -417,18 +417,18 @@
     ['Cotizaciones', [['cot_ver', 'Ver cotizaciones'], ['cot_crear', 'Crear y editar cotizaciones'], ['cot_srv', 'Cotizar servicios técnicos (si no, solo productos)'], ['cot_costos', 'Ver costo y ganancia dentro de la cotización']]],
     ['Remitos y clientes', [['rem_ver', 'Ver remitos'], ['rem_crear', 'Generar y corregir remitos (descuenta stock)'], ['cli_ver', 'Ver y cargar clientes']]],
     ['Taller', [['prod_ver', 'Ver producción'], ['prod_editar', 'Marcar etapas y dejar notas'], ['prod_crear', 'Crear, editar, archivar o quitar trabajos'], ['cal_ver', 'Calendario'], ['planos', 'Ver y subir planos']]],
-    ['Servicio técnico', [['srv_ver', 'Ver y hacer sus servicios (empezar, repuestos, pendientes, terminar)'], ['srv_todos', 'Ver los servicios de todos los técnicos'], ['srv_asignar', 'Crear servicios, agendar, asignar técnico y re-agendar (jefe)'], ['srv_llamar', 'Llamar a los clientes después del servicio (conformidad)'], ['mapa', 'Mapa de clientes y servicios']]],
+    ['Servicio técnico', [['srv_ver', 'Ver y hacer sus servicios (empezar, repuestos, pendientes, terminar)'], ['srv_todos', 'Ver los servicios de todos los técnicos'], ['srv_asignar', 'Crear servicios, agendar, asignar técnico y re-agendar (jefe)'], ['srv_llamar', 'Llamar a los clientes después del servicio (conformidad)']]],
     ['Stock y precios', [['stock_ver', 'Ver stock (cantidades)'], ['precios_ver', 'Ver precio de venta'], ['costos_ver', 'Ver costos de compra, valor del stock y márgenes'], ['precios_editar', 'Cambiar precios, costos y márgenes'], ['prod_alta', 'Crear y editar productos de stock'], ['chapas', 'Stock de chapa']]],
     ['Compras y ventas', [['compras_ver', 'Ver compras y pedidos a proveedores'], ['compras_cargar', 'Cargar compras y pedidos'], ['ventas_ver', 'Ver ventas (salidas de stock)'], ['ventas_cargar', 'Cargar ventas sueltas']]],
-    ['Equipo', [['chat', 'Chat del equipo'], ['media', 'Fotos y videos'], ['registro', 'Ver el registro de cargas'], ['ajustes', 'Ajustes generales (numeración, PDF)']]]
+    ['Equipo', [['mapa', 'Mapa de clientes (ve solo lo de su área)'], ['chat', 'Chat del equipo'], ['media', 'Fotos y videos'], ['registro', 'Ver el registro de cargas'], ['ajustes', 'Ajustes generales (numeración, PDF)']]]
   ];
   const PERM_KEYS = PERMS.reduce((a, g) => a.concat(g[1].map(x => x[0])), []);
-  const ROLES = { produccion: 'Producción', ventas: 'Ventas', compras: 'Compras', despacho: 'Despacho', tecnico: 'Servicio técnico', jefe_servicio: 'Jefe de servicio técnico', admin: 'Admin' };
+  const ROLES = { produccion: 'Producción', ventas: 'Ventas', compras: 'Compras', despacho: 'Logística', tecnico: 'Servicio técnico', jefe_servicio: 'Jefe de servicio técnico', admin: 'Admin' };
   const ROLE_PERMS = {
-    produccion: ['prod_ver', 'prod_editar', 'planos', 'chapas', 'chat', 'media'],
-    ventas: ['cot_ver', 'cot_crear', 'cli_ver', 'stock_ver', 'precios_ver', 'prod_ver', 'planos', 'chat', 'media'],
+    produccion: ['prod_ver', 'prod_editar', 'planos', 'chapas', 'mapa', 'chat', 'media'],
+    ventas: ['cot_ver', 'cot_crear', 'cli_ver', 'stock_ver', 'precios_ver', 'prod_ver', 'planos', 'mapa', 'chat', 'media'],
     compras: ['stock_ver', 'costos_ver', 'compras_ver', 'compras_cargar', 'chapas', 'cal_ver', 'chat'],
-    despacho: ['rem_ver', 'rem_crear', 'cli_ver', 'stock_ver', 'prod_ver', 'cal_ver', 'chat', 'media'],
+    despacho: ['rem_ver', 'rem_crear', 'cli_ver', 'stock_ver', 'prod_ver', 'cal_ver', 'mapa', 'chat', 'media'],
     tecnico: ['srv_ver', 'stock_ver', 'planos', 'mapa', 'chat', 'media'],
     jefe_servicio: ['srv_ver', 'srv_todos', 'srv_asignar', 'srv_llamar', 'mapa', 'cli_ver', 'cal_ver', 'cot_ver', 'stock_ver', 'planos', 'chat', 'media'],
     admin: PERM_KEYS.slice()
