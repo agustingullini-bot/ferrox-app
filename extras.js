@@ -383,6 +383,16 @@
   // Qué puede ver cada rol
 
   /* ================= Mapa general de clientes ================= */
+  // Botón GPS: en el celular abre el elegidor del teléfono (Google Maps, Waze…); en la PC, links a Google Maps y Waze
+  const isMobile = () => /Android|iPhone|iPad/i.test(navigator.userAgent || '');
+  function gpsHtml(lat, lng, name, dir) {
+    const q = lat && lng ? `${lat},${lng}` : '', label = encodeURIComponent(name || 'Cliente');
+    if (!q && !dir) return '';
+    const st = 'display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:6px;background:#2563eb;color:#fff;text-decoration:none;font-weight:600';
+    if (/iPhone|iPad/i.test(navigator.userAgent || '')) return `<a style="${st}" href="${q ? `maps://?q=${label}&ll=${q}` : `maps://?q=${encodeURIComponent(dir)}`}">GPS</a><a style="${st};background:#0ea5e9" href="${q ? `https://waze.com/ul?ll=${q}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(dir)}&navigate=yes`}">Waze</a>`;
+    if (isMobile()) return `<a style="${st}" href="${q ? `geo:${q}?q=${q}(${label})` : `geo:0,0?q=${encodeURIComponent(dir)}`}">GPS</a>`;
+    return `<a style="${st}" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q || dir)}">Google Maps</a><a style="${st};background:#0ea5e9" target="_blank" rel="noopener" href="https://waze.com/ul?${q ? 'll=' + q : 'q=' + encodeURIComponent(dir)}&navigate=yes">Waze</a>`;
+  }
   const MST = {
     srv_pend: ['Servicio: quedó pendiente', '#e5484d', 'srv'], log: ['Listo para entregar', '#14b8a6', 'log'], prod: ['En producción', '#f97316', 'prod'],
     srv_curso: ['Servicio en curso', '#f5a524', 'srv'], srv_prog: ['Servicio programado', '#3b82f6', 'srv'], cot: ['Cotización activa', '#a855f7', 'cot'],
@@ -439,7 +449,7 @@
       const big = p.st === 'srv_pend';
       const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : p.st === 'none' ? 6 : 8, color: big ? '#7f1d1d' : '#1f2937', weight: big ? 3 : 1.5, fillColor: MST[p.st][1], fillOpacity: p.st === 'none' ? .8 : .95 }).addTo(map);
       const items = p.items.slice().sort((a, b) => MORD.indexOf(a.st) - MORD.indexOf(b.st)).slice(0, 10);
-      m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}</div>`);
+      m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}<div>${gpsHtml(p.lat, p.lng, p.name, p.dir)}</div></div>`);
       m.on('popupopen', e => { const pe = e.popup.getElement(); pe && pe.querySelectorAll('[data-mi]').forEach(a => a.onclick = ev => { ev.preventDefault(); const it = items[+a.dataset.mi]; map.closePopup(); it.open && it.open(); }); });
       ll.push([p.lat, p.lng]);
     });
@@ -481,6 +491,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    rolesList: () => AD.roles, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, gpsHtml, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);
