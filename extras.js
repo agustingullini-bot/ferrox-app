@@ -396,7 +396,7 @@
   const MST = {
     srv_pend: ['Servicio: quedó pendiente', '#e5484d', 'srv'], log: ['Listo para entregar', '#14b8a6', 'log'], prod: ['En producción', '#f97316', 'prod'],
     srv_curso: ['Servicio en curso', '#f5a524', 'srv'], srv_prog: ['Servicio programado', '#3b82f6', 'srv'], cot: ['Cotización activa', '#a855f7', 'cot'],
-    srv_sin: ['Servicio sin agendar', '#9aa3af', 'srv'], srv_fin: ['Servicio finalizado', '#22c55e', 'srv'], none: ['Sin actividad', '#ffffff', '']
+    srv_sin: ['Servicio sin agendar', '#9aa3af', 'srv'], srv_fin: ['Servicio finalizado', '#22c55e', 'srv'], none: ['Sin actividad', '#334155', '']
   };
   const MORD = ['srv_pend', 'log', 'prod', 'srv_curso', 'srv_prog', 'cot', 'srv_sin', 'srv_fin', 'none'];
   const LAYERS = [['srv', 'Servicio técnico', () => has('srv_ver') || has('srv_asignar')], ['cot', 'Cotizaciones', () => has('cot_ver')], ['prod', 'Producción', () => has('prod_ver')], ['log', 'Logística', () => has('rem_ver')]];
@@ -436,7 +436,7 @@
     const sinUb = pts.filter(p => !(p.lat && p.lng));
     el.innerHTML = `<div class="hx">${MP.only ? '' : `<div class="hx-seg" style="margin-bottom:8px;flex-wrap:wrap"><button type="button" data-ml="" class="${MP.lay ? '' : 'on'}">Todo</button>${lays.map(([k, l]) => `<button type="button" data-ml="${k}" class="${MP.lay === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>`}
       ${full() || has('cli_ver') ? `<label style="display:inline-flex;gap:8px;align-items:center;font-size:14px;margin-bottom:8px;cursor:pointer"><input type="checkbox" data-mina ${MP.inact ? 'checked' : ''} style="width:18px;height:18px;min-height:0"> Mostrar clientes sin actividad (${all.filter(g => g.st === 'none').length})</label>` : ''}
-      <div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${used.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${MST[k][1]};border:1px solid #555;display:inline-block;${k === 'srv_pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(MST[k][0])} (${pts.filter(p => p.st === k).length})</span>`).join('') || '<span class="hx-help">No hay clientes con actividad en tu área.</span>'}</div>
+      <div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${used.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${MST[k][1]};border:${k === 'none' ? '2px solid #fff;outline:1px solid #334155' : '1px solid #555'};display:inline-block;${k === 'srv_pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(MST[k][0])} (${pts.filter(p => p.st === k).length})</span>`).join('') || '<span class="hx-help">No hay clientes con actividad en tu área.</span>'}</div>
       <div data-mm style="height:${A().mobile ? '62vh' : '68vh'};border-radius:10px;overflow:hidden;border:1px solid var(--hl,#3a4250)"></div>
       <div class="hx-row" style="margin-top:8px;align-items:center"><button class="hx-b" data-mfit>Ver todos los clientes</button><span class="hx-help" data-mprog style="flex:1"></span></div>
       ${sinUb.length ? `<div class="hx-help" style="margin-top:6px"><b>${sinUb.length} sin ubicación</b> (tocá uno para marcarlo a mano): ${sinUb.slice(0, 80).map((p, i) => p.c ? `<button class="hx-b" data-mub="${esc(p.c.id)}" style="min-height:0;padding:2px 8px;margin:2px">${esc(p.name)}${p.c.direccion || p.c.localidad ? '' : ' · sin dirección'}</button>` : `<span style="margin:2px 6px 2px 0;display:inline-block">${esc(p.name)} (no está en Clientes)</span>`).join('')}${sinUb.length > 80 ? ' …' : ''}</div>` : ''}</div>`;
@@ -451,7 +451,8 @@
     const ll = [];
     const addPt = p => {
       const big = p.st === 'srv_pend';
-      const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : p.st === 'none' ? 6 : 8, color: big ? '#7f1d1d' : p.st === 'none' ? '#444' : '#1f2937', weight: big ? 3 : 1.5, fillColor: MST[p.st][1], fillOpacity: p.st === 'none' ? .85 : .95 }).addTo(map);
+      const none = p.st === 'none';
+      const m = L.circleMarker([p.lat, p.lng], { radius: big ? 11 : 8, color: big ? '#7f1d1d' : none ? '#ffffff' : '#1f2937', weight: big ? 3 : none ? 2.5 : 1.5, fillColor: MST[p.st][1], fillOpacity: 1 }).addTo(map);
       const items = p.items.slice().sort((a, b) => MORD.indexOf(a.st) - MORD.indexOf(b.st)).slice(0, 10);
       m.bindPopup(`<div style="min-width:210px;max-width:280px"><b>${esc(p.name)}</b>${p.dir ? `<br><small>${esc(p.dir)}${p.c && p.c.geoAprox ? ' (ubicación aproximada por localidad)' : ''}</small>` : ''}${items.map((it, i) => `<div style="margin-top:6px;border-left:4px solid ${MST[it.st][1]};padding-left:6px"><small style="opacity:.75">${esc(MST[it.st][0])}</small><br><a href="#" data-mi="${i}">${esc(it.t)}</a></div>`).join('') || '<div style="margin-top:6px"><small>Sin actividad</small></div>'}${p.items.length > 10 ? `<small>+ ${p.items.length - 10} más</small>` : ''}<div>${gpsHtml(p.lat, p.lng, p.name, p.dir)}${p.c ? `<a href="#" data-mfix style="display:inline-block;margin:6px 0 0;font-size:12px">Corregir ubicación</a>` : ''}</div></div>`);
       m.on('popupopen', e => { const pe = e.popup.getElement(); if (!pe) return; pe.querySelectorAll('[data-mi]').forEach(a => a.onclick = ev => { ev.preventDefault(); const it = items[+a.dataset.mi]; map.closePopup(); it.open && it.open(); });
