@@ -1495,6 +1495,23 @@ addEventListener('keydown', e => {
 addEventListener('beforeunload', e => { if (S.ed && S.ed.dirty) { e.preventDefault(); e.returnValue = ''; } });
 boot().catch(e => { $('#boot').textContent = 'Error al iniciar: ' + (e && e.message); });
 }
+
+// Mantener actualizada la app: si quedó una copia vieja guardada (service worker), se baja la nueva y recarga
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
+  const t0 = Date.now(), hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW) return;
+    const busy = (S.ed && S.ed.dirty) || (S.pe && S.pe.dirty) || document.querySelector('#modal .dlg input');
+    if (Date.now() - t0 < 20000 && !busy) { location.reload(); return; }
+    const b = document.createElement('button'); b.textContent = 'Hay una versión nueva · clic para actualizar';
+    b.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:9998;border:0;border-radius:99px;padding:10px 16px;background:#7b1c2a;color:#fff;font:inherit;font-weight:600;box-shadow:0 6px 20px #0008;cursor:pointer';
+    b.onclick = () => guardLeave(() => location.reload()); document.body.appendChild(b);
+  });
+}
 </script>
 </body>
 </html>
