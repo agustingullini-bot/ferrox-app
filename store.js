@@ -79,9 +79,10 @@
         return auth.onAuthStateChanged(async u => {
           if (!u) { me = null; cb(null); return; }
           me = { uid: u.uid, email: u.email, name: HL.displayName(u.email), rol: HL.rolBase(u.email) };
-          if (!me.rol || me.rol === 'admin') {
+          {
             try { const r = await db.collection('roles').doc(String(u.email).toLowerCase()).get(); const x = r.exists ? r.data() : null;
-              if (x && x.activo !== false && HL.ROLES[x.rol]) { me.rol = x.rol; me.permisos = Array.isArray(x.permisos) ? x.permisos : null; if (x.nombre) me.name = x.nombre; } else if (x && x.activo === false) me.rol = ''; }
+              if (x && x.activo !== false && x.rol === 'socio') { me.rol = 'socio'; if (x.nombre) me.name = x.nombre; }
+              else if (x && x.activo !== false && HL.ROLES[x.rol]) { me.rol = x.rol; me.permisos = Array.isArray(x.permisos) ? x.permisos : null; if (x.nombre) me.name = x.nombre; } else if (x && x.activo === false) me.rol = ''; }
             catch (e) { if (!me.rol) me.rol = ''; }
           }
           cb(me);
@@ -359,6 +360,10 @@
       },
       watchLog(col, cb, onErr) { return db.collection(col).orderBy('at', 'desc').limit(800).onSnapshot(qs => cb(qs.docs.map(mediaFrom)), onErr); },
       watchRoles(cb, onErr) { return db.collection('roles').onSnapshot(qs => cb(qs.docs.map(d => Object.assign({}, d.data(), { id: d.id }))), onErr); },
+      async notify(payload) {
+        if (!cfg.pushUrl) return;
+        try { const tok = await auth.currentUser.getIdToken(); await fetch(cfg.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(payload) }); } catch (e) {}
+      },
       async adminOp(a) {
         if (!cfg.pushUrl) throw new Error('Falta el servicio de usuarios');
         const tok = await auth.currentUser.getIdToken();
@@ -378,8 +383,8 @@
   /* ---------------- Demo ---------------- */
   function DemoStore() {
     const KEY = 'hornero-demo-v5';
-    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo', admin: 'demo', procesos1: 'demo', ventas1: 'demo', compras1: 'demo', despacho1: 'demo' };
-    const demoRol = u => { const r = (load().roles || {})[u + '@ferrox.app']; if (r) return r.activo === false ? '' : r.rol; return u === 'admin' ? 'admin' : /^procesos/.test(u) ? 'produccion' : /^(ventas|compras|despacho)\d/.test(u) ? u.replace(/\d+$/, '') : 'socio'; };
+    const USERS = { agustin: 'demo', usuario2: 'demo', usuario3: 'demo', admin: 'demo', procesos1: 'demo', ventas1: 'demo', compras1: 'demo', despacho1: 'demo', tecnico1: 'demo', jefe1: 'demo' };
+    const demoRol = u => { const r = (load().roles || {})[u + '@ferrox.app']; if (r) return r.activo === false ? '' : r.rol; return u === 'admin' ? 'admin' : /^procesos/.test(u) ? 'produccion' : /^(ventas|compras|despacho|tecnico)\d/.test(u) ? u.replace(/\d+$/, '') : /^jefe\d/.test(u) ? 'jefe_servicio' : 'socio'; };
     const demoPerms = u => { const r = (load().roles || {})[u + '@ferrox.app']; return r && Array.isArray(r.permisos) ? r.permisos : null; };
     const demoName = u => { const r = (load().roles || {})[u + '@ferrox.app']; if (r && r.nombre) return r.nombre; const m = /^([a-z]+)(\d)$/.exec(u); return m && m[1] !== 'usuario' ? HL.displayName(m[1]) + ' ' + m[2] : HL.displayName(u); };
     let mem = null, me = null;
@@ -587,6 +592,7 @@
         const m = load(); m.roles = m.roles || {}; const user = String(a.usuario || '').trim().toLowerCase(); if (!/^[a-z0-9._-]{3,30}$/.test(user)) throw new Error('Usuario inválido');
         const id = user + '@ferrox.app';
         m.demoPass = m.demoPass || {};
+        if (a.op === 'socio') { const nu = String(a.nuevoUsuario || user).trim().toLowerCase(), nid = nu + '@ferrox.app', old = m.roles[id] || {}; delete m.roles[id]; m.roles[nid] = { id: nid, rol: 'socio', nombre: a.nombre, usuario: nu, uid: old.uid || user, activo: true, socioDe: old.socioDe || id }; persist(); return { ok: true }; }
         if (a.op === 'create') { if (!a.password || a.password.length < 6) throw new Error('La contraseña tiene que tener al menos 6 caracteres'); m.demoPass[user] = a.password; }
         if (a.op === 'password') { m.demoPass[user] = a.password; persist(); return { ok: true }; }
         m.roles[id] = Object.assign(m.roles[id] || {}, { id, rol: HL.ROLES[a.rol] ? a.rol : 'produccion', permisos: (a.permisos || []).filter(p => HL.PERM_KEYS.includes(p)), nombre: a.nombre || user, usuario: user, uid: user, activo: a.activo !== false, at: Date.now() }); persist(); return { ok: true };

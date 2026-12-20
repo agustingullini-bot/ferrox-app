@@ -233,8 +233,8 @@
   const SOC = [['agustin', 'Agustin'], ['maximiliano', 'Maximiliano'], ['simon', 'Simon']];
   function adminStart() {
     const me = O.me() || {}; adminReset(); if (!me.uid) return;
+    AD.unsubs.push(st().watchRoles(l => { AD.roles = l; adminDraw(); }, () => {}));
     if (me.rol === 'admin') {
-      AD.unsubs.push(st().watchRoles(l => { AD.roles = l; adminDraw(); }, () => {}));
       AD.unsubs.push(st().watchLog('accesos', l => { AD.accesos = l; adminDraw(); }, () => {}));
     }
     if (has('registro')) AD.unsubs.push(st().watchLog('registro', l => { AD.registro = l; adminDraw(); }, () => {}));
@@ -256,22 +256,26 @@
     const nu = el.querySelector('[data-adnew]'); if (nu) nu.onclick = () => userDialog(null);
     el.querySelectorAll('[data-aded]').forEach(b => b.onclick = () => userDialog(AD.roles.find(r => r.id === b.dataset.aded)));
     el.querySelectorAll('[data-adpw]').forEach(b => b.onclick = () => passDialog(b.dataset.adpw));
+    el.querySelectorAll('[data-adsoc]').forEach(b => b.onclick = () => { const id = b.dataset.adsoc, r = AD.roles.find(x => x.id === id), f = SOC.find(([u]) => u + '@ferrox.app' === id); socioDialog(r || { id, usuario: f[0], nombre: f[1] }); });
     const fu = el.querySelector('[data-adu]'); if (fu) fu.onchange = () => { AD.fu = fu.value; adminDraw(); };
     const ft = el.querySelector('[data-adt]'); if (ft) ft.onchange = () => { AD.ft = ft.value; adminDraw(); };
     const fq = el.querySelector('[data-adq]'); if (fq) { fq.oninput = () => { AD.q = fq.value; adminDraw(); }; if (pos != null) { fq.focus(); fq.setSelectionRange(pos, pos); } }
   }
   function usuariosHtml() {
-    const rows = SOC.map(([u, n]) => ({ id: u + '@ferrox.app', usuario: u, nombre: n, rol: 'socio', activo: true, fijo: true }))
+    // Socios: los 3 originales, salvo que el admin les haya cambiado nombre o usuario (entonces figuran en roles con rol "socio")
+    const socR = AD.roles.filter(r => r.rol === 'socio');
+    const rows = SOC.filter(([u]) => !socR.some(r => r.id === u + '@ferrox.app' || r.socioDe === u + '@ferrox.app')).map(([u, n]) => ({ id: u + '@ferrox.app', usuario: u, nombre: n, rol: 'socio', activo: true, fijo: true }))
+      .concat(socR.map(r => Object.assign({ fijo: true }, r)))
       .concat(AD.roles.some(r => r.id === 'admin@ferrox.app') ? [] : [{ id: 'admin@ferrox.app', usuario: 'admin', nombre: 'Admin', rol: 'admin', activo: true, fijo: true }])
-      .concat(AD.roles.slice().sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')));
+      .concat(AD.roles.filter(r => r.rol !== 'socio').sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')));
     const last = {}; AD.accesos.forEach(a => { if (a.tipo === 'login' && !last[a.by]) last[a.by] = a.at; });
     const uidOf = r => r.uid || r.usuario;
     return `<div class="hp-sec"><div class="hx-row" style="align-items:center"><h3 style="flex:1">Usuarios de la app</h3><button type="button" class="hx-b hxpri" data-adnew>+ Nuevo usuario</button></div>
-      <p class="hx-help">Socios y Admin ven y hacen todo. A cada usuario de Producción, Ventas, Compras o Despacho le podés tildar uno por uno qué puede ver y hacer (tocá <b>Editar</b>). Ellos no pueden cambiar su contraseña.</p>
+      <p class="hx-help">Socios y Admin ven y hacen todo (a los socios les podés cambiar nombre, usuario y contraseña, no los permisos). A cada usuario de Producción, Ventas, Compras o Despacho le podés tildar uno por uno qué puede ver y hacer (tocá <b>Editar</b>). Ellos no pueden cambiar su contraseña.</p>
       <div class="hp-wrap"><table class="hp-tbl"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Puede</th><th>Última entrada</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><b>${esc(r.nombre || r.usuario)}</b></td><td>${esc(r.usuario || r.id.split('@')[0])}</td><td><span class="hp-tag tg-${esc(r.rol)}">${esc(ROL_TXT[r.rol] || r.rol)}</span></td>
         <td>${r.activo === false ? '<span class="hx-r">desactivado</span>' : 'activo'}</td><td><small>${r.fijo || r.rol === 'admin' ? 'todo' : esc(HL.permsOf(r).length + ' de ' + HL.PERM_KEYS.length + ' permisos')}</small></td><td>${esc(fmtT(last[uidOf(r)]) || '—')}</td>
-        <td class="w" style="white-space:nowrap">${r.fijo && r.rol === 'socio' ? '' : `${r.fijo ? '' : `<button type="button" class="hx-b" data-aded="${esc(r.id)}">Editar</button> `}<button type="button" class="hx-b" data-adpw="${esc(r.usuario || r.id.split('@')[0])}">Contraseña</button>`}</td></tr>`).join('')}
+        <td class="w" style="white-space:nowrap">${r.rol === 'socio' ? `<button type="button" class="hx-b" data-adsoc="${esc(r.id)}">Editar</button> ` : r.fijo ? '' : `<button type="button" class="hx-b" data-aded="${esc(r.id)}">Editar</button> `}<button type="button" class="hx-b" data-adpw="${esc(r.usuario || r.id.split('@')[0])}">Contraseña</button></td></tr>`).join('')}
       </tbody></table></div></div>`;
   }
   function permsHtml(sel) {
@@ -307,6 +311,24 @@
           ok.disabled = true; d.querySelector('[data-er]').textContent = '';
           try { await st().adminOp(a); A().toast(isNew ? `Usuario ${a.usuario} creado` : 'Guardado'); close(); }
           catch (e) { d.querySelector('[data-er]').textContent = e.message || String(e); ok.disabled = false; }
+        };
+      });
+  }
+  function socioDialog(r) {
+    const cur = r.usuario || r.id.split('@')[0];
+    A().modal(`<div class="hx hx-dlg"><h3>Socio: ${esc(r.nombre || cur)}</h3>
+      <div class="hx-row"><label>Nombre que se ve<input data-n value="${esc(r.nombre || '')}"></label><label>Usuario para entrar<input data-u value="${esc(cur)}" autocapitalize="none"></label></div>
+      <p class="hx-help">Los permisos de un socio no se cambian: ve y hace todo. Si cambiás el usuario, se le cierra la sesión y entra con el nuevo (la contraseña sigue igual).</p><div class="hx-err" data-er></div></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        d.querySelector('[data-x]').onclick = close;
+        const ok = d.querySelector('[data-ok]');
+        ok.onclick = async () => {
+          const a = { op: 'socio', usuario: cur, nuevoUsuario: d.querySelector('[data-u]').value.trim().toLowerCase(), nombre: d.querySelector('[data-n]').value.trim() };
+          if (!a.nombre) { d.querySelector('[data-er]').textContent = 'Poné el nombre'; return; }
+          if (a.nuevoUsuario !== cur && !(await A().confirm('Cambiar usuario', `${a.nombre} va a entrar con "${a.nuevoUsuario}" en vez de "${cur}". Se le cierra la sesión en sus dispositivos.`, 'Cambiar'))) return;
+          ok.disabled = true;
+          try { await st().adminOp(a); A().toast('Socio actualizado'); close(); }
+          catch (e) { d.querySelector('[data-er]').textContent = e.message || String(e); A().toast(e.message || String(e)); ok.disabled = false; }
         };
       });
   }
@@ -364,7 +386,7 @@
   const full = () => { const r = (O.me() || {}).rol; return r === 'socio' || r === 'admin'; };
   const TAB_PERM = { cotizaciones: 'cot_ver', remitos: 'rem_ver', clientes: 'cli_ver', produccion: 'prod_ver', calendario: 'cal_ver', servicios: 'srv_ver', stock: 'stock_ver', compras: 'compras_ver', ventas: 'ventas_ver', chapas: 'chapas', chat: 'chat', media: 'media', ajustes: 'ajustes', registro: 'registro' };
   const can = tab => { if (tab === 'admin') return (O.me() || {}).rol === 'admin'; if (tab === 'precios') return has('precios_ver') || has('costos_ver'); const p = TAB_PERM[tab]; return p ? has(p) : full(); };
-  const firstTab = () => ['cotizaciones', 'produccion', 'remitos', 'compras', 'stock', 'chapas', 'calendario', 'chat', 'media'].find(can) || 'chat';
+  const firstTab = () => ['cotizaciones', 'produccion', 'servicios', 'remitos', 'compras', 'stock', 'chapas', 'calendario', 'chat', 'media'].find(can) || 'chat';
   const isProd = () => !full() && !has('cot_ver') && has('prod_ver');
   // Clases en <body>: "no-<permiso>" para esconder lo marcado con data-need="<permiso>"
   function applyPerms() {
@@ -380,6 +402,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);

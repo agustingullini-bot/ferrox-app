@@ -11,8 +11,8 @@ service firebase.storage {
     }
     // Rol que el admin le pone a cada usuario extra (va dentro del inicio de sesión)
     function rol(r) { return request.auth != null && request.auth.token.rol == r; }
-    function equipo() { return socio() || (request.auth != null && request.auth.token.email == 'admin@ferrox.app') || rol('admin'); }
-    function planta() { return equipo() || (request.auth != null && request.auth.token.rol in ['produccion', 'ventas', 'compras', 'despacho']); }
+    function equipo() { return socio() || rol('socio') || (request.auth != null && request.auth.token.email == 'admin@ferrox.app') || rol('admin'); }
+    function planta() { return equipo() || (request.auth != null && request.auth.token.rol in ['produccion', 'ventas', 'compras', 'despacho', 'tecnico', 'jefe_servicio']); }
     // Foto de referencia de cada producto (la app la achica a ~1600 px)
     match /productos/{pid}/{file} {
       allow read: if planta();

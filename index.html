@@ -307,7 +307,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <section id="vClientes" class="hide"><main style="padding-bottom:110px"><div id="clBox"></div></main></section>
 <section id="vCal" class="hide"><main style="padding-bottom:110px"><div id="calBox"></div></main></section>
 <section id="vAdmin" class="hide"><main style="padding-bottom:110px"><h1 style="margin:4px 0 10px;font-size:22px" id="admTitle">Admin</h1><div id="admBox"></div></main></section>
-<section id="vServ" class="hide"><main style="padding-bottom:110px"><h1 style="margin:4px 0 10px;font-size:22px">Servicios técnicos</h1><div id="svBox"></div></main></section>
+<section id="vServ" class="hide"><main style="padding-bottom:110px"><h1 style="margin:4px 0 10px;font-size:22px">Servicio técnico</h1><div id="svBox"></div></main></section>
 <section id="vChat" class="hide"><main style="padding-top:8px;padding-bottom:0"><div id="ctBox" style="--hx-chat-h:calc(100dvh - 64px - 96px)"></div></main></section>
 <section id="vMedia" class="hide"><main style="padding-bottom:110px"><div id="mdBox"></div></main></section>
 <style>.pc .nm b .hx-pt{width:30px;height:30px;margin-right:6px}</style>
@@ -330,7 +330,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   <small class="drw-g">TALLER</small>
   <button data-tab="produccion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span>Producción</span><span class="hx-dot nvdot" hidden></span></button>
   <button data-tab="calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendario</span><span class="hx-dot nvdot" hidden></span></button>
-  <button data-tab="servicios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Servicios técnicos</span><span class="hx-dot nvdot" hidden></span></button>
+  <button data-tab="servicios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Servicio técnico</span><span class="hx-dot nvdot" hidden></span></button>
   <small class="drw-g">STOCK</small>
   <button data-tab="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg><span>Stock</span></button>
   <button data-tab="precios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Lista de precios</span></button>
@@ -439,14 +439,14 @@ async function boot() {
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (S.tab === 'ajustes' && !$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].filter(col => has(col === 'cotizaciones' ? 'cot_ver' : 'rem_ver')).forEach(col => S.unsubs.push(S.store.watchList(col, docs => { onList(col, docs); }, e => toast(errMsg(e)))));
     if (['prod_ver', 'cot_ver', 'cal_ver', 'rem_ver'].some(has)) S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
-    if (['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar'].some(has)) S.unsubs.push(S.store.watchProducts(l => onProducts(HP.prodView(l)), e => toast(errMsg(e))));
+    if (['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar', 'srv_ver'].some(has)) S.unsubs.push(S.store.watchProducts(l => onProducts(HP.prodView(l)), e => toast(errMsg(e))));
     if (['stock_ver', 'compras_ver', 'ventas_ver'].some(has)) S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     if (has('chapas')) S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     if (has('media')) S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); if (has('chat')) S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
-    if (['cli_ver', 'cot_crear', 'rem_crear'].some(has)) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
+    if (['cli_ver', 'cot_crear', 'rem_crear', 'mapa', 'srv_asignar'].some(has)) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
     HA.reset(); let usersOnce = false;
-    if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); }, e => toast(errMsg(e))));
+    if (['cal_ver', 'srv_ver', 'compras_ver', 'mapa'].some(has)) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); }, e => toast(errMsg(e))));
     if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
     if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
     S.store.where = () => TAB_NAMES[S.tab] || S.tab || ''; HP.sessionStart(true);
@@ -500,7 +500,7 @@ async function guardLeave(fn) {
   if (S.ed && S.ed.dirty && !$('#vEdit').classList.contains('hide') && !(await confirmBox('¿Salir sin guardar?', 'Hay cambios que no guardaste.', 'Salir sin guardar', true))) return;
   fn();
 }
-const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicios', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
+const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicio técnico', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
 function openTab(tab) {
   if (S.me && !HP.can(tab)) tab = HP.firstTab();
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch(); markNav(tab);

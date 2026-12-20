@@ -259,76 +259,277 @@
       });
   }
 
-  /* ================= Servicios técnicos ================= */
-  const SV = { el: null, f: 'pend', q: '', id: null, hlPid: '' };
+  /* ================= Servicio técnico ================= */
+  const SV = { el: null, f: 'pend', q: '', id: null, hlPid: '', map: null, layer: null };
+  const P = k => !root.HP || root.HP.has(k);
   function srvMount(el, id, pid) { css(); SV.el = el; if (id) { SV.id = id; SV.hlPid = pid || ''; } renderSrv(); }
   function srvBack() { if (SV.id) { SV.id = null; SV.hlPid = ''; renderSrv(); return true; } return false; }
   function openServicio(id, pid) { SV.id = id; SV.hlPid = pid || ''; if (A().openTab) A().openTab('servicios'); else renderSrv(); }
-  const estTxt = s => s.estado === 'hecho' ? '<span class="ha-st hx-g">terminado</span>' : s.estado === 'cancelado' ? '<span class="ha-st hx-m">cancelado</span>' : !s.fecha ? '<span class="ha-st hx-y">sin agendar</span>' : late({ fecha: s.fecha, hora: s.hora }) ? '<span class="ha-st" style="color:#e5484d">pasó la fecha</span>' : '<span class="ha-st" style="color:#a970ff">agendado</span>';
+  const estTxt = s => { const k = HL.srvMapa(s); if (!k) return '<span class="ha-st hx-m">cancelado</span>';
+    const lbl = k === 'prog' ? (late({ fecha: s.fecha, hora: s.hora }) ? 'pasó la fecha' : 'programado') : HL.SRV_MAPA[k][0].toLowerCase();
+    return `<span class="ha-st" style="color:${HL.SRV_MAPA[k][1]}">${esc(lbl)}</span>${s.estado === 'hecho' && s.pendAbierto ? ' <span class="ha-st hx-g">terminado</span>' : ''}`; };
+  const mios = () => D.servicios.filter(x => !x.deleted && (P('srv_todos') || x.asignado === me().uid));
+  const aLlamar = () => P('srv_llamar') ? D.servicios.filter(x => HL.llamarPendiente(x, Date.now())) : [];
+  const clientes = () => (A().clientes ? A().clientes() : []).filter(c => !c.deleted);
+  function tecnicos() {
+    const roles = (root.HP && root.HP.rolesList) ? root.HP.rolesList() : [];
+    const tec = new Set(roles.filter(r => ['tecnico', 'jefe_servicio'].includes(r.rol) && r.activo !== false).map(r => r.uid));
+    return team().slice().sort((a, b) => (tec.has(b.uid) - tec.has(a.uid)) || a.name.localeCompare(b.name)).map(t => Object.assign({ tec: tec.has(t.uid) }, t));
+  }
+  const tecOpts = sel => `<option value="">— Sin asignar —</option>` + tecnicos().map(t => `<option value="${esc(t.uid)}" ${sel === t.uid ? 'selected' : ''}>${esc(t.name)}${t.tec ? ' (técnico)' : ''}</option>`).join('');
   function renderSrv() {
     const el = SV.el; if (!el) return;
     if (SV.id) return renderSrvDetail();
-    const f = SV.q.trim().toLowerCase(), seen = novPrev('servicios');
-    const L = D.servicios.filter(s => !s.deleted && (SV.f === 'todos' || (SV.f === 'pend' ? s.estado === 'pendiente' : s.estado !== 'pendiente')))
-      .filter(s => !f || `${HL.srvLabel(s.numero)} ${s.cliente} ${s.titulo} ${s.asignadoName} ${HL.cotLabel(s.cotNumero)}`.toLowerCase().includes(f))
-      .sort((a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || b.numero - a.numero);
-    el.innerHTML = `<div class="ha"><div class="hx-tools" style="margin-bottom:10px"><div class="hx-seg">${[['pend', 'Pendientes'], ['fin', 'Terminados'], ['todos', 'Todos']].map(([k, l]) => `<button data-sf="${k}" class="${SV.f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <input type="search" data-sq placeholder="Buscar servicio, cliente o responsable" value="${esc(SV.q)}"></div>
-      <p class="hx-help" style="margin-bottom:10px">Los servicios llegan solos al aceptar una cotización de tipo “Servicio técnico”. Los insumos quedan reservados en el stock hasta que se indique si se usaron o vuelven.</p>
-      <div class="hx-list">${L.map(s => { const res = (s.insumos || []).filter(i => (i.estado || 'reservado') === 'reservado');
+    const f = SV.q.trim().toLowerCase(), seen = novPrev('servicios'), L0 = mios(), llam = aLlamar();
+    const segs = [['curso', 'En curso'], ['pend', 'Pendientes'], ['fin', 'Finalizados'], ...(llam.length || P('srv_llamar') ? [['llamar', `A llamar${llam.length ? ' (' + llam.length + ')' : ''}`]] : []), ...(P('mapa') ? [['mapa', 'Mapa']] : []), ['todos', 'Todos']];
+    if (!segs.some(x => x[0] === SV.f)) SV.f = 'pend';
+    const filt = s => SV.f === 'todos' ? true : SV.f === 'curso' ? s.estado === 'en_curso' : SV.f === 'pend' ? s.estado === 'pendiente' || (s.pendAbierto && !s.pendAgendado && s.estado !== 'cancelado') : SV.f === 'fin' ? ['hecho', 'cancelado'].includes(s.estado) : SV.f === 'llamar' ? llam.includes(s) : true;
+    const L = (SV.f === 'llamar' ? llam : L0).filter(filt)
+      .filter(s => !f || `${HL.srvLabel(s.numero)} ${s.cliente} ${s.titulo} ${s.asignadoName} ${s.direccion} ${HL.cotLabel(s.cotNumero)}`.toLowerCase().includes(f))
+      .sort((a, b) => SV.f === 'fin' ? (b.cerradoAt || 0) - (a.cerradoAt || 0) : (a.fecha || '9999').localeCompare(b.fecha || '9999') || b.numero - a.numero);
+    el.innerHTML = `<div class="ha"><div class="hx-tools" style="margin-bottom:10px"><div class="hx-seg">${segs.map(([k, l]) => `<button data-sf="${k}" class="${SV.f === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div>
+      ${SV.f === 'mapa' ? '' : `<input type="search" data-sq placeholder="Buscar servicio, cliente, técnico o dirección" value="${esc(SV.q)}">`}${P('srv_asignar') ? '<button class="hx-b hxpri" data-snew>+ Nuevo servicio</button>' : ''}</div>
+      ${SV.f === 'mapa' ? '<div data-map></div>' : `<p class="hx-help" style="margin-bottom:10px">${SV.f === 'llamar' ? 'Servicios terminados hace 3 días hábiles: llamá al cliente para ver si quedó conforme.' : P('srv_todos') ? 'Los servicios llegan al aceptar una cotización de “Servicio técnico” o se crean con “+ Nuevo servicio”.' : 'Tus servicios asignados.'}</p>
+      <div class="hx-list">${L.map(s => { const res = (s.insumos || []).filter(i => (i.estado || 'reservado') === 'reservado'), k = HL.srvMapa(s) || 'fin';
         const isNew = seen != null && s.createdBy !== me().uid && (s.createdAt || 0) > seen;
-        return `<button class="ha-srv ${isNew ? 'hx-new' : ''}" data-sid="${esc(s.id)}"><span><b>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || 'sin cliente')}</b><small>${esc(s.titulo || '')}</small>
-          <small>${s.cotNumero ? esc(HL.cotLabel(s.cotNumero)) + ' · ' : ''}${s.fecha ? esc(fmtD(s.fecha)) + (s.hora ? ' ' + esc(s.hora) : '') : 'Sin fecha'} · ${esc(s.asignadoName || 'sin asignar')}${res.length ? ` · ${res.length} insumo${res.length > 1 ? 's' : ''} reservado${res.length > 1 ? 's' : ''}` : ''}</small></span>${estTxt(s)}</button>`; }).join('') || '<p class="hx-help">No hay servicios en este filtro.</p>'}</div></div>`;
+        return `<button class="ha-srv ${isNew ? 'hx-new' : ''}" data-sid="${esc(s.id)}" style="border-left-color:${HL.SRV_MAPA[k][1]}"><span><b>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || 'sin cliente')}</b><small>${esc(s.titulo || '')}</small>
+          <small>${s.fecha ? esc(fmtD(s.fecha)) + (s.hora ? ' ' + esc(s.hora) : '') : 'Sin fecha'} · ${esc(s.asignadoName || 'sin asignar')}${s.direccion ? ' · ' + esc(s.direccion) : ''}${res.length ? ` · ${res.length} repuesto${res.length > 1 ? 's' : ''} reservado${res.length > 1 ? 's' : ''}` : ''}</small>
+          ${s.pendAbierto ? `<small style="color:#e5484d"><b>Pendiente:</b> ${esc(s.pendiente || '')}${s.pendAgendado ? ' · ya re-agendado' : ''}</small>` : ''}</span>${estTxt(s)}</button>`; }).join('') || '<p class="hx-help">No hay servicios en este filtro.</p>'}</div>`}</div>`;
     el.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { SV.f = b.dataset.sf; renderSrv(); });
-    const q = el.querySelector('[data-sq]'); q.oninput = () => { SV.q = q.value; renderSrvKeep(); };
+    const q = el.querySelector('[data-sq]'); if (q) q.oninput = () => { SV.q = q.value; renderSrvKeep(); };
+    const nb = el.querySelector('[data-snew]'); if (nb) nb.onclick = () => nuevoServicio();
     el.querySelectorAll('[data-sid]').forEach(b => b.onclick = () => { SV.id = b.dataset.sid; renderSrv(); if (A().mobile) root.scrollTo(0, 0); });
+    if (SV.f === 'mapa') drawMap(el.querySelector('[data-map]'));
   }
   function renderSrvKeep() { const pos = SV.q.length; renderSrv(); const q = SV.el.querySelector('[data-sq]'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }
   function renderSrvDetail() {
     const el = SV.el, s = D.servicios.find(x => x.id === SV.id);
     if (!s) { SV.id = null; return renderSrv(); }
-    const prods = products(), ins = s.insumos || [], abierto = s.estado === 'pendiente';
-    el.innerHTML = `<div class="ha hx"><div class="hx-jh"><button class="hx-b" data-sb>← Servicios</button><div class="t"><h2>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || 'sin cliente')}</h2><p>${esc(s.titulo || '')}</p></div>${estTxt(s)}</div>
-      <div class="hx-row" style="margin:10px 0">${abierto ? `<button class="hx-b hxpri" data-sa="agenda">${s.fecha ? 'Cambiar fecha / responsable' : 'Agendar y asignar'}</button>` : ''}
-        ${s.cotId ? '<button class="hx-b" data-sa="cot">Ver cotización</button>' : ''}<button class="hx-b" data-sa="chat">Chat</button>
-        ${abierto ? '<button class="hx-b" data-sa="fin">Terminar servicio</button><button class="hx-b" data-sa="cancel">Cancelar</button>' : ''}</div>
-      <div class="hx-card"><div class="hx-kv"><span>Fecha</span><b>${s.fecha ? esc(fmtD(s.fecha)) + (s.hora ? ' · ' + esc(s.hora) : '') : 'Sin agendar'}</b><span>Lo hace</span><b>${esc(s.asignadoName || 'sin asignar')}</b>${s.direccion ? `<span>Dónde</span><b>${esc(s.direccion)}</b>` : ''}${s.notas ? `<span>Notas</span><b style="white-space:pre-wrap">${esc(s.notas)}</b>` : ''}</div></div>
-      <div class="hx-h" style="margin-top:14px">INSUMOS Y REPUESTOS</div>
+    const prods = products(), ins = s.insumos || [], abierto = ['pendiente', 'en_curso'].includes(s.estado), mio = s.asignado === me().uid || P('srv_asignar');
+    const prev = s.prevId ? D.servicios.find(x => x.id === s.prevId) : null, sig = s.pendAgendado ? D.servicios.find(x => x.id === s.pendAgendado) : null;
+    el.innerHTML = `<div class="ha hx"><div class="hx-jh"><button class="hx-b" data-sb>← Servicio técnico</button><div class="t"><h2>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || 'sin cliente')}</h2><p>${esc(s.titulo || '')}</p></div>${estTxt(s)}</div>
+      <div class="hx-row" style="margin:10px 0">
+        ${abierto && P('srv_asignar') ? `<button class="hx-b hxpri" data-sa="agenda">${s.fecha ? 'Cambiar fecha / técnico' : 'Agendar y asignar técnico'}</button>` : ''}
+        ${s.estado === 'pendiente' && mio ? '<button class="hx-b hxpri" data-sa="empezar">Empezar servicio</button>' : ''}
+        ${abierto && mio ? '<button class="hx-b" data-sa="fin">Terminar servicio</button>' : ''}
+        ${s.cotId && P('cot_ver') ? '<button class="hx-b" data-sa="cot">Ver cotización</button>' : ''}${P('chat') ? '<button class="hx-b" data-sa="chat">Chat</button>' : ''}
+        ${s.direccion || (s.lat && s.lng) ? `<a class="hx-b" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.lat && s.lng ? s.lat + ',' + s.lng : s.direccion)}">Cómo llegar</a>` : ''}
+        ${abierto && P('srv_asignar') ? '<button class="hx-b" data-sa="cancel">Cancelar</button>' : ''}</div>
+      <div class="hx-card"><div class="hx-kv"><span>Fecha</span><b>${s.fecha ? esc(fmtD(s.fecha)) + (s.hora ? ' · ' + esc(s.hora) : '') : 'Sin agendar'}</b><span>Técnico</span><b>${esc(s.asignadoName || 'sin asignar')}</b>
+        <span>Dónde</span><b>${esc(s.direccion || '—')} ${P('mapa') || P('srv_asignar') ? `<button class="hx-b" data-sa="ubicar" style="min-height:0;padding:2px 8px">${s.lat ? 'Corregir ubicación' : 'Ubicar en el mapa'}</button>` : ''}</b>
+        ${s.inicioAt ? `<span>Empezó</span><b>${esc(new Date(s.inicioAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(s.inicioByName || '')}</b>` : ''}
+        ${s.cerradoAt ? `<span>Terminó</span><b>${esc(new Date(s.cerradoAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</b>` : ''}
+        ${s.notas ? `<span>Notas</span><b style="white-space:pre-wrap">${esc(s.notas)}</b>` : ''}
+        ${prev ? `<span>Viene de</span><b><button class="hx-b" data-go="${esc(prev.id)}" style="min-height:0;padding:2px 8px">${esc(HL.srvLabel(prev.numero))}</button></b>` : ''}</div></div>
+      <div class="hx-h" style="margin-top:14px">PENDIENTE / QUÉ FALTÓ O FALLÓ</div>
+      <div class="hx-card" style="${s.pendAbierto ? 'border-color:#e5484d' : ''}">
+        ${s.pendAbierto ? `<p style="margin:0 0 8px;white-space:pre-wrap"><b style="color:#e5484d">Quedó pendiente:</b> ${esc(s.pendiente || '')}<br><small class="hx-m">${esc(s.pendByName || '')}${s.pendAt ? ' · ' + esc(new Date(s.pendAt).toLocaleDateString('es-AR')) : ''}</small></p>` : '<p class="hx-help" style="margin:0 0 8px">Nada pendiente.</p>'}
+        <div class="hx-row">${mio || P('srv_llamar') ? `<button class="hx-b" data-sa="pend">${s.pendAbierto ? 'Editar pendiente' : 'Anotar algo pendiente'}</button>` : ''}
+        ${s.pendAbierto && mio ? '<button class="hx-b" data-sa="pendok">Marcar resuelto</button>' : ''}
+        ${s.pendAbierto && P('srv_asignar') ? (sig ? `<button class="hx-b" data-go="${esc(sig.id)}">Ver visita ${esc(HL.srvLabel(sig.numero))}</button>` : '<button class="hx-b hxpri" data-sa="reag">Re-agendar visita</button>') : ''}</div></div>
+      ${s.estado === 'hecho' ? `<div class="hx-h" style="margin-top:14px">CONFORMIDAD DEL CLIENTE</div><div class="hx-card">${s.encuesta ? `<b class="${s.encuesta.ok ? 'hx-g' : 'hx-r'}">${s.encuesta.ok ? 'Conforme' : 'No conforme'}</b> <small class="hx-m">· llamó ${esc(s.encuesta.byName || '')} ${esc(new Date(s.encuesta.at || 0).toLocaleDateString('es-AR'))}</small>${s.encuesta.nota ? `<p style="margin:6px 0 0;white-space:pre-wrap">${esc(s.encuesta.nota)}</p>` : ''}`
+        : `<p class="hx-help" style="margin:0 0 8px">${HL.llamarPendiente(s, Date.now()) ? 'Ya pasaron 3 días hábiles: llamá al cliente.' : 'A los 3 días hábiles de terminado se avisa para llamar al cliente.'}</p>${P('srv_llamar') ? '<button class="hx-b" data-sa="llamar">Registrar llamada</button>' : ''}`}</div>` : ''}
+      <div class="hx-h" style="margin-top:14px">REPUESTOS</div>
       <table class="ha-tbl"><thead><tr><th>Producto</th><th>Cant.</th><th>Estado</th><th></th></tr></thead><tbody>
         ${ins.map((i, k) => { const p = prods.find(x => x.id === i.productoId); const est = i.estado || 'reservado';
           return `<tr class="${SV.hlPid && SV.hlPid === i.productoId ? 'hl' : ''}"><td>${esc(p ? prodName(p) : i.nombre)}</td><td>${esc(HL.fmtQty(i.cantidad))}</td>
-            <td>${est === 'reservado' ? '<span class="ha-st" style="color:#a970ff">reservado</span>' : est === 'usado' ? `<span class="ha-st hx-g">usado ${esc(HL.fmtQty(i.usado != null ? i.usado : i.cantidad))}</span>${i.devuelto ? ` <span class="ha-st hx-m">volvió ${esc(HL.fmtQty(i.devuelto))}</span>` : ''}` : '<span class="ha-st hx-m">volvió al stock</span>'}</td>
-            <td>${abierto && est === 'reservado' ? `<button class="hx-b" data-irm="${k}" aria-label="Quitar">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="hx-m">Sin insumos cargados.</td></tr>'}
+            <td>${est === 'reservado' ? '<span class="ha-st" style="color:#a970ff">reservado</span>' : est === 'usado' ? `<span class="ha-st hx-g">usado ${esc(HL.fmtQty(i.usado != null ? i.usado : i.cantidad))}</span>${i.devuelto ? ` <span class="ha-st hx-m">no usó ${esc(HL.fmtQty(i.devuelto))}</span>` : ''}` : '<span class="ha-st hx-m">no se usó (volvió)</span>'}</td>
+            <td>${abierto && mio && est === 'reservado' ? `<button class="hx-b" data-irm="${k}" aria-label="Quitar">✕</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="hx-m">Sin repuestos cargados.</td></tr>'}
       </tbody></table>
-      ${abierto ? '<div style="margin-top:8px"><button class="hx-b" data-sa="ins">+ Agregar insumo del stock</button></div>' : ''}
+      ${abierto && mio ? '<div style="margin-top:8px"><button class="hx-b" data-sa="ins">+ Agregar repuesto del stock</button> <span class="hx-help">Al terminar marcás cuáles usaste y cuáles no.</span></div>' : ''}
       <div class="hx-h" style="margin-top:14px">PLANOS</div><div class="hx-card" data-splanos></div>
-      ${s.cotId ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar" data-need="prod_crear">Quitar de Servicios</button></div>' : ''}</div>`;
+      ${s.cotId && abierto ? '<div style="margin-top:14px"><button class="hx-b" data-sa="quitar" data-need="prod_crear">Quitar de Servicios</button></div>' : ''}</div>`;
     el.querySelector('[data-sb]').onclick = srvBack;
     if (root.HP) root.HP.planosMount(el.querySelector('[data-splanos]'), { srvId: s.id, cotId: s.cotId || '', label: HL.srvLabel(s.numero) });
-    el.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => {
+    el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { SV.id = b.dataset.go; renderSrv(); });
+    const st = () => A().store();
+    el.querySelectorAll('[data-sa]').forEach(b => b.onclick = async () => {
       const a = b.dataset.sa;
-      if (a === 'agenda') srvDialog(s); else if (a === 'cot') A().openQuote(s.cotId); else if (a === 'chat') I.openHilo(I.hiloOf({ tipo: 'srv', id: s.id }));
-      else if (a === 'quitar') root.HP.quitarProd(s.cotId ? A().quote(s.cotId) : null, null, s).then(ok => { if (ok) srvBack(); });
-      else if (a === 'fin') closeout(s, true); else if (a === 'cancel') cancelSrv(s); else if (a === 'ins') insumoDialog(list => A().store().patchDoc('servicios', s.id, { insumos: ins.concat(list) }).catch(x => A().toast(A().errMsg(x))));
+      try {
+        if (a === 'agenda') srvDialog(s);
+        else if (a === 'cot') A().openQuote(s.cotId);
+        else if (a === 'chat') I.openHilo(I.hiloOf({ tipo: 'srv', id: s.id }));
+        else if (a === 'empezar') { await st().patchDoc('servicios', s.id, { estado: 'en_curso', inicioAt: Date.now(), inicioBy: me().uid, inicioByName: me().name || '' }); A().toast('Servicio en curso'); }
+        else if (a === 'fin') closeout(s, true);
+        else if (a === 'cancel') cancelSrv(s);
+        else if (a === 'ins') insumoDialog(list => st().patchDoc('servicios', s.id, { insumos: ins.concat(list) }).catch(x => A().toast(A().errMsg(x))));
+        else if (a === 'quitar') root.HP.quitarProd(s.cotId ? A().quote(s.cotId) : null, null, s).then(ok => { if (ok) srvBack(); });
+        else if (a === 'ubicar') ubicarDialog(s);
+        else if (a === 'pend') pendDialog(s);
+        else if (a === 'pendok') { if (await A().confirm('Pendiente resuelto', '¿Ya quedó solucionado lo que faltaba?', 'Sí, resuelto')) { await st().patchDoc('servicios', s.id, { pendAbierto: false, pendOkAt: Date.now(), pendOkByName: me().name || '' }); A().toast('Pendiente resuelto'); } }
+        else if (a === 'reag') reagendar(s);
+        else if (a === 'llamar') llamarDialog(s);
+      } catch (x) { A().toast(A().errMsg(x)); }
     });
     el.querySelectorAll('[data-irm]').forEach(b => b.onclick = async () => { const L = ins.slice(); L.splice(+b.dataset.irm, 1); try { await A().store().patchDoc('servicios', s.id, { insumos: L }); } catch (x) { A().toast(A().errMsg(x)); } });
     if (SV.hlPid) setTimeout(() => { const r = el.querySelector('tr.hl'); if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
   }
+  // Aviso al técnico cuando le asignan (o le cambian) un servicio
+  function avisarTecnico(id) { const s = A().store(); if (s.notify) s.notify({ srvAsig: id }); }
   function srvDialog(s, fecha) {
     if (!s) return;
     A().modal(`<div class="hx hx-dlg"><h3>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || '')}</h3>
       <div class="hx-row"><label style="flex-basis:100%">Qué se hace<input data-f="titulo" value="${esc(s.titulo || '')}"></label></div>
-      <div class="hx-row"><label>Fecha<input type="date" data-f="fecha" value="${esc(s.fecha || fecha || '')}"></label><label>Hora<input type="time" data-f="hora" value="${esc(s.hora || '')}"></label><label>Lo hace<select data-f="asig">${whoOpts(s.asignado || '')}</select></label></div>
+      <div class="hx-row"><label>Fecha<input type="date" data-f="fecha" value="${esc(s.fecha || fecha || '')}"></label><label>Hora<input type="time" data-f="hora" value="${esc(s.hora || '')}"></label><label>Técnico<select data-f="asig">${tecOpts(s.asignado || '')}</select></label></div>
       <div class="hx-row"><label style="flex-basis:100%">Dónde<input data-f="direccion" value="${esc(s.direccion || '')}" placeholder="Dirección del cliente o en planta"></label></div>
-      <textarea class="hx-ta" data-f="notas" placeholder="Notas para quien va">${esc(s.notas || '')}</textarea></div>`,
+      <textarea class="hx-ta" data-f="notas" placeholder="Notas para el técnico">${esc(s.notas || '')}</textarea>
+      <p class="hx-help">Al técnico le llega una notificación con el cliente, la fecha y la dirección.</p></div>`,
       `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
         d.querySelector('[data-x]').onclick = close;
         d.querySelector('[data-ok]').onclick = async () => {
           const v = k => d.querySelector(`[data-f="${k}"]`).value.trim(); const uid = v('asig');
           const o = { titulo: v('titulo'), fecha: v('fecha'), hora: v('hora'), direccion: v('direccion'), notas: v('notas'), asignado: uid, asignadoName: uid ? whoName(uid) : '' };
-          try { await A().store().patchDoc('servicios', s.id, o); close(); A().toast('Servicio guardado');
+          if (o.direccion !== (s.direccion || '')) { o.lat = null; o.lng = null; }
+          try { await A().store().patchDoc('servicios', s.id, o); close(); A().toast(uid && (uid !== s.asignado || o.fecha !== s.fecha || o.hora !== s.hora) ? `Guardado · le avisé a ${o.asignadoName}` : 'Servicio guardado');
+            if (uid && uid !== me().uid && (uid !== s.asignado || o.fecha !== s.fecha || o.hora !== s.hora || o.direccion !== s.direccion)) avisarTecnico(s.id);
             if (o.fecha && (o.fecha !== s.fecha || o.hora !== s.hora || o.asignado !== s.asignado)) avisar({ tipo: 'servicio', titulo: HL.srvLabel(s.numero) + (s.cliente ? ' · ' + s.cliente : ''), fecha: o.fecha, hora: o.hora, asignadoName: o.asignadoName });
+            if (o.direccion && !o.lat) geocode(o.direccion).then(g => { if (g) A().store().patchDoc('servicios', s.id, { lat: g.lat, lng: g.lng }).catch(() => {}); });
           } catch (x) { A().toast(A().errMsg(x)); }
+        };
+      });
+  }
+  function nuevoServicio(base) {
+    const cl = clientes();
+    A().modal(`<div class="hx hx-dlg"><h3>${base ? 'Re-agendar visita' : 'Nuevo servicio técnico'}</h3>
+      <div class="hx-row"><label style="flex-basis:100%">Cliente<input data-f="cli" list="haCli" value="${esc(base ? base.cliente || '' : '')}" placeholder="Elegí de la lista o escribí uno nuevo"></label></div>
+      <div class="hx-row"><label style="flex-basis:100%">Qué se hace<input data-f="titulo" value="${esc(base ? 'Volver por pendiente: ' + (base.pendiente || '').slice(0, 100) : '')}"></label></div>
+      <div class="hx-row"><label style="flex-basis:100%">Dirección<input data-f="dir" value="${esc(base ? base.direccion || '' : '')}"></label></div>
+      <div class="hx-row"><label>Fecha<input type="date" data-f="fecha"></label><label>Hora<input type="time" data-f="hora"></label><label>Técnico<select data-f="asig">${tecOpts(base ? base.asignado || '' : '')}</select></label></div>
+      <textarea class="hx-ta" data-f="notas" placeholder="Notas para el técnico">${esc(base && base.pendiente ? 'Pendiente de la visita anterior (' + HL.srvLabel(base.numero) + '): ' + base.pendiente : '')}</textarea>
+      <datalist id="haCli">${cl.map(c => `<option value="${esc(c.razon)}"></option>`).join('')}</datalist><div class="hx-err" data-er></div></div>`,
+      `<button class="${A().btn.pri}" data-ok>Crear</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        const ci = d.querySelector('[data-f=cli]');
+        ci.onchange = () => { const c = cl.find(x => x.razon === ci.value); if (c) { const di = d.querySelector('[data-f=dir]'); if (!di.value) di.value = [c.direccion, c.localidad].filter(Boolean).join(', '); } };
+        d.querySelector('[data-x]').onclick = close;
+        d.querySelector('[data-ok]').onclick = async () => {
+          const v = k => d.querySelector(`[data-f="${k}"]`).value.trim(), c = cl.find(x => x.razon === v('cli')), uid = v('asig');
+          if (!v('cli')) { d.querySelector('[data-er]').textContent = 'Elegí el cliente'; return; }
+          const o = { cotId: base ? base.cotId || '' : '', cotNumero: base ? base.cotNumero || null : null, cliente: v('cli'), clienteId: c ? c.id : (base ? base.clienteId || '' : ''), titulo: v('titulo'), fecha: v('fecha'), hora: v('hora'),
+            asignado: uid, asignadoName: uid ? whoName(uid) : '', direccion: v('dir'), estado: 'pendiente', insumos: [], notas: v('notas'), prevId: base ? base.id : '' };
+          if (c && c.lat && o.direccion === [c.direccion, c.localidad].filter(Boolean).join(', ')) { o.lat = c.lat; o.lng = c.lng; }
+          try {
+            const r = await A().store().createServicio(o); close();
+            if (base) await A().store().patchDoc('servicios', base.id, { pendAgendado: r.id });
+            A().toast(`${HL.srvLabel(r.numero)} creado${uid ? ' · le avisé a ' + o.asignadoName : ''}`);
+            if (uid && uid !== me().uid) avisarTecnico(r.id);
+            if (o.direccion && !o.lat) geocode(o.direccion).then(g => { if (g) A().store().patchDoc('servicios', r.id, { lat: g.lat, lng: g.lng }).catch(() => {}); });
+            SV.id = r.id; renderSrv();
+          } catch (x) { d.querySelector('[data-er]').textContent = A().errMsg(x); }
+        };
+      });
+  }
+  const reagendar = s => nuevoServicio(s);
+  function pendDialog(s) {
+    A().modal(`<div class="hx hx-dlg"><h3>Qué quedó pendiente · ${esc(HL.srvLabel(s.numero))}</h3><p class="hx-help">Lo que faltó hacer o lo que falló. En el mapa el cliente queda marcado en rojo hasta que se resuelva.</p>
+      <textarea class="hx-ta" data-p style="min-height:110px" placeholder="Ej: falta cambiar el sensor, hay que traer el repuesto">${esc(s.pendiente || '')}</textarea></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        d.querySelector('[data-x]').onclick = close;
+        d.querySelector('[data-ok]').onclick = async () => {
+          const t = d.querySelector('[data-p]').value.trim();
+          try { await A().store().patchDoc('servicios', s.id, t ? { pendiente: t.slice(0, 1000), pendAbierto: true, pendAt: Date.now(), pendBy: me().uid, pendByName: me().name || '' } : { pendiente: '', pendAbierto: false }); close(); A().toast(t ? 'Pendiente anotado' : 'Sin pendientes'); }
+          catch (x) { A().toast(A().errMsg(x)); }
+        };
+      });
+  }
+  function llamarDialog(s) {
+    A().modal(`<div class="hx hx-dlg"><h3>Llamada a ${esc(s.cliente || 'el cliente')}</h3><p class="hx-help">${esc(HL.srvLabel(s.numero))} · ${esc(s.titulo || '')}</p>
+      <div class="hx-seg" style="margin-bottom:8px"><button type="button" data-ok1="1" class="on">Conforme</button><button type="button" data-ok1="0">No conforme</button></div>
+      <textarea class="hx-ta" data-n placeholder="Qué dijo el cliente (si no está conforme, queda como pendiente para re-agendar)"></textarea></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, (d, close) => {
+        let ok = true; d.querySelectorAll('[data-ok1]').forEach(b => b.onclick = () => { ok = b.dataset.ok1 === '1'; d.querySelectorAll('[data-ok1]').forEach(x => x.classList.toggle('on', x === b)); });
+        d.querySelector('[data-x]').onclick = close;
+        d.querySelector('[data-ok]').onclick = async () => {
+          const n = d.querySelector('[data-n]').value.trim();
+          const o = { encuesta: { ok, nota: n.slice(0, 1000), by: me().uid, byName: me().name || '', at: Date.now() } };
+          if (!ok) Object.assign(o, { pendAbierto: true, pendiente: n || 'Cliente no conforme', pendAt: Date.now(), pendBy: me().uid, pendByName: me().name || '' });
+          try { await A().store().patchDoc('servicios', s.id, o); close(); A().toast(ok ? 'Cliente conforme' : 'Quedó como pendiente para re-agendar'); } catch (x) { A().toast(A().errMsg(x)); }
+        };
+      });
+  }
+
+  /* ---- Mapa de clientes (OpenStreetMap + Leaflet) ---- */
+  let leafletP = null;
+  function leaflet() {
+    if (root.L && root.L.map) return Promise.resolve(root.L);
+    if (leafletP) return leafletP;
+    leafletP = new Promise((ok, ko) => {
+      const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
+      const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; s.onload = () => ok(root.L); s.onerror = () => { leafletP = null; ko(new Error('Sin conexión para cargar el mapa')); }; document.head.appendChild(s);
+    });
+    return leafletP;
+  }
+  // Dirección -> coordenadas (OpenStreetMap). Devuelve null si no la encuentra.
+  const GEO = {};
+  async function geocode(q) {
+    q = String(q || '').trim(); if (!q) return null; if (GEO[q] !== undefined) return GEO[q];
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&q=' + encodeURIComponent(/argentina/i.test(q) ? q : q + ', Buenos Aires, Argentina'), { headers: { 'Accept-Language': 'es' } });
+      const j = await r.json(); GEO[q] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null;
+    } catch (e) { return null; }
+    return GEO[q];
+  }
+  // Puntos: un punto por cliente (con su servicio más importante) y los servicios sin cliente
+  function mapPoints() {
+    const cl = clientes(), byCli = new Map(), pts = [];
+    const svs = (P('srv_todos') ? D.servicios : mios()).filter(s => HL.srvMapa(s));
+    svs.forEach(s => { const c = s.clienteId ? cl.find(x => x.id === s.clienteId) : cl.find(x => x.razon === s.cliente); const key = c ? 'c' + c.id : 's' + s.id;
+      if (!byCli.has(key)) byCli.set(key, { c, s: [], lat: (c && c.lat) || s.lat, lng: (c && c.lng) || s.lng, name: c ? c.razon : s.cliente || HL.srvLabel(s.numero), dir: c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : s.direccion });
+      const g = byCli.get(key); g.s.push(s); if (!g.lat && s.lat) { g.lat = s.lat; g.lng = s.lng; } });
+    if (P('srv_todos')) cl.filter(c => c.lat && c.lng && !byCli.has('c' + c.id)).forEach(c => byCli.set('c' + c.id, { c, s: [], lat: c.lat, lng: c.lng, name: c.razon, dir: [c.direccion, c.localidad].filter(Boolean).join(', ') }));
+    byCli.forEach(g => { const ks = g.s.map(HL.srvMapa); g.k = HL.SRV_ORDEN.find(k => ks.includes(k)) || 'none'; pts.push(g); });
+    return pts;
+  }
+  async function drawMap(box) {
+    if (!box) return;
+    const pts = mapPoints(), sinUb = pts.filter(p => !(p.lat && p.lng) && p.s.length);
+    const cnt = k => pts.filter(p => p.k === k).length;
+    box.innerHTML = `<div class="hx-row" style="gap:6px 14px;margin-bottom:8px;flex-wrap:wrap">${HL.SRV_ORDEN.map(k => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:${HL.SRV_MAPA[k][1]};display:inline-block;${k === 'pend' ? 'box-shadow:0 0 0 3px rgba(229,72,77,.35)' : ''}"></i>${esc(HL.SRV_MAPA[k][0])} (${cnt(k)})</span>`).join('')}<span style="display:inline-flex;align-items:center;gap:6px;font-size:13px"><i style="width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #777;display:inline-block"></i>Cliente sin servicios</span></div>
+      <div data-mm style="height:${A().mobile ? '62vh' : '66vh'};border-radius:10px;overflow:hidden;border:1px solid var(--hl)"></div>
+      ${sinUb.length ? `<p class="hx-help" style="margin-top:8px">Sin ubicación en el mapa: ${sinUb.map(p => `<button class="hx-b" data-ub="${esc(p.s[0].id)}" style="min-height:0;padding:2px 8px;margin:2px">${esc(p.name)}</button>`).join(' ')} (tocá para ubicarlos)</p>` : ''}`;
+    box.querySelectorAll('[data-ub]').forEach(b => b.onclick = () => ubicarDialog(D.servicios.find(x => x.id === b.dataset.ub)));
+    let L; try { L = await leaflet(); } catch (e) { box.querySelector('[data-mm]').innerHTML = `<p class="hx-help" style="padding:14px">${esc(e.message)}</p>`; return; }
+    const mm = box.querySelector('[data-mm]'); if (!mm || !mm.isConnected) return;
+    if (SV.map) { try { SV.map.remove(); } catch (e) {} }
+    const map = SV.map = L.map(mm, { zoomControl: true }).setView([-34.57, -58.54], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    const ll = [];
+    pts.filter(p => p.lat && p.lng).forEach(p => {
+      const col = p.k === 'none' ? '#ffffff' : HL.SRV_MAPA[p.k][1];
+      const m = L.circleMarker([p.lat, p.lng], { radius: p.k === 'pend' ? 11 : 8, color: p.k === 'none' ? '#777' : p.k === 'pend' ? '#7f1d1d' : '#1f2937', weight: p.k === 'pend' ? 3 : 1.5, fillColor: col, fillOpacity: .95 }).addTo(map);
+      const act = p.s.slice().sort((a, b) => HL.SRV_ORDEN.indexOf(HL.srvMapa(a)) - HL.SRV_ORDEN.indexOf(HL.srvMapa(b)) || (b.numero - a.numero)).slice(0, 6);
+      m.bindPopup(`<div style="min-width:200px"><b>${esc(p.name)}</b><br><small>${esc(p.dir || '')}</small>${act.map(s => `<div style="margin-top:6px;border-left:4px solid ${HL.SRV_MAPA[HL.srvMapa(s)][1]};padding-left:6px"><a href="#" data-pop="${esc(s.id)}"><b>${esc(HL.srvLabel(s.numero))}</b></a> · ${esc(HL.SRV_MAPA[HL.srvMapa(s)][0])}<br><small>${esc(s.titulo || '')}${s.fecha ? ' · ' + esc(fmtD(s.fecha)) : ''}${s.asignadoName ? ' · ' + esc(s.asignadoName) : ''}</small>${s.pendAbierto ? `<br><small style="color:#e5484d"><b>Pendiente:</b> ${esc(s.pendiente || '')}</small>` : ''}</div>`).join('') || '<div style="margin-top:6px"><small>Sin servicios</small></div>'}</div>`);
+      ll.push([p.lat, p.lng]);
+    });
+    map.on('popupopen', e => { const el = e.popup.getElement(); el && el.querySelectorAll('[data-pop]').forEach(a => a.onclick = ev => { ev.preventDefault(); SV.id = a.dataset.pop; renderSrv(); }); });
+    if (ll.length) map.fitBounds(ll, { padding: [30, 30], maxZoom: 15 });
+    setTimeout(() => map.invalidateSize(), 150);
+  }
+  // Ubicar un servicio (y su cliente) en el mapa: buscar la dirección o tocar el lugar
+  async function ubicarDialog(s) {
+    if (!s) return;
+    const cl = clientes(), c = s.clienteId ? cl.find(x => x.id === s.clienteId) : cl.find(x => x.razon === s.cliente);
+    let pos = s.lat && s.lng ? { lat: s.lat, lng: s.lng } : c && c.lat ? { lat: c.lat, lng: c.lng } : null;
+    A().modal(`<div class="hx hx-dlg"><h3>Ubicación de ${esc(s.cliente || HL.srvLabel(s.numero))}</h3>
+      <div class="hx-row"><label style="flex:1 1 260px">Dirección<input data-d value="${esc(s.direccion || (c ? [c.direccion, c.localidad].filter(Boolean).join(', ') : ''))}"></label><button class="hx-b" data-bus style="align-self:end">Buscar</button></div>
+      <p class="hx-help">Si el punto no queda bien, tocá en el mapa el lugar exacto.</p><div data-m style="height:300px;border-radius:8px;overflow:hidden"></div><div class="hx-err" data-er></div></div>`,
+      `<button class="${A().btn.pri}" data-ok>Guardar ubicación</button><button class="${A().btn.sec}" data-x>Cancelar</button>`, async (d, close) => {
+        d.querySelector('[data-x]').onclick = close;
+        let L; try { L = await leaflet(); } catch (e) { d.querySelector('[data-er]').textContent = e.message; return; }
+        const map = L.map(d.querySelector('[data-m]')).setView(pos ? [pos.lat, pos.lng] : [-34.57, -58.54], pos ? 16 : 11);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+        let mk = pos ? L.marker([pos.lat, pos.lng]).addTo(map) : null;
+        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng]).addTo(map); if (z) map.setView([lat, lng], z); };
+        map.on('click', e => put(e.latlng.lat, e.latlng.lng));
+        setTimeout(() => map.invalidateSize(), 200);
+        d.querySelector('[data-bus]').onclick = async () => { const g = await geocode(d.querySelector('[data-d]').value); if (g) put(g.lat, g.lng, 16); else d.querySelector('[data-er]').textContent = 'No encontré esa dirección: tocá el lugar en el mapa'; };
+        d.querySelector('[data-ok]').onclick = async () => {
+          if (!pos) { d.querySelector('[data-er]').textContent = 'Buscá la dirección o tocá el mapa'; return; }
+          const dir = d.querySelector('[data-d]').value.trim();
+          try {
+            await A().store().patchDoc('servicios', s.id, { lat: pos.lat, lng: pos.lng, direccion: dir });
+            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng }).catch(() => {});
+            close(); A().toast('Ubicación guardada');
+          } catch (x) { d.querySelector('[data-er]').textContent = A().errMsg(x); }
         };
       });
   }
@@ -372,7 +573,7 @@
     }
     const prods = products();
     A().modal(`<div class="hx hx-dlg ha"><h3>${esc(HL.srvLabel(s.numero))} · ${esc(s.cliente || '')}</h3>
-      <p class="hx-help">${manual ? 'Indicá cuánto se usó de cada insumo. Lo que no se usó vuelve al stock.' : `La fecha del servicio ya pasó (${esc(fmtD(s.fecha))}${s.hora ? ' ' + esc(s.hora) : ''}). Indicá qué repuestos se usaron y cuáles vuelven al stock.`}</p>
+      <p class="hx-help">${manual ? 'Indicá cuánto se usó de cada repuesto. Lo que no se usó vuelve al stock.' : `La fecha del servicio ya pasó (${esc(fmtD(s.fecha))}${s.hora ? ' ' + esc(s.hora) : ''}). Indicá qué repuestos se usaron y cuáles vuelven al stock.`}</p>
       <div class="ha-co">${pend.map(([i, k]) => { const p = prods.find(x => x.id === i.productoId); return `<div class="ln"><span><b>${esc(p ? prodName(p) : i.nombre)}</b><small class="hx-m" style="display:block">llevó ${esc(HL.fmtQty(i.cantidad))} ${esc((p && p.unidad) || '')}</small></span>
         <label class="hx-m" style="font-size:12px;display:grid;gap:2px">Se usó<input inputmode="decimal" data-u="${k}" value="${esc(HL.fmtQty(i.cantidad))}"></label></div>`; }).join('')}</div>
       <div class="hx-row"><button class="hx-b" data-all="1">Se usó todo</button><button class="hx-b" data-all="0">No se usó nada (vuelve todo)</button></div><div class="hx-err" data-er></div></div>`,
@@ -581,7 +782,7 @@
   // Al iniciar sesión: crea mi ficha de usuario (para asignar responsables y para las confirmaciones de lectura)
   function ensureMe() { const u = me(); if (!u.uid) return; const mine = D.users.find(x => x.id === u.uid); if (!mine || mine.name !== u.name) A().store().setMine({}).catch(() => {}); }
 
-  root.HA = { set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
+  root.HA = { geocode, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
     novSeen, isNew, novRefresh, novCounts, prefsMount, ensureMe, checkPending, team, refresh: refreshViews,
     reset() { D.servicios = []; D.pedidos = []; D.eventos = []; D.users = []; NC.seen = null; SV.id = null; CO.skip = new Set(); } };
 })(this);

@@ -1014,8 +1014,11 @@
           const dup = clientes().find(x => norm(x.razon) === norm(o.razon) && (!c || x.id !== c.id));
           if (dup) { err.textContent = `Ya existe “${dup.razon}” en la base`; return; }
           try {
-            if (c) { await A.store().updateCliente(c.id, o); A.toast('Cliente guardado'); close(); after && after(c.id); }
-            else { const r = await A.store().createCliente(o); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
+            const dirTxt = [o.direccion, o.localidad].filter(Boolean).join(', '), dirCambio = !c || dirTxt !== [c.direccion, c.localidad].filter(Boolean).join(', ');
+            if (c && dirCambio) { o.lat = null; o.lng = null; }
+            const geo = id => { if (dirTxt && dirCambio && root.HA && root.HA.geocode) root.HA.geocode(dirTxt).then(g => { if (g) A.store().updateCliente(id, { lat: g.lat, lng: g.lng }).catch(() => {}); }); };
+            if (c) { await A.store().updateCliente(c.id, o); geo(c.id); A.toast('Cliente guardado'); close(); after && after(c.id); }
+            else { const r = await A.store().createCliente(o); geo(r.id); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
           } catch (x) { err.textContent = A.errMsg(x); }
         };
       });

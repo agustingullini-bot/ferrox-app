@@ -73,7 +73,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button class="nv" data-tab="clientes" title="Clientes (Alt+L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5 6-5s5.4 1.6 6 5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14c1.7.6 2.7 2.2 3 5"/></svg><span class="lbl">Clientes</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+L</kbd></button>
   <button class="nv" data-tab="calendario" title="Calendario (Alt+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Calendario</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+K</kbd></button>
   <button class="nv" data-tab="produccion" title="Producción (Alt+3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span class="lbl">Producción</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+3</kbd></button>
-  <button class="nv" data-tab="servicios" title="Servicios técnicos (Alt+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="lbl">Servicios</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+S</kbd></button>
+  <button class="nv" data-tab="servicios" title="Servicio técnico (Alt+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="lbl">Servicio técnico</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+S</kbd></button>
   <button class="nv" data-tab="stock" title="Stock (Alt+4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="lbl">Stock</span><kbd>Alt+4</kbd></button>
   <button class="nv" data-tab="precios" title="Lista de precios (Alt+5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span class="lbl">Lista de precios</span><kbd>Alt+5</kbd></button>
   <button class="nv" data-tab="compras" title="Compras (Alt+6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4h2l2.5 11h11L21 7H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="lbl">Compras</span><span class="hx-dot nvdot" hidden></span><kbd>Alt+6</kbd></button>
@@ -381,7 +381,7 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
   <div id="admBox"></div>
 </section>
 <section id="vServ" class="page hide">
-  <div class="hdr"><div><h1>Servicios técnicos</h1><p class="sub">Servicios aceptados: fecha, quién va, insumos reservados del stock.</p></div></div>
+  <div class="hdr"><div><h1>Servicio técnico</h1><p class="sub">Servicios en curso, pendientes y finalizados; técnico asignado, repuestos, pendientes y mapa de clientes.</p></div></div>
   <div id="svBox"></div>
 </section>
 <section id="vClientes" class="page hide">
@@ -496,15 +496,15 @@ async function boot() {
     $('#meName').textContent = me.name; $('#meAv').textContent = (me.name || '?').charAt(0).toUpperCase();
     S.unsubs.push(S.store.watchConfig(c => { S.config = c; if (!$('#vSet').classList.contains('hide') && !S.setDirty) renderSettings(); if (S.ed) renderTotals(); }));
     ['cotizaciones', 'remitos'].filter(col => has(col === 'cotizaciones' ? 'cot_ver' : 'rem_ver')).forEach(col => S.unsubs.push(S.store.watchList(col, docs => onList(col, docs), e => toast(errMsg(e)))));
-    if (['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar'].some(has)) S.unsubs.push(S.store.watchProducts(l => onProducts(HP.prodView(l)), e => toast(errMsg(e))));
+    if (['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar', 'srv_ver'].some(has)) S.unsubs.push(S.store.watchProducts(l => onProducts(HP.prodView(l)), e => toast(errMsg(e))));
     if (['stock_ver', 'compras_ver', 'ventas_ver'].some(has)) S.unsubs.push(S.store.watchMovs(onMovs, e => toast(errMsg(e))));
     if (['prod_ver', 'cot_ver', 'cal_ver', 'rem_ver'].some(has)) S.unsubs.push(S.store.watchJobs(onJobs, e => toast(errMsg(e))));
     if (has('chapas')) S.unsubs.push(S.store.watchChapas(cs => { S.chapas = cs; HT.chapasSet(cs); }, e => toast(errMsg(e))));
     if (has('media')) S.unsubs.push(S.store.watchMedia(ms => { S.media = ms; HT.mediaSet(ms); }, e => toast(errMsg(e))));
     HT.chatReset(); if (has('chat')) S.unsubs.push(S.store.watchChat(HT.chatSet, e => toast(errMsg(e))));
-    if (['cli_ver', 'cot_crear', 'rem_crear'].some(has)) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
+    if (['cli_ver', 'cot_crear', 'rem_crear', 'mapa', 'srv_asignar'].some(has)) S.unsubs.push(S.store.watchClientes(cs => { S.clientes = cs; HT.clientesSet(cs); }, e => toast(errMsg(e))));
     HA.reset(); let usersOnce = false;
-    if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); if (S.ed && !$('#vEdit').classList.contains('hide')) renderEditorBar(); }, e => toast(errMsg(e))));
+    if (['cal_ver', 'srv_ver', 'compras_ver', 'mapa'].some(has)) S.unsubs.push(S.store.watchCol('servicios', l => { S.servicios = l; HA.set('servicios', l); if (S.ed && !$('#vEdit').classList.contains('hide')) renderEditorBar(); }, e => toast(errMsg(e))));
     if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('pedidos', l => HA.set('pedidos', l), e => toast(errMsg(e))));
     if (['cal_ver', 'srv_ver', 'compras_ver'].some(has)) S.unsubs.push(S.store.watchCol('eventos', l => HA.set('eventos', l), e => toast(errMsg(e))));
     S.unsubs.push(S.store.watchUsers(l => { HA.set('users', l); if (!usersOnce) { usersOnce = true; HA.ensureMe(); } }, e => toast(errMsg(e))));
@@ -530,7 +530,7 @@ function onList(col, docs) {
   if (col === 'cotizaciones') { clearTimeout(S.nzT); S.nzT = setTimeout(() => { if (!(S.ed && S.ed.dirty) && document.visibilityState === 'visible' && !$('#modal').innerHTML) HP.checkNudges(S.lists.cotizaciones, id => guardLeave(() => { S.tab = 'cotizaciones'; document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'cotizaciones')); openEditor('cotizaciones', id); })); }, 2500); }
   if (flash.size) { const d = docs.find(x => flash.has(x.id)); toast(`${d.updatedByName || d.createdByName} actualizó ${col === 'cotizaciones' ? HL.cotLabel(d.numero) : 'el remito ' + HL.remLabel(d.numero)}`); }
 }
-const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicios', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
+const TAB_NAMES = { cotizaciones: 'Cotizaciones', remitos: 'Remitos', clientes: 'Clientes', produccion: 'Producción', calendario: 'Calendario', servicios: 'Servicio técnico', stock: 'Stock', precios: 'Lista de precios', compras: 'Compras', ventas: 'Ventas', chapas: 'Stock de chapa', chat: 'Chat', media: 'Media', ajustes: 'Ajustes', admin: 'Admin', registro: 'Registro' };
 function openTab(tab) {
   if (S.me && !HP.can(tab)) tab = HP.firstTab();
   S.tab = tab; S.ed = null; S.pe = null; stopDocWatch();

@@ -6,12 +6,13 @@ service cloud.firestore {
 
     // ---- Quién es quién ----
     function mail() { return request.auth.token.email; }
+    // Los 3 socios originales, o un socio al que el admin le cambió el usuario (queda en roles con rol "socio")
     function socio() {
-      return request.auth != null && mail() in [
+      return request.auth != null && (mail() in [
         'agustin@ferrox.app',
         'maximiliano@ferrox.app',
         'simon@ferrox.app'
-      ];
+      ] || (activo() && rolDoc().rol == 'socio'));
     }
     function rolDoc() { return get(/databases/$(database)/documents/roles/$(mail())).data; }
     function activo() {
@@ -51,9 +52,9 @@ service cloud.firestore {
       return p.nombre is string && p.nombre.size() > 0 && p.nombre.size() < 200
           && p.stock is number && p.costo is number && p.precio is number && p.version is int;
     }
-    function prodEscribe() { return algun(['prod_alta', 'precios_editar', 'compras_cargar', 'ventas_cargar', 'rem_crear']); }
+    function prodEscribe() { return algun(['prod_alta', 'precios_editar', 'compras_cargar', 'ventas_cargar', 'rem_crear', 'srv_ver']); }
     match /productos/{id} {
-      allow read: if algun(['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar']);
+      allow read: if algun(['stock_ver', 'precios_ver', 'costos_ver', 'cot_crear', 'rem_crear', 'compras_cargar', 'compras_ver', 'ventas_cargar', 'srv_ver']);
       allow create: if puede('prod_alta') && prodValido() && sello()
         && request.resource.data.version == 1 && request.resource.data.createdBy == request.auth.uid;
       allow update: if prodEscribe() && prodValido() && sello()
@@ -67,7 +68,7 @@ service cloud.firestore {
       allow create: if request.resource.data.by == request.auth.uid
         && request.resource.data.cantidad is number && request.resource.data.productoId is string
         && ((request.resource.data.tipo == 'compra' && algun(['compras_cargar', 'prod_alta']))
-          || (request.resource.data.tipo == 'venta' && algun(['ventas_cargar', 'rem_crear']))
+          || (request.resource.data.tipo == 'venta' && algun(['ventas_cargar', 'rem_crear', 'srv_ver']))
           || (request.resource.data.tipo == 'ajuste' && puede('prod_alta')));
       allow update: if algun(['compras_cargar', 'ventas_cargar', 'prod_alta']) && resource.data.anulado == false && request.resource.data.anulado == true
         && request.resource.data.anuladoBy == request.auth.uid
@@ -145,11 +146,11 @@ service cloud.firestore {
 
     // ---- Clientes: no se borran ----
     match /clientes/{id} {
-      allow read: if algun(['cli_ver', 'cot_crear', 'rem_crear']);
+      allow read: if algun(['cli_ver', 'cot_crear', 'rem_crear', 'mapa', 'srv_asignar']);
       allow create: if algun(['cli_ver', 'cot_crear', 'rem_crear']) && sello() && request.resource.data.razon is string
         && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
         && request.resource.data.createdBy == request.auth.uid;
-      allow update: if algun(['cli_ver', 'cot_crear', 'rem_crear']) && sello() && request.resource.data.razon is string
+      allow update: if algun(['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar']) && sello() && request.resource.data.razon is string
         && request.resource.data.razon.size() > 0 && request.resource.data.razon.size() < 300
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if false;
@@ -157,9 +158,9 @@ service cloud.firestore {
 
     // ---- Agenda: servicios técnicos, pedidos a proveedores y eventos del calendario (no se borran: se marcan) ----
     match /servicios/{id} {
-      allow read: if algun(['srv_ver', 'cal_ver', 'cot_ver']);
-      allow create: if algun(['srv_ver', 'cot_crear']) && sello() && request.resource.data.createdBy == request.auth.uid && request.resource.data.numero is int;
-      allow update: if algun(['srv_ver', 'cal_ver', 'prod_crear']) && sello() && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.numero == resource.data.numero;
+      allow read: if algun(['srv_ver', 'cal_ver', 'cot_ver', 'mapa']);
+      allow create: if algun(['srv_asignar', 'cot_crear']) && sello() && request.resource.data.createdBy == request.auth.uid && request.resource.data.numero is int;
+      allow update: if algun(['srv_ver', 'srv_asignar', 'srv_llamar', 'cal_ver', 'prod_crear']) && sello() && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.numero == resource.data.numero;
       allow delete: if false;
     }
     match /pedidos/{id} {
@@ -199,7 +200,7 @@ service cloud.firestore {
     // Numeración y ajustes: los ajustes los cambian socios/admin; la numeración avanza al crear documentos
     match /config/general {
       allow read: if planta();
-      allow write: if algun(['ajustes', 'cot_crear', 'rem_crear', 'prod_alta', 'chapas', 'srv_ver'])
+      allow write: if algun(['ajustes', 'cot_crear', 'rem_crear', 'prod_alta', 'chapas', 'srv_asignar'])
         && request.resource.data.nextCot is int && request.resource.data.nextCot > 0
         && request.resource.data.nextRem is int && request.resource.data.nextRem > 0;
     }
