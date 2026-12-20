@@ -451,8 +451,59 @@
   }
 
   /* ---- Mapa de clientes (OpenStreetMap + Leaflet) ---- */
-  let leafletP = null;
+  // ---- Mapas: Google Maps si hay clave (config.mapsKey); si no, OpenStreetMap (Leaflet) ----
+  // La app habla siempre con la misma interfaz (map, circleMarker, popups); acá se traduce a Google.
+  let leafletP = null, gP = null;
+  const GKEY = () => ((root.HORNERO_CONFIG || {}).mapsKey || '');
+  function gmapsLoad() {
+    if (root.google && root.google.maps && root.google.maps.Map) return Promise.resolve(root.google.maps);
+    if (gP) return gP;
+    gP = new Promise((ok, ko) => {
+      const cb = '__ferroxGmaps' + Date.now(); root[cb] = () => { ok(root.google.maps); delete root[cb]; };
+      root.gm_authFailure = () => { gP = null; ko(new Error('La clave de Google Maps no funciona desde acá')); };
+      const s = document.createElement('script'); s.async = true;
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GKEY())}&v=weekly&language=es&region=AR&libraries=places&loading=async&callback=${cb}`;
+      s.onerror = () => { gP = null; ko(new Error('Sin conexión para cargar el mapa')); }; document.head.appendChild(s);
+    });
+    return gP;
+  }
+  function gShim(g) {
+    const LL = a => Array.isArray(a) ? { lat: +a[0], lng: +a[1] } : { lat: +a.lat, lng: +a.lng };
+    let openIW = null;
+    const L = {
+      map(el) {
+        const m = new g.Map(el, { center: { lat: -34.57, lng: -58.54 }, zoom: 11, mapTypeControl: true, streetViewControl: false, fullscreenControl: true, clickableIcons: false, gestureHandling: 'greedy' });
+        const api = { _g: m,
+          setView(ll, z) { m.setCenter(LL(ll)); if (z) m.setZoom(z); return api; },
+          fitBounds(list, o) { if (!list.length) return api; if (list.length === 1) { m.setCenter(LL(list[0])); m.setZoom(Math.min((o && o.maxZoom) || 15, 15)); return api; }
+            const b = new g.LatLngBounds(); list.forEach(x => b.extend(LL(x))); m.fitBounds(b, (o && o.padding && o.padding[0]) || 30);
+            const mz = o && o.maxZoom; if (mz) g.event.addListenerOnce(m, 'idle', () => { if (m.getZoom() > mz) m.setZoom(mz); }); return api; },
+          on(ev, fn) { if (ev === 'click') m.addListener('click', e => fn({ latlng: { lat: e.latLng.lat(), lng: e.latLng.lng() } })); if (ev === 'popupopen') api._pop = fn; return api; },
+          invalidateSize() { return api; }, remove() { if (openIW) openIW.close(); }, closePopup() { if (openIW) { openIW.close(); openIW = null; } }
+        };
+        return api;
+      },
+      tileLayer() { return { addTo() { return this; } }; },
+      circleMarker(ll, st) {
+        st = st || {}; let mk = null, html = null; const evs = {};
+        const icon = () => ({ path: g.SymbolPath.CIRCLE, scale: st.radius || 8, fillColor: st.fillColor || '#3b82f6', fillOpacity: st.fillOpacity == null ? 1 : st.fillOpacity, strokeColor: st.color || '#1f2937', strokeWeight: st.weight == null ? 1.5 : st.weight });
+        const o = {
+          addTo(map) { mk = new g.Marker({ position: LL(ll), map: map._g, icon: icon(), zIndex: Math.round((st.radius || 8) * 10) });
+            mk.addListener('click', () => { if (!html) return; if (openIW) openIW.close(); const div = document.createElement('div'); div.innerHTML = html; div.style.color = '#111';
+              const iw = new g.InfoWindow({ content: div }); openIW = iw; iw.open({ map: map._g, anchor: mk });
+              g.event.addListenerOnce(iw, 'domready', () => { const e = { popup: { getElement: () => div } }; (evs.popupopen || []).forEach(f => f(e)); if (map._pop) map._pop(e); }); });
+            return o; },
+          setLatLng(p) { if (mk) mk.setPosition(LL(p)); return o; },
+          bindPopup(h) { html = h; return o; },
+          on(ev, fn) { (evs[ev] = evs[ev] || []).push(fn); return o; }
+        };
+        return o;
+      }
+    };
+    return L;
+  }
   function leaflet() {
+    if (GKEY()) return gmapsLoad().then(gShim);
     if (root.L && root.L.map) return Promise.resolve(root.L);
     if (leafletP) return leafletP;
     leafletP = new Promise((ok, ko) => {
@@ -461,8 +512,8 @@
     });
     return leafletP;
   }
-  // Dirección -> coordenadas (OpenStreetMap). Devuelve null si no la encuentra.
   const GEO = {};
+  const GV = () => GKEY() ? 5 : 4; // versión de la ubicación: al cambiar de buscador se re-ubican los clientes no confirmados a mano
   // Dirección completa de un cliente: calle, localidad, provincia
   const cliDir = c => c ? [c.direccion, c.localidad, c.provincia].map(x => String(x || '').trim()).filter(Boolean).join(', ') : '';
   const PROVINCIAS = ['Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
@@ -473,10 +524,22 @@
     const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=ar&addressdetails=1&' + params, { headers: { 'Accept-Language': 'es' } });
     return r.json();
   }
+  // Google: geocodificador oficial (dirección -> varios resultados con sus partes)
+  async function gGeo(address, prov) {
+    const g = await gmapsLoad(), gc = new g.Geocoder();
+    const req = { address: /argentina/i.test(address) ? address : address + ', Argentina', region: 'AR', componentRestrictions: { country: 'AR' } };
+    if (!prov) req.bounds = new g.LatLngBounds({ lat: -35.2, lng: -59.3 }, { lat: -34.1, lng: -57.8 });
+    try { const r = await gc.geocode(req); return r.results || []; } catch (e) { return []; }
+  }
+  const gParse = x => { const c = t => (x.address_components.find(a => a.types.includes(t)) || {}).long_name || '';
+    return { lat: +x.geometry.location.lat().toFixed(6), lng: +x.geometry.location.lng().toFixed(6), nombre: x.formatted_address, calle: [c('route'), c('street_number')].filter(Boolean).join(' '),
+      localidad: c('locality') || c('administrative_area_level_2') || c('sublocality'), provincia: c('administrative_area_level_1').replace(/^Provincia de /, ''), cp: c('postal_code'),
+      exacto: ['ROOFTOP', 'RANGE_INTERPOLATED'].includes(x.geometry.location_type) && !x.partial_match }; };
   // Texto libre (búsqueda rápida). Sin provincia lejana, da prioridad al AMBA pero acepta todo el país.
   async function geocode(q, opt) {
     q = String(q || '').trim(); if (!q) return null; const key = q + (opt && opt.amba === false ? '|n' : '');
     if (GEO[key] !== undefined) return GEO[key];
+    if (GKEY()) { try { const L = await gGeo(q, opt && opt.amba === false ? 'x' : ''); GEO[key] = L[0] ? (({ lat, lng }) => ({ lat, lng }))(gParse(L[0])) : null; return GEO[key]; } catch (e) {} }
     try { const j = await nomi('limit=1' + (opt && opt.amba === false ? '' : VB) + '&q=' + encodeURIComponent(/argentina/i.test(q) ? q : q + ', Argentina')); GEO[key] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null; }
     catch (e) { return null; }
     return GEO[key];
@@ -484,6 +547,9 @@
   // Búsqueda por campos (calle, localidad, provincia, CP): devuelve hasta n candidatos con la dirección normalizada
   async function buscarDir(c, n) {
     const prov = String(c.provincia || '').trim(), out = [], seen = new Set();
+    if (GKEY() && (c.direccion || c.localidad)) {
+      try { const L = await gGeo([cliDir(c), c.cp].filter(Boolean).join(', '), prov); L.slice(0, n || 5).forEach(x => { const p = gParse(x), k = p.lat.toFixed(4) + ',' + p.lng.toFixed(4); if (!seen.has(k)) { seen.add(k); out.push(p); } }); if (out.length) return out; } catch (e) {}
+    }
     const add = j => (j || []).forEach(x => { const k = (+x.lat).toFixed(4) + ',' + (+x.lon).toFixed(4); if (seen.has(k)) return; seen.add(k); const a = x.address || {};
       out.push({ lat: +(+x.lat).toFixed(6), lng: +(+x.lon).toFixed(6), nombre: x.display_name, calle: [a.road, a.house_number].filter(Boolean).join(' '), localidad: a.city || a.town || a.village || a.suburb || a.city_district || a.municipality || '', provincia: (a.state || '').replace(/^Provincia de /, ''), cp: a.postcode || '', exacto: !!a.house_number || x.type === 'house' }); });
     try {
@@ -493,6 +559,22 @@
       if (out.length < (n || 5) && (c.direccion || c.localidad)) { const lejos = prov && !/buenos aires/i.test(prov); add(await nomi(`limit=${n || 5}${lejos ? '' : VB}&q=` + encodeURIComponent(cliDir(c) + ', Argentina'))); }
     } catch (e) {}
     return out;
+  }
+  // Sugerencias de Google mientras se escribe la dirección (Places API New)
+  async function sugerir(text, tok) {
+    if (!GKEY() || String(text || '').trim().length < 4) return [];
+    try {
+      const g = await gmapsLoad(), P = await g.importLibrary('places');
+      const r = await P.AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: text, includedRegionCodes: ['ar'], language: 'es', region: 'ar', locationBias: { center: { lat: -34.6, lng: -58.5 }, radius: 50000 }, sessionToken: tok || undefined });
+      return (r.suggestions || []).map(x => x.placePrediction).filter(Boolean).slice(0, 5).map(pr => ({ texto: pr.text.toString(), pred: pr }));
+    } catch (e) { return []; }
+  }
+  async function sesionLugar() { if (!GKEY()) return null; try { const g = await gmapsLoad(), P = await g.importLibrary('places'); return new P.AutocompleteSessionToken(); } catch (e) { return null; } }
+  async function lugar(pred) {
+    const pl = pred.toPlace(); await pl.fetchFields({ fields: ['location', 'addressComponents', 'formattedAddress'] });
+    const c = t => ((pl.addressComponents || []).find(a => a.types.includes(t)) || {}).longText || '';
+    return { lat: +pl.location.lat().toFixed(6), lng: +pl.location.lng().toFixed(6), nombre: pl.formattedAddress, calle: [c('route'), c('street_number')].filter(Boolean).join(' '),
+      localidad: c('locality') || c('administrative_area_level_2') || c('sublocality'), provincia: c('administrative_area_level_1').replace(/^Provincia de /, ''), cp: c('postal_code'), exacto: !!c('street_number') };
   }
   // Ubica un cliente: búsqueda por campos; si no, localidad + provincia (aproximado)
   async function geoCliente(c) {
@@ -561,7 +643,7 @@
           const dir = d.querySelector('[data-d]').value.trim();
           try {
             await A().store().patchDoc('servicios', s.id, { lat: pos.lat, lng: pos.lng, direccion: dir });
-            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoV: 4, geoManual: true, geoAprox: false, geoFail: false }).catch(() => {});
+            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoV: GV(), geoManual: true, geoAprox: false, geoFail: false }).catch(() => {});
             close(); A().toast('Ubicación guardada');
           } catch (x) { d.querySelector('[data-er]').textContent = A().errMsg(x); }
         };
@@ -816,7 +898,7 @@
   // Al iniciar sesión: crea mi ficha de usuario (para asignar responsables y para las confirmaciones de lectura)
   function ensureMe() { const u = me(); if (!u.uid) return; const mine = D.users.find(x => x.id === u.uid); if (!mine || mine.name !== u.name) A().store().setMine({}).catch(() => {}); }
 
-  root.HA = { geocode, geoCliente, buscarDir, cliDir, PROVINCIAS, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
+  root.HA = { GV, sugerir, sesionLugar, lugar, google: () => !!GKEY(), geocode, geoCliente, buscarDir, cliDir, PROVINCIAS, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
     novSeen, isNew, novRefresh, novCounts, prefsMount, ensureMe, checkPending, team, refresh: refreshViews,
     reset() { D.servicios = []; D.pedidos = []; D.eventos = []; D.users = []; NC.seen = null; SV.id = null; CO.skip = new Set(); } };
 })(this);

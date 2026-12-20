@@ -25,5 +25,8 @@ window.HORNERO_CONFIG = {
   // y en la app se entra solo con "usuario" + contraseña.
   userDomain: "ferrox.app",
   // Servicio que manda los avisos push del chat a los celulares (Google Cloud Run)
-  pushUrl: "https://ferrox-push-232884303158.us-central1.run.app/"
+  pushUrl: "https://ferrox-push-232884303158.us-central1.run.app/",
+  // Google Maps (mapa de clientes y buscador de direcciones). La clave solo funciona desde la web de Ferrox
+  // y tiene un tope diario de uso, así que no puede generar costos.
+  mapsKey: "AIzaSyC7GgDOTjDkj4EtX7kRTDGF_vkFsVX-Rys"
 };
