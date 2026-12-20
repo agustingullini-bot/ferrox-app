@@ -463,29 +463,43 @@
   }
   // Dirección -> coordenadas (OpenStreetMap). Devuelve null si no la encuentra.
   const GEO = {};
-  // Dirección completa de un cliente: calle, localidad y provincia
+  // Dirección completa de un cliente: calle, localidad, provincia
   const cliDir = c => c ? [c.direccion, c.localidad, c.provincia].map(x => String(x || '').trim()).filter(Boolean).join(', ') : '';
-  // Busca en OpenStreetMap (solo Argentina). Sin provincia, da prioridad al AMBA pero acepta cualquier lugar del país.
+  const PROVINCIAS = ['Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
+  const VB = '&viewbox=-59.3,-34.1,-57.8,-35.2&bounded=0';
+  let lastQ = 0;
+  async function nomi(params) { // 1 consulta por segundo como pide OpenStreetMap
+    const w = lastQ + 1100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); lastQ = Date.now();
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=ar&addressdetails=1&' + params, { headers: { 'Accept-Language': 'es' } });
+    return r.json();
+  }
+  // Texto libre (búsqueda rápida). Sin provincia lejana, da prioridad al AMBA pero acepta todo el país.
   async function geocode(q, opt) {
     q = String(q || '').trim(); if (!q) return null; const key = q + (opt && opt.amba === false ? '|n' : '');
     if (GEO[key] !== undefined) return GEO[key];
-    try {
-      const qq = /argentina/i.test(q) ? q : q + ', Argentina';
-      const vb = opt && opt.amba === false ? '' : '&viewbox=-59.3,-34.1,-57.8,-35.2&bounded=0';
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar' + vb + '&q=' + encodeURIComponent(qq), { headers: { 'Accept-Language': 'es' } });
-      const j = await r.json(); GEO[key] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null;
-    } catch (e) { return null; }
+    try { const j = await nomi('limit=1' + (opt && opt.amba === false ? '' : VB) + '&q=' + encodeURIComponent(/argentina/i.test(q) ? q : q + ', Argentina')); GEO[key] = j && j[0] ? { lat: +(+j[0].lat).toFixed(6), lng: +(+j[0].lon).toFixed(6) } : null; }
+    catch (e) { return null; }
     return GEO[key];
   }
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  // Ubica un cliente: dirección exacta; si no aparece, localidad + provincia (aproximado). OpenStreetMap: 1 consulta por segundo.
+  // Búsqueda por campos (calle, localidad, provincia, CP): devuelve hasta n candidatos con la dirección normalizada
+  async function buscarDir(c, n) {
+    const prov = String(c.provincia || '').trim(), out = [], seen = new Set();
+    const add = j => (j || []).forEach(x => { const k = (+x.lat).toFixed(4) + ',' + (+x.lon).toFixed(4); if (seen.has(k)) return; seen.add(k); const a = x.address || {};
+      out.push({ lat: +(+x.lat).toFixed(6), lng: +(+x.lon).toFixed(6), nombre: x.display_name, calle: [a.road, a.house_number].filter(Boolean).join(' '), localidad: a.city || a.town || a.village || a.suburb || a.city_district || a.municipality || '', provincia: (a.state || '').replace(/^Provincia de /, ''), cp: a.postcode || '', exacto: !!a.house_number || x.type === 'house' }); });
+    try {
+      const st = new URLSearchParams({ limit: String(n || 5), country: 'Argentina' });
+      if (c.direccion) st.set('street', c.direccion); if (c.localidad) st.set('city', c.localidad); if (prov) st.set('state', prov); if (c.cp) st.set('postalcode', c.cp);
+      if (c.direccion || c.localidad) add(await nomi(st.toString()));
+      if (out.length < (n || 5) && (c.direccion || c.localidad)) { const lejos = prov && !/buenos aires/i.test(prov); add(await nomi(`limit=${n || 5}${lejos ? '' : VB}&q=` + encodeURIComponent(cliDir(c) + ', Argentina'))); }
+    } catch (e) {}
+    return out;
+  }
+  // Ubica un cliente: búsqueda por campos; si no, localidad + provincia (aproximado)
   async function geoCliente(c) {
-    const prov = String(c.provincia || '').trim(), loc = String(c.localidad || '').trim(), dir = String(c.direccion || '').trim();
-    const lejos = !!prov && !/buenos aires|caba|capital federal/i.test(prov), o = { amba: !lejos };
-    let g = (dir || loc) ? await geocode(cliDir(c), o) : null;
-    if (g) return Object.assign({ aprox: !dir }, g);
-    if (loc && dir) { await wait(1100); g = await geocode([loc, prov].filter(Boolean).join(', '), o); if (g) return Object.assign({ aprox: true }, g); }
-    if (prov && lejos && (dir || loc)) { await wait(1100); g = await geocode(prov, { amba: false }); if (g) return Object.assign({ aprox: true }, g); }
+    const L = await buscarDir(c, 1); if (L[0]) return Object.assign({ aprox: !c.direccion || !L[0].calle }, L[0]);
+    const prov = String(c.provincia || '').trim(), loc = String(c.localidad || '').trim();
+    if (loc) { const g = await geocode([loc, prov].filter(Boolean).join(', '), { amba: !(prov && !/buenos aires/i.test(prov)) }); if (g) return Object.assign({ aprox: true }, g); }
+    if (prov && !/buenos aires/i.test(prov)) { const g = await geocode(prov, { amba: false }); if (g) return Object.assign({ aprox: true }, g); }
     return null;
   }
   // Puntos: un punto por cliente (con su servicio más importante) y los servicios sin cliente
@@ -537,8 +551,8 @@
         let L; try { L = await leaflet(); } catch (e) { d.querySelector('[data-er]').textContent = e.message; return; }
         const map = L.map(d.querySelector('[data-m]')).setView(pos ? [pos.lat, pos.lng] : [-34.57, -58.54], pos ? 16 : 11);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-        let mk = pos ? L.marker([pos.lat, pos.lng]).addTo(map) : null;
-        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng]).addTo(map); if (z) map.setView([lat, lng], z); };
+        let mk = pos ? L.circleMarker([pos.lat, pos.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e5484d', fillOpacity: 1 }).addTo(map) : null;
+        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e5484d', fillOpacity: 1 }).addTo(map); if (z) map.setView([lat, lng], z); };
         map.on('click', e => put(e.latlng.lat, e.latlng.lng));
         setTimeout(() => map.invalidateSize(), 200);
         d.querySelector('[data-bus]').onclick = async () => { const g = await geocode(d.querySelector('[data-d]').value); if (g) put(g.lat, g.lng, 16); else d.querySelector('[data-er]').textContent = 'No encontré esa dirección: tocá el lugar en el mapa'; };
@@ -547,7 +561,7 @@
           const dir = d.querySelector('[data-d]').value.trim();
           try {
             await A().store().patchDoc('servicios', s.id, { lat: pos.lat, lng: pos.lng, direccion: dir });
-            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoV: 3, geoManual: true, geoAprox: false, geoFail: false }).catch(() => {});
+            if (c && (P('cli_ver') || P('srv_asignar'))) await A().store().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoV: 4, geoManual: true, geoAprox: false, geoFail: false }).catch(() => {});
             close(); A().toast('Ubicación guardada');
           } catch (x) { d.querySelector('[data-er]').textContent = A().errMsg(x); }
         };
@@ -802,7 +816,7 @@
   // Al iniciar sesión: crea mi ficha de usuario (para asignar responsables y para las confirmaciones de lectura)
   function ensureMe() { const u = me(); if (!u.uid) return; const mine = D.users.find(x => x.id === u.uid); if (!mine || mine.name !== u.name) A().store().setMine({}).catch(() => {}); }
 
-  root.HA = { geocode, geoCliente, cliDir, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
+  root.HA = { geocode, geoCliente, buscarDir, cliDir, PROVINCIAS, leaflet, set, items, calMount, renderCal, srvMount, srvBack, openServicio, pedMount, quoteExtra, jobDatesMount, jobDatesDialog, agendar, reservas, resHtml, resClick, bindRes,
     novSeen, isNew, novRefresh, novCounts, prefsMount, ensureMe, checkPending, team, refresh: refreshViews,
     reset() { D.servicios = []; D.pedidos = []; D.eventos = []; D.users = []; NC.seen = null; SV.id = null; CO.skip = new Set(); } };
 })(this);

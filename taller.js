@@ -923,7 +923,8 @@
 .hx-sug .tag{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 6px;margin-left:6px;opacity:.7}
 @media (max-width:760px){.hx-dr{grid-template-columns:22px 80px minmax(0,1fr)}.hx-dr .t{grid-column:2/4;text-align:left}}
 `;
-  const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Dirección'], ['localidad', 'Localidad'], ['provincia', 'Provincia']];
+  const CLF = [['razon', 'Empresa / Razón social'], ['cuit', 'CUIT'], ['contacto', 'Contacto'], ['tel', 'Tel / WhatsApp'], ['email', 'E-mail'], ['direccion', 'Calle y número'], ['localidad', 'Localidad'], ['provincia', 'Provincia'], ['cp', 'Código postal']];
+  const DIRF = ['direccion', 'localidad', 'provincia', 'cp'];
   const norm = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const CL = { list: [], el: null, view: 'list', id: null, q: '', papelera: false };
   const clientes = () => CL.list.filter(c => !c.deleted).sort((a, b) => String(a.razon).localeCompare(String(b.razon), 'es'));
@@ -1014,12 +1015,49 @@
   function clienteDialog(c, preset, after) {
     const v = Object.assign({}, preset || {}, c || {});
     A.modal(`<div class="hx hx-dlg"><h3>${c ? 'Editar cliente' : 'Nuevo cliente'}</h3>
-      <div class="hx-row">${CLF.map(([k, l]) => `<label style="${k === 'razon' || k === 'direccion' ? 'flex-basis:100%' : ''}">${esc(l)}${k === 'razon' ? ' *' : ''}<input data-cf="${k}" value="${esc(v[k] || '')}" ${k === 'tel' ? 'type="tel"' : k === 'email' ? 'type="email"' : ''}></label>`).join('')}</div>
+      <div class="hx-row">${CLF.filter(([k]) => !DIRF.includes(k)).map(([k, l]) => `<label style="${k === 'razon' || k === 'direccion' ? 'flex-basis:100%' : ''}">${esc(l)}${k === 'razon' ? ' *' : ''}<input data-cf="${k}" value="${esc(v[k] || '')}" ${k === 'tel' ? 'type="tel"' : k === 'email' ? 'type="email"' : ''}></label>`).join('')}</div>
+      <div class="hx-h" style="margin:10px 0 4px">DIRECCIÓN (para el mapa y los viajes)</div>
+      <div class="hx-row"><label style="flex:2 1 260px">Calle y número<input data-cf="direccion" value="${esc(v.direccion || '')}" placeholder="Ej: Av. Ricardo Balbín 4520"></label>
+        <label style="flex:1 1 180px">Localidad<input data-cf="localidad" value="${esc(v.localidad || '')}" placeholder="Ej: San Martín, Mar del Plata"></label></div>
+      <div class="hx-row"><label style="flex:1 1 200px">Provincia<select data-cf="provincia"><option value="">— Elegí la provincia —</option>${(root.HA ? root.HA.PROVINCIAS : []).map(p => `<option ${norm(p) === norm(v.provincia) || (norm(v.provincia) === 'caba' && /autónoma/.test(p)) ? 'selected' : ''}>${esc(p)}</option>`).join('')}${v.provincia && !(root.HA ? root.HA.PROVINCIAS : []).some(p => norm(p) === norm(v.provincia)) ? `<option selected>${esc(v.provincia)}</option>` : ''}</select></label>
+        <label style="flex:0 1 130px">Código postal<input data-cf="cp" value="${esc(v.cp || '')}" placeholder="Ej: 1650" inputmode="numeric"></label>
+        <button type="button" class="hx-b" data-cbus style="align-self:end">Buscar en el mapa</button></div>
+      <div data-cgeo></div>
       <label class="hx-m" style="display:grid;gap:4px;font-size:13px">Notas<textarea class="hx-ta" data-cf="notas" placeholder="Condiciones de pago, horario de entrega, a quién preguntar…">${esc(v.notas || '')}</textarea></label>
       <div class="hx-err" data-ce></div></div>`,
       `<button class="${A.btn.pri}" data-ok>${c ? 'Guardar' : 'Crear cliente'}</button><button class="${A.btn.sec}" data-no>Cancelar</button>${c ? `<button class="${A.btn.sec}" data-cdel style="color:#e5484d">Eliminar cliente</button>` : ''}`, (d, close) => {
         const del = d.querySelector('[data-cdel]'); if (del) del.onclick = () => { close(); eliminarCliente(c); };
-        d.style.width = 'min(640px,100%)';
+        d.style.width = 'min(680px,100%)';
+        // Ubicación confirmada a mano en esta ventana (gana sobre la búsqueda automática)
+        let pin = c && c.lat && c.lng ? { lat: c.lat, lng: c.lng, ok: !!c.geoManual } : null, gmap = null, gmk = null;
+        const gbox = d.querySelector('[data-cgeo]'), val = k => d.querySelector(`[data-cf="${k}"]`).value.trim();
+        const showMap = async (lat, lng) => {
+          if (!root.HA) return; let L; try { L = await root.HA.leaflet(); } catch (e) { return; }
+          let mm = gbox.querySelector('[data-cmm]');
+          if (!mm) { gbox.insertAdjacentHTML('beforeend', '<div data-cmm style="height:240px;border-radius:8px;overflow:hidden;margin-top:8px"></div><p class="hx-help" data-cst style="margin:6px 0 0"></p>'); mm = gbox.querySelector('[data-cmm]'); }
+          if (!gmap) { gmap = L.map(mm).setView([lat, lng], 16); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(gmap);
+            gmap.on('click', e => { pin = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6), ok: true }; gmk.setLatLng([pin.lat, pin.lng]); st(); }); }
+          else gmap.setView([lat, lng], 16);
+          if (gmk) gmk.setLatLng([lat, lng]); else gmk = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e5484d', fillOpacity: 1 }).addTo(gmap);
+          setTimeout(() => gmap.invalidateSize(), 120); st();
+        };
+        const st = () => { const e = gbox.querySelector('[data-cst]'); if (e) e.innerHTML = pin && pin.ok ? '<b class="hx-g">✓ Ubicación confirmada.</b> Si no es exacta, tocá el lugar correcto en el mapa.' : 'Tocá el lugar exacto en el mapa para confirmarlo.'; };
+        d.querySelector('[data-cbus]').onclick = async () => {
+          if (!root.HA) return; const q = { direccion: val('direccion'), localidad: val('localidad'), provincia: val('provincia'), cp: val('cp') };
+          if (!q.direccion && !q.localidad) { gbox.innerHTML = '<p class="hx-r">Poné al menos la calle o la localidad.</p>'; return; }
+          gmap = null; gmk = null; gbox.innerHTML = '<p class="hx-help">Buscando…</p>';
+          const L = await root.HA.buscarDir(q, 5);
+          if (!L.length) { gbox.innerHTML = '<p class="hx-r">No la encontré. Revisá la calle, la localidad y la provincia, o marcá el lugar a mano en el mapa.</p>'; const b = await root.HA.geocode(q.provincia || 'Buenos Aires', { amba: !q.provincia }); showMap(b ? b.lat : -34.6, b ? b.lng : -58.45); pin = null; return; }
+          gbox.innerHTML = `<p class="hx-help" style="margin:6px 0">Elegí la correcta:</p><div style="display:grid;gap:4px">${L.map((x, i) => `<button type="button" class="hx-b" data-cpick="${i}" style="text-align:left;white-space:normal;min-height:0;padding:6px 10px">${x.exacto ? '📍 ' : ''}${esc(x.nombre)}</button>`).join('')}</div>`;
+          gbox.querySelectorAll('[data-cpick]').forEach(b => b.onclick = () => {
+            const x = L[+b.dataset.cpick]; pin = { lat: x.lat, lng: x.lng, ok: true };
+            if (x.localidad) d.querySelector('[data-cf=localidad]').value = x.localidad;
+            if (x.provincia) { const sel = d.querySelector('[data-cf=provincia]'), pr = (root.HA.PROVINCIAS.find(p => norm(p) === norm(x.provincia)) || (/autónoma|ciudad de buenos aires/i.test(x.provincia) ? 'Ciudad Autónoma de Buenos Aires' : '')); if (pr) sel.value = pr; }
+            if (x.cp && !val('cp')) d.querySelector('[data-cf=cp]').value = x.cp.replace(/^[A-Z]/, '').replace(/[A-Z]+$/, '');
+            gbox.querySelectorAll('[data-cpick]').forEach(z => z.style.outline = z === b ? '2px solid #22c55e' : ''); showMap(x.lat, x.lng);
+          });
+        };
+        if (pin) showMap(pin.lat, pin.lng);
         d.querySelector('[data-no]').onclick = close;
         if (!A.mobile) setTimeout(() => { const f = d.querySelector('[data-cf=razon]'); if (f && !d.contains(document.activeElement)) f.focus(); }, 30);
         d.querySelector('[data-ok]').onclick = async () => {
@@ -1029,10 +1067,12 @@
           const dup = clientes().find(x => norm(x.razon) === norm(o.razon) && (!c || x.id !== c.id));
           if (dup) { err.textContent = `Ya existe “${dup.razon}” en la base`; return; }
           try {
-            const dk = x => ['direccion', 'localidad', 'provincia'].map(k => String((x && x[k]) || '').trim().toLowerCase()).join('|');
+            const dk = x => DIRF.map(k => String((x && x[k]) || '').trim().toLowerCase()).join('|');
             const dirCambio = !c || dk(o) !== dk(c), tieneDir = !!(o.direccion || o.localidad || o.provincia);
             if (c && dirCambio) { o.lat = null; o.lng = null; o.geoFail = false; o.geoV = 0; o.geoAprox = false; o.geoManual = false; }
-            const geo = id => { if (tieneDir && dirCambio && root.HA && root.HA.geoCliente) root.HA.geoCliente(o).then(g => A.store().updateCliente(id, g ? { lat: g.lat, lng: g.lng, geoAprox: !!g.aprox, geoV: 3, geoFail: false } : { geoV: 3, geoFail: true }).then(() => { if (!g) A.toast('No encontré la dirección en el mapa: marcala a mano con “Ubicar en el mapa”'); }).catch(() => {})); };
+            const pinOk = pin && pin.ok && (dirCambio || !c || !c.geoManual || pin.lat !== c.lat || pin.lng !== c.lng);
+            if (pinOk) Object.assign(o, { lat: pin.lat, lng: pin.lng, geoV: 4, geoManual: true, geoAprox: false, geoFail: false });
+            const geo = id => { if (!pinOk && tieneDir && dirCambio && root.HA && root.HA.geoCliente) root.HA.geoCliente(o).then(g => A.store().updateCliente(id, g ? { lat: g.lat, lng: g.lng, geoAprox: !!g.aprox, geoV: 4, geoFail: false } : { geoV: 4, geoFail: true }).then(() => { if (!g) A.toast('No encontré la dirección en el mapa: marcala a mano con “Ubicar en el mapa”'); else if (g.aprox) A.toast('Quedó ubicado de forma aproximada: confirmalo con “Buscar en el mapa” al editar'); }).catch(() => {})); };
             if (c) { await A.store().updateCliente(c.id, o); geo(c.id); A.toast('Cliente guardado'); close(); after && after(c.id); }
             else { const r = await A.store().createCliente(o); geo(r.id); A.toast('Cliente creado'); close(); if (after) after(r.id); else if (CL.el && CL.el.isConnected && !CL.el.closest('.hide')) { CL.view = 'detail'; CL.id = r.id; setTimeout(renderClientes, 50); } }
           } catch (x) { err.textContent = A.errMsg(x); }

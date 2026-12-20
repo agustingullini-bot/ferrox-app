@@ -470,17 +470,16 @@
   // Si la dirección exacta no aparece, usa la localidad (queda marcado como aproximado). Los va agregando al mapa.
   async function autoGeo(list) {
     if (MP.geoBusy || !['cli_ver', 'cot_crear', 'rem_crear', 'srv_asignar'].some(has)) return;
-    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad || p.c.provincia) && !(HL.num(p.c.geoV) >= 3)).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)); if (!todo.length) return;
+    const todo = list.filter(p => p.c && (p.c.direccion || p.c.localidad || p.c.provincia) && !(HL.num(p.c.geoV) >= 4 || p.c.geoManual)).sort((a, b) => (b.items.length > 0) - (a.items.length > 0)); if (!todo.length) return;
     MP.geoBusy = true; let n = 0, k = 0;
     const prog = () => { const e = MP.el && MP.el.querySelector('[data-mprog]'); if (e) e.textContent = k < todo.length ? `Ubicando clientes en el mapa: ${k} de ${todo.length}…` : `Listo: se ubicaron ${n} de ${todo.length}.`; };
     for (const p of todo) {
       if (!MP.el || !MP.el.isConnected || MP.el.closest('.hide')) break;
       prog();
       const g0 = await root.HA.geoCliente(p.c), g = g0, aprox = !!(g0 && g0.aprox);
-      await new Promise(r => setTimeout(r, 1100));
       k++;
       try {
-        await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng, geoAprox: aprox, geoV: 3, geoFail: false } : { lat: null, lng: null, geoV: 3, geoFail: true });
+        await st().updateCliente(p.c.id, g ? { lat: g.lat, lng: g.lng, geoAprox: aprox, geoV: 4, geoFail: false } : { lat: null, lng: null, geoV: 4, geoFail: true });
         if (g) { n++; p.c.lat = g.lat; p.c.lng = g.lng; p.c.geoAprox = aprox; if (MP.addPt) MP.addPt(Object.assign({}, p, { lat: g.lat, lng: g.lng })); }
       } catch (e) {}
     }
@@ -499,14 +498,14 @@
         let L; try { L = await root.HA.leaflet(); } catch (e) { d.querySelector('[data-er]').textContent = e.message; return; }
         const map = L.map(d.querySelector('[data-m]')).setView(pos ? [pos.lat, pos.lng] : [-34.57, -58.54], pos ? 16 : 11);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-        let mk = pos ? L.marker([pos.lat, pos.lng]).addTo(map) : null;
-        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.marker([lat, lng]).addTo(map); if (z) map.setView([lat, lng], z); };
+        let mk = pos ? L.circleMarker([pos.lat, pos.lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e5484d', fillOpacity: 1 }).addTo(map) : null;
+        const put = (lat, lng, z) => { pos = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) }; if (mk) mk.setLatLng([lat, lng]); else mk = L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 3, fillColor: '#e5484d', fillOpacity: 1 }).addTo(map); if (z) map.setView([lat, lng], z); };
         map.on('click', e => put(e.latlng.lat, e.latlng.lng));
         setTimeout(() => map.invalidateSize(), 200);
         d.querySelector('[data-bus]').onclick = async () => { const g = await root.HA.geocode(d.querySelector('[data-d]').value); if (g) put(g.lat, g.lng, 16); else d.querySelector('[data-er]').textContent = 'No encontré esa dirección: tocá el lugar en el mapa'; };
         d.querySelector('[data-ok]').onclick = async () => {
           if (!pos) { d.querySelector('[data-er]').textContent = 'Buscá la dirección o tocá el mapa'; return; }
-          try { await st().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoAprox: false, geoV: 3, geoManual: true, geoFail: false }); close(); A().toast('Ubicación guardada'); if (after) setTimeout(after, 400); }
+          try { await st().updateCliente(c.id, { lat: pos.lat, lng: pos.lng, geoAprox: false, geoV: 4, geoManual: true, geoFail: false }); close(); A().toast('Ubicación guardada'); if (after) setTimeout(after, 400); }
           catch (x) { d.querySelector('[data-er]').textContent = A().errMsg ? A().errMsg(x) : x.message; }
         };
       });
