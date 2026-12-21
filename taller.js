@@ -670,7 +670,7 @@
     const loc = LS.get(readKey(), {}); if ((loc[h] || 0) >= t) return; loc[h] = t; LS.set(readKey(), loc);
     if (receiptsOn() && A.store().markRead) A.store().markRead(h, t).catch(() => {});
   }
-  const qMark = d => { const e = (d && d.estado) || 'Pendiente'; return e === 'Aceptada' ? '<span class="hx-qs hx-g" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="hx-qs hx-r" title="Rechazada">✕</span>' : `<span class="hx-qs hx-y" title="${esc(e)}">–</span>`; };
+  const qMark = d => { const e = (d && d.estado) || 'Pendiente'; return e === 'Aceptada' ? '<span class="hx-qs hx-g" title="Aceptada">✓</span>' : (e === 'Rechazada' || e === 'Cancelada') ? `<span class="hx-qs hx-r" title="${e}">✕</span>` : `<span class="hx-qs hx-y" title="${esc(e)}">–</span>`; };
   const cotRef = q => ({ tipo: 'cot', id: q.id, label: `${HL.cotLabel(q.numero)}${q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : ''}` });
   const jobRef = j => ({ tipo: 'job', id: j.id, label: jobLabel(j) });
   const hiloOfMsg = m => m.hilo || 'g';
@@ -690,7 +690,7 @@
     if (t === 'c') { q = A.quote(id); job = A.jobs().find(j => j.cotId === id && !j.deleted); srv = srvs.find(x => x.cotId === id && !x.deleted); label = q ? cotRef(q).label : (CT.list.find(m => m.hilo === h && m.hiloLabel) || {}).hiloLabel || 'Cotización'; }
     else if (t === 'j') { job = A.jobs().find(j => j.id === id); label = job ? jobLabel(job) : 'Trabajo'; }
     else if (t === 's') { srv = srvs.find(x => x.id === id); label = srv ? HL.srvLabel(srv.numero) + (srv.cliente ? ' · ' + srv.cliente : '') : 'Servicio'; }
-    if ((job && HL.jobProgress(job).finished) || (srv && (srv.estado === 'hecho' || srv.estado === 'cancelado')) || (q && q.estado === 'Rechazada')) estado = 'fin';
+    if ((job && HL.jobProgress(job).finished) || (srv && (srv.estado === 'hecho' || srv.estado === 'cancelado')) || (q && (q.estado === 'Rechazada' || q.estado === 'Cancelada'))) estado = 'fin';
     const sub = srv ? `Servicio ${HL.srvLabel(srv.numero)}${srv.estado === 'hecho' ? ' · terminado' : ''}` : job ? (HL.jobProgress(job).finished ? 'Producción terminada' : 'En producción') : q ? (q.estado || 'Pendiente') : '';
     return { id: h, label, sub, estado, q, job, srv };
   }

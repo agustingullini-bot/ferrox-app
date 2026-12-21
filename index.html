@@ -28,6 +28,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.estbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}.estbar>span{font-size:13px;opacity:.8;margin-right:4px}.estbar button{border:1px solid #555;background:transparent;color:inherit;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.estbar button.on{font-weight:700;border-color:transparent}.estbar .on.Enviada{background:#1f2e42;color:#8fc0ff}.estbar .on.Aceptada{background:#1d3b2c;color:#7fe0ad}.estbar .on.Pospuesta{background:#3b321a;color:#f3c969}.estbar .on.Rechazada{background:#3f1d1d;color:#ff9a90}.estbar .on.Cancelada{background:#2f3136;color:#b8bcc4}
 </style>
 </head>
 <body>
@@ -100,7 +102,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .item.flash{animation:fl 2.4s ease-out}@keyframes fl{0%{background:#5a2330}100%{background:var(--card)}}
 .item.del{opacity:.55;border-left-color:#555}
 .st b{display:inline-block;padding:1px 8px;border-radius:99px;background:#33333a;color:var(--mute);font-weight:600}
-.st b.Importada{background:#2c2433;color:#cdb4e6}.st b.Aceptada{background:#1d3b2c;color:#7fe0ad}.st b.Rechazada{background:#3f1d1d;color:#ff9a90}.st b.Enviada{background:#1f2e42;color:#8fc0ff}
+.st b.Importada{background:#2c2433;color:#cdb4e6}.st b.Aceptada{background:#1d3b2c;color:#7fe0ad}.st b.Rechazada{background:#3f1d1d;color:#ff9a90}.st b.Enviada{background:#1f2e42;color:#8fc0ff}.st b.Pospuesta{background:#3b321a;color:#f3c969}.st b.Cancelada{background:#2f3136;color:#b8bcc4}
 .empty{text-align:center;color:var(--mute);padding:40px 10px;border:1px dashed var(--line);border-radius:12px}
 .fab{position:fixed;right:max(18px,calc(50vw - 302px));bottom:84px;z-index:15;height:54px;border-radius:27px;padding:0 22px;box-shadow:0 6px 18px #0009;font-size:16px}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;background:#0f0f11;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -380,7 +382,9 @@ body.rol-prod #jFab,body.rol-prod [data-jf="arch"]{display:none!important}
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
-const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
+const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Pospuesta', 'Rechazada', 'Cancelada'];
+const EST_TOP = [['Enviada', 'Enviada'], ['Aceptada', 'Aceptada'], ['Pospuesta', 'Pospuesta'], ['Rechazada', 'Rechazada'], ['Cancelada', 'Cancelada']];
+const estBar = d => `<div class="estbar" data-need="cot_crear"><span>Estado${(d.estado || 'Pendiente') === 'Pendiente' ? ': <b>Pendiente</b>' : ''}</span>${EST_TOP.map(([k, l]) => `<button type="button" data-est="${k}" class="${d.estado === k ? 'on ' + k : ''}">${l}</button>`).join('')}</div>`;
 const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, online: true, jobs: [], jFilter: 'curso', chapas: [], media: [], products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos' };
 
 $('#hexImg').src = window.FERROX_HEX; $('#drwImg').src = window.FERROX_HEX; $('#logoImg').src = window.FERROX_LOGO;
@@ -625,7 +629,7 @@ function renderEditor() {
   const meta = id ? `<div class="meta2"><span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(HL.ago(d.createdAt))}</span>${d.updatedBy !== d.createdBy || d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}${d.deleted ? '<span style="color:#ff8f86">ELIMINADA</span>' : ''}${/^https:\/\//.test(d.pdfUrl || '') ? `<a href="${esc(d.pdfUrl)}" target="_blank" rel="noopener" style="color:#ff8f86">Ver PDF original</a>` : ''}</div>` : '';
   let h = `<div class="hd"><div><small>${isCot ? 'N° DE COTIZACIÓN' : 'N° REMITO'}${id ? '' : ' (provisorio)'}</small><span class="num">${esc(num)}</span></div><span class="sp"></span>
     ${isCot ? `<div class="seg" role="group" aria-label="Moneda"><button data-mon="ARS" class="${d.moneda !== 'USD' ? 'on' : ''}">$ ARS</button><button data-mon="USD" class="${d.moneda === 'USD' ? 'on' : ''}">US$</button></div>` : ''}</div>
-    <div id="liveBox"></div>${meta}`;
+    <div id="liveBox"></div>${meta}${isCot && id && !d.deleted ? estBar(d) : ''}`;
   if (isCot) {
     h += `<div class="sec"><h2>DATOS DEL CLIENTE</h2><div class="bd">
       ${inp('Empresa / Razón Social *', 'cliente.razon', 'autocomplete="organization"')}
@@ -635,6 +639,7 @@ function renderEditor() {
     <div class="sec"><h2>TIPO DE COTIZACIÓN (INTERNO)</h2><div class="bd" id="qxBox"></div></div>
     <div class="sec"><h2>${d.tipo === 'servicio' ? 'DETALLE DEL SERVICIO' : 'DETALLE DE PRODUCTOS'}</h2><div class="bd" id="items"></div></div>
     <div class="sec"><div class="bd tots" id="tots"></div></div>
+    <div class="sec"><h2>COSTO DE VIAJE</h2><div class="bd" id="vjBox"></div></div>
     <div class="sec"><h2>CONDICIONES</h2><div class="bd">
       <div class="g2">${inp('Forma de pago', 'cond.pago', 'placeholder="Ej: 50% seña / 50% entrega"')}${inp('Seña requerida', 'cond.sena')}</div>
       <div class="g2">${inp('Plazo estimado', 'cond.plazo')}${inp('Lugar de entrega', 'cond.lugar')}</div>
@@ -657,7 +662,7 @@ function renderEditor() {
     ${isCot && (jobOfQuote(id) || srvOfQuote(id)) ? `<button class="btn ghost" data-act="quitar" data-need="prod_crear">Quitar de ${srvOfQuote(id) ? 'Servicios' : 'Producción'}</button>` : ''}
     ${d.deleted ? `<button class="btn ghost" data-act="restore" data-need="${isCot ? 'cot_crear' : 'rem_crear'}">Restaurar</button>` : `<button class="btn dang" data-act="del" data-need="${isCot ? 'cot_crear' : 'rem_crear'}">Eliminar</button>`}</div>`;
   $('#ed').innerHTML = h;
-  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; const t = $('#items') && $('#items').closest('.sec').querySelector('h2'); if (t) t.textContent = S.ed.data.tipo === 'servicio' ? 'DETALLE DEL SERVICIO' : 'DETALLE DE PRODUCTOS'; renderItems(); }); HP.planosMount($('#plBox'), { cotId: id || '', label: id ? HL.cotLabel(d.numero) : '' }); } renderLive();
+  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; const t = $('#items') && $('#items').closest('.sec').querySelector('h2'); if (t) t.textContent = S.ed.data.tipo === 'servicio' ? 'DETALLE DEL SERVICIO' : 'DETALLE DE PRODUCTOS'; renderItems(); }); HP.planosMount($('#plBox'), { cotId: id || '', label: id ? HL.cotLabel(d.numero) : '' }); mountViaje(); } renderLive();
   const nd = isCot ? 'cot_crear' : 'rem_crear';
   $('#edBar').innerHTML = `<button class="btn ghost sm" data-act="back" aria-label="Volver">←</button>
     <button class="btn" data-act="save" data-need="${nd}">${id ? 'Guardar' : 'Generar'}</button>
@@ -684,6 +689,7 @@ function renderItems() {
       ${d.items.length > 1 ? `<button class="x" data-rm="${i}">✕ Quitar ítem</button>` : ''}</div>`; }).join('') + '<div class="row2"><button class="add" data-add style="flex:1">+ Agregar ítem</button><button class="add" data-pick style="flex:1">+ Desde stock</button></div>';
   }
 }
+function mountViaje() { HP.viajeCot($('#vjBox'), S.ed, () => { S.ed.dirty = true; renderTotals(); }); }
 function renderTotals() {
   const box = $('#tots'); if (!S.ed || S.ed.col !== 'cotizaciones' || !box) return;
   const d = S.ed.data, t = HL.quoteTotals(d, S.config.iva);
@@ -699,6 +705,8 @@ function renderTotals() {
   const qc = HL.quoteCost(d), cr = box.querySelector('[data-cost]');
   cr.innerHTML = qc ? `<span>Productos de stock: costo ${esc(HL.money(qc.costo, d.moneda))}</span><span>ganancia ${esc(HL.money(qc.ganancia, d.moneda))}${qc.margen == null ? '' : ` (${esc(HL.fmtQty(Math.round(qc.margen)))} %)`}</span>` : '';
   cr.classList.toggle('hide', !qc || !HP.has('cot_costos'));
+  let vr = box.querySelector('[data-vjt]'); if (!vr) { vr = document.createElement('div'); vr.className = 'muted'; vr.dataset.vjt = '1'; vr.style.fontSize = '12px'; vr.style.opacity = '.75'; box.insertBefore(vr, box.children[1]); }
+  const vv = HL.quoteView(d); vr.innerHTML = vv.viaje ? `<span>${vv.extra ? 'Incluye gasto de viaje' : 'Incluye viaje repartido en los precios'}</span><span>${esc(HL.money(vv.viaje, d.moneda))}</span>` : ''; vr.style.display = vv.viaje ? '' : 'none';
   box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
   box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
   box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%):` : 'Precios sin IVA';
@@ -721,12 +729,13 @@ $('#ed').addEventListener('input', e => {
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
   if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
+  if (m && S.ed.data.viaje && S.ed.data.viaje.modo === 'prorrateo') mountViaje();
 });
 $('#ed').addEventListener('click', e => {
   if (!S.ed) return;
   const d = S.ed.data;
   const mon = e.target.closest('[data-mon]');
-  if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); renderItems(); renderTotals(); return; }
+  if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); const vj = d.viaje; if (vj && vj.costo) vj.monto = d.moneda === 'USD' ? (HL.num(vj.tc) > 0 ? HL.round2(vj.costo / HL.num(vj.tc)) : 0) : vj.costo; renderItems(); renderTotals(); mountViaje(); return; }
   const iv = e.target.closest('[data-iva]');
   if (iv) { d.conIva = iv.dataset.iva === '1'; S.ed.dirty = true; renderTotals(); return; }
   if (e.target.closest('[data-add]')) {
@@ -737,6 +746,9 @@ $('#ed').addEventListener('click', e => {
   if (e.target.closest('[data-pick]')) { stockPicker(); return; }
   const rm = e.target.closest('[data-rm]');
   if (rm) { d.items.splice(+rm.dataset.rm, 1); S.ed.dirty = true; renderItems(); renderTotals(); return; }
+  const es = e.target.closest('[data-est]');
+  if (es) { const ed = S.ed, prev = ed.data.estado, k = es.dataset.est; if (prev === k) return; ed.data.estado = k; ed.dirty = true; const sl = $('#ed [data-p=estado]'); if (sl) sl.value = k;
+    save('Cambió el estado a ' + k).then(ok => { if (!ok && S.ed === ed) { ed.data.estado = prev; if (sl) sl.value = prev || 'Pendiente'; } if (S.ed === ed) { const sp = document.querySelector('.estbar>span'); if (sp) sp.innerHTML = (ed.data.estado || 'Pendiente') === 'Pendiente' ? 'Estado: <b>Pendiente</b>' : 'Estado'; } if (S.ed === ed) document.querySelectorAll('[data-est]').forEach(b => b.className = ed.data.estado === b.dataset.est ? 'on ' + b.dataset.est : ''); }); return; }
   const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act);
 });
 $('#edBar').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act); });
@@ -915,7 +927,7 @@ const jobOfQuote = id => S.jobs.find(j => j.cotId === id && !j.deleted);
 function onJobs(js) { S.jobs = js; setTimeout(() => HA.refresh('jobs'), 0); if (!$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); HT.jobsChanged(); const pb = $('#edBar [data-act=prod]'); if (pb && S.ed && S.ed.id) pb.textContent = jobOfQuote(S.ed.id) ? 'Ver prod.' : 'Producción'; }
 function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); markNav('produccion'); show('#vJobD'); HT.jobDetail($('#jdBox'), id); scrollTo(0, 0); }
 setInterval(() => { if (!document.hidden && !$('#vJobs').classList.contains('hide') && !$('#modal').innerHTML) renderJobs(); }, 60000);
-function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}">–</span>`; }
+function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : (e === 'Rechazada' || e === 'Cancelada') ? `<span class="qs no" title="${e}">✕</span>` : `<span class="qs wait" title="${esc(e)}">–</span>`; }
 function renderPiezas() {
   const box = $('#pzLine'); if (!box || !S.ed || S.ed.col !== 'cotizaciones') return;
   const t = HL.piezasText(HL.quotePieces(S.ed.data));

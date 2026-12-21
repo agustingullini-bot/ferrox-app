@@ -59,7 +59,7 @@
       y += 7;
     };
     drawHead();
-    const items = (q.items || []).filter(it => String(it.desc || '').trim() || HL.num(it.precio));
+    const vw = HL.quoteView(q), items = vw.items.filter(it => String(it.desc || '').trim() || HL.num(it.precio)).concat(vw.extra ? [vw.extra] : []);
     items.forEach((it, i) => {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
       const d1 = doc.splitTextToSize(String(it.desc || ''), cols[1].w - 4);

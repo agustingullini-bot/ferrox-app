@@ -12,8 +12,24 @@
   };
 
   // Same math as the current cotizador: IVA over (subtotal - descuento)
+  // Gasto de viaje de la cotización (q.viaje = { monto, modo: 'item' | 'prorrateo' | 'no', km, iv, ... }).
+  // 'item': línea aparte "Gasto de viaje ida y vuelta (N km)". 'prorrateo': se reparte en los precios
+  // unitarios en proporción a lo que pesa cada ítem. Los precios cargados quedan intactos: se ajustan al mostrar.
+  function viajeLabel(v) {
+    return 'Gasto de viaje ' + (v && v.iv === false ? 'solo ida' : 'ida y vuelta') + (v && num(v.km) ? ' (' + Math.round(num(v.km)) + ' km)' : '');
+  }
+  function quoteView(q) {
+    const items = (q && q.items) || [], v = q && q.viaje, monto = v ? round2(num(v.monto)) : 0;
+    const base = items.reduce((a, it) => a + num(it.cantidad) * num(it.precio), 0);
+    if (!v || monto <= 0 || v.modo === 'no') return { items, extra: null, factor: 1, viaje: 0 };
+    if (v.modo === 'prorrateo' && base > 0) {
+      const f = 1 + monto / base;
+      return { items: items.map(it => Object.assign({}, it, { precio: round2(num(it.precio) * f), precioBase: num(it.precio) })), extra: null, factor: f, viaje: monto };
+    }
+    return { items, extra: { desc: viajeLabel(v), unidad: 'viaje', cantidad: 1, precio: monto, viaje: true }, factor: 1, viaje: monto };
+  }
   function quoteTotals(q, ivaPct) {
-    const items = (q && q.items) || [];
+    const vw = quoteView(q), items = vw.extra ? vw.items.concat(vw.extra) : vw.items;
     const subtotal = round2(items.reduce((a, it) => a + num(it.cantidad) * num(it.precio), 0));
     const descuento = round2(num(q && q.descuento));
     const base = round2(subtotal - descuento);
@@ -259,7 +275,7 @@
       transporte: '',
       cotRef: q && q.numero ? cotLabel(q.numero) : '',
       cotId: q && q.id || '',
-      items: ((q && q.items) || []).filter(it => (it.desc || '').trim() || num(it.cantidad)).map((it, i) => Object.assign({
+      items: quoteView(q).items.filter(it => (it.desc || '').trim() || num(it.cantidad)).map((it, i) => Object.assign({
         item: String(i + 1),
         desc: [it.desc, it.material].filter(x => String(x || '').trim()).join(' — '),
         cant: [fmtQty(it.cantidad), it.unidad].filter(x => String(x || '').trim()).join(' ')
@@ -340,7 +356,7 @@
     return { result, conflicts };
   }
   const FIELD_NAMES = { 'cliente.razon': 'Razón social', 'cliente.cuit': 'CUIT', 'cliente.contacto': 'Contacto', 'cliente.tel': 'Teléfono', 'cliente.email': 'E-mail',
-    'cliente.direccion': 'Dirección', 'cliente.localidad': 'Localidad', items: 'Ítems', descuento: 'Descuento', conIva: 'IVA sí/no', moneda: 'Moneda', estado: 'Estado', obs: 'Observaciones',
+    'cliente.direccion': 'Dirección', 'cliente.localidad': 'Localidad', items: 'Ítems', viaje: 'Gasto de viaje', descuento: 'Descuento', conIva: 'IVA sí/no', moneda: 'Moneda', estado: 'Estado', obs: 'Observaciones',
     'cond.pago': 'Forma de pago', 'cond.sena': 'Seña', 'cond.plazo': 'Plazo', 'cond.lugar': 'Lugar de entrega', 'cond.flete': 'Flete', fecha: 'Fecha', transporte: 'Transporte', deleted: 'Eliminada' };
   const fieldName = k => FIELD_NAMES[k] || k;
 
@@ -407,7 +423,7 @@
       if (x.cotId) conSrv.add(x.cotId);
       (x.insumos || []).filter(i => (i.estado || 'reservado') === 'reservado').forEach(i => add(i.productoId, i.cantidad, { tipo: 'srv', id: x.id, label: srvLabel(x.numero) + (x.cliente ? ' · ' + x.cliente : '') }));
     });
-    (quotes || []).filter(q => !q.deleted && q.tipo === 'servicio' && q.estado !== 'Rechazada' && !conSrv.has(q.id)).forEach(q =>
+    (quotes || []).filter(q => !q.deleted && q.tipo === 'servicio' && q.estado !== 'Rechazada' && q.estado !== 'Cancelada' && !conSrv.has(q.id)).forEach(q =>
       (q.insumos || []).forEach(i => add(i.productoId, i.cantidad, { tipo: 'cot', id: q.id, label: cotLabel(q.numero) + ' (cotizando)' + (q.cliente && q.cliente.razon ? ' · ' + q.cliente.razon : '') })));
     return r;
   }
@@ -464,7 +480,7 @@
     return null;
   }
   const api = { SRV_MAPA, SRV_ORDEN, srvMapa, habiles, llamarPendiente, PERMS, PERM_KEYS, ROLES, ROLE_PERMS, permsOf, rolBase, NUDGE_FROM, PROC_LIST, itemProcs, procLabel, remOptLabel, costFields, priceFor, quoteNudge, STAGES, OPTIONAL_STAGES, stageLabel, newJob, jobProgress, stageEnd, stageState, fmtDur, stageNotes, PROCS, quotePieces, piezasText, stagesFromQuote,
-    MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
+    MATERIALES, densidad, chapaLabel, ptsOf, flatPts, rectPts, polyArea, polyBox, normPts, polyError, chapaShape, chapaKg, chapaM2, chapaDxf, avgCost, isoFrom, parseStockBook, linkedQty, stockDeltas, margin, quoteCost, validateProduct, prodLabel, shortages, merge3, fieldName, round2, num, quoteTotals, quoteView, viajeLabel, money, cotLabel, remLabel, userToEmail, displayName, cleanFileName,
     remitoFromQuote, validateQuote, validateRemito, fmtDate, todayISO, ago, matches, fmtQty, CAL_TIPOS, srvLabel, REM_OPTS, REM_DEFAULT, arMs, remTimes, calItems, reservas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HL = api;
 })(this);

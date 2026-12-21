@@ -23,6 +23,8 @@ html,body{margin:0;height:100%;background:var(--mica);color:var(--ink);font:14px
 button,input,select,textarea{font:inherit;color:inherit}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.estbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}.estbar>span{font-size:13px;opacity:.8;margin-right:4px}.estbar button{border:1px solid light-dark(#bbb,#555);background:transparent;color:inherit;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.estbar button.on{font-weight:700;border-color:transparent}.estbar .on.Enviada{background:light-dark(#dce9fb,#1f2e42);color:light-dark(#1a4a8a,#8fc0ff)}.estbar .on.Aceptada{background:light-dark(#dff6dd,#1f3b25);color:light-dark(#0f5a0f,#8fe39a)}.estbar .on.Pospuesta{background:light-dark(#fbefd0,#3b321a);color:light-dark(#7a5a00,#f3c969)}.estbar .on.Rechazada{background:light-dark(#fde2df,#3f1d1d);color:light-dark(#9a1b12,#ff9a90)}.estbar .on.Cancelada{background:light-dark(#e8e9ec,#2f3136);color:light-dark(#4b5060,#b8bcc4)}
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ tr.del td{opacity:.55}
 .n{font-weight:600;color:var(--acc);font-variant-numeric:tabular-nums}
 .r{text-align:right;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:light-dark(#efefef,#3a3a3a);color:var(--ink2)}
-.pill.Aceptada{background:light-dark(#dff6dd,#1f3b25);color:light-dark(#0f5a0f,#8fe39a)}.pill.Rechazada{background:var(--errbg);color:light-dark(#9a1b12,#ff9a90)}
+.pill.Aceptada{background:light-dark(#dff6dd,#1f3b25);color:light-dark(#0f5a0f,#8fe39a)}.pill.Pospuesta{background:light-dark(#fbefd0,#3b321a);color:light-dark(#7a5a00,#f3c969)}.pill.Cancelada{background:light-dark(#e8e9ec,#2f3136);color:light-dark(#4b5060,#b8bcc4)}.pill.Rechazada{background:var(--errbg);color:light-dark(#9a1b12,#ff9a90)}
 .pill.Enviada{background:light-dark(#dcebfb,#1d3047);color:light-dark(#0b4f8a,#9ccaff)}.pill.Importada{background:light-dark(#efe6f7,#2f2638);color:light-dark(#5b2d86,#d1b8ec)}
 .muted{color:var(--ink2)}
 .empty{padding:48px 20px;text-align:center;color:var(--ink2)}
@@ -442,7 +444,9 @@ button.tile{cursor:pointer}button.tile:hover{border-color:var(--stroke2)}
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CFG = window.HORNERO_CONFIG || {};
-const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Rechazada'];
+const ESTADOS = ['Pendiente', 'Enviada', 'Aceptada', 'Pospuesta', 'Rechazada', 'Cancelada'];
+const EST_TOP = [['Enviada', 'Enviada'], ['Aceptada', 'Aceptada'], ['Pospuesta', 'Pospuesta'], ['Rechazada', 'Rechazada'], ['Cancelada', 'Cancelada']];
+const estBar = d => `<div class="estbar" data-need="cot_crear"><span>Estado${(d.estado || 'Pendiente') === 'Pendiente' ? ': <b>Pendiente</b>' : ''}</span>${EST_TOP.map(([k, l]) => `<button type="button" data-est="${k}" class="${d.estado === k ? 'on ' + k : ''}">${l}</button>`).join('')}</div>`;
 const S = { store: null, me: null, tab: 'cotizaciones', lists: { cotizaciones: [], remitos: [] }, config: HornStore.DEFAULT_CONFIG, filter: 'todas', q: '', ed: null, unsubs: [], seen: {}, sort: { k: 'numero', dir: -1 }, products: [], movs: [], sFilter: 'todos', sq: '', ssort: { k: 'codigo', dir: 1 }, pe: null, lpFilter: 'todos', jobs: [], jFilter: 'curso', chapas: [], media: [] };
 const clone = o => JSON.parse(JSON.stringify(o));
 if (CFG.windowsSim) document.body.classList.add('sim');
@@ -697,7 +701,7 @@ function renderEditor() {
   const meta = `<div class="meta"><span class="n" style="font-size:20px">${esc(num)}</span>${id ? '' : '<span>(número provisorio: se asigna al generar)</span>'}
     ${id ? `<span>Creada por <b>${esc(d.createdByName)}</b> · ${esc(new Date(d.createdAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }))}</span>${d.version > 1 ? `<span>Última edición: <b>${esc(d.updatedByName)}</b> · ${esc(HL.ago(d.updatedAt))}</span>` : ''}` : ''}
     ${d.deleted ? '<span style="color:var(--acc)">ELIMINADA</span>' : ''}${/^https:\/\//.test(d.pdfUrl || '') ? `<a href="${esc(d.pdfUrl)}" target="_blank" rel="noopener">Ver PDF original</a>` : ''}</div>`;
-  let h = meta;
+  let h = meta + (isCot && id && !d.deleted ? estBar(d) : '');
   if (isCot) {
     const estados = ESTADOS.includes(d.estado || 'Pendiente') ? ESTADOS : [d.estado, ...ESTADOS];
     h += `<div class="grid">
@@ -713,6 +717,7 @@ function renderEditor() {
     <div class="card" style="margin-top:14px"><h2>Tipo de cotización (interno)</h2><div id="qxBox"></div></div>
     <div class="card" style="margin-top:14px"><h2 id="itTitle">${d.tipo === 'servicio' ? 'Detalle del servicio' : 'Detalle de productos'}</h2><div id="items"></div>
       <div class="totwrap"><div class="tots" id="tots"></div></div></div>
+    <div class="card" style="margin-top:14px"><h2>Costo de viaje</h2><div id="vjBox"></div></div>
     <div class="grid" style="margin-top:14px"><div class="card"><h2>Observaciones</h2><textarea data-p="obs" placeholder="Notas adicionales para esta cotización…" aria-label="Observaciones">${val('obs')}</textarea></div>
     <div class="card"><h2>Planos</h2><div id="plBox"></div></div></div>`;
   } else {
@@ -728,7 +733,7 @@ function renderEditor() {
     </div></div>`;
   }
   $('#ed').innerHTML = h;
-  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; renderEditorBar(); $('#itTitle').textContent = S.ed.data.tipo === 'servicio' ? 'Detalle del servicio' : 'Detalle de productos'; renderItems(); }); HP.planosMount($('#plBox'), { cotId: id || '', label: id ? HL.cotLabel(d.numero) : '' }); } renderLive();
+  renderItems(); if (isCot) { renderTotals(); HA.quoteExtra($('#qxBox'), S.ed, () => { S.ed.dirty = true; renderEditorBar(); $('#itTitle').textContent = S.ed.data.tipo === 'servicio' ? 'Detalle del servicio' : 'Detalle de productos'; renderItems(); }); HP.planosMount($('#plBox'), { cotId: id || '', label: id ? HL.cotLabel(d.numero) : '' }); mountViaje(); } renderLive();
 }
 function renderItems() {
   const { col, data: d } = S.ed, isCot = col === 'cotizaciones', box = $('#items'); if (!box) return;
@@ -747,6 +752,7 @@ function renderItems() {
       </tbody></table><div class="row2 addrow"><button class="btn" data-add>+ Agregar ítem</button><button class="btn" data-pick>${ic.box}Agregar desde stock</button></div>`;
   }
 }
+function mountViaje() { HP.viajeCot($('#vjBox'), S.ed, () => { S.ed.dirty = true; renderTotals(); renderEditorBar(); }); }
 function renderTotals() {
   const box = $('#tots'); if (!S.ed || S.ed.col !== 'cotizaciones' || !box) return;
   const d = S.ed.data, t = HL.quoteTotals(d, S.config.iva);
@@ -762,6 +768,8 @@ function renderTotals() {
   const qc = HL.quoteCost(d), cr = box.querySelector('[data-cost]');
   cr.innerHTML = qc ? `<span>Productos de stock: costo ${esc(HL.money(qc.costo, d.moneda))}</span><span>ganancia ${esc(HL.money(qc.ganancia, d.moneda))}${qc.margen == null ? '' : ` (${esc(HL.fmtQty(Math.round(qc.margen)))} % s/ costo)`}</span>` : '';
   cr.classList.toggle('hide', !qc || !HP.has('cot_costos'));
+  let vr = box.querySelector('[data-vjt]'); if (!vr) { vr = document.createElement('div'); vr.className = 'row muted'; vr.dataset.vjt = '1'; vr.style.fontSize = '12px'; vr.style.opacity = '.75'; box.insertBefore(vr, box.children[1]); }
+  const vv = HL.quoteView(d); vr.innerHTML = vv.viaje ? `<span>${vv.extra ? 'Incluye gasto de viaje' : 'Incluye viaje repartido en los precios'}</span><span>${esc(HL.money(vv.viaje, d.moneda))}</span>` : ''; vr.style.display = vv.viaje ? '' : 'none';
   box.querySelectorAll('[data-t]').forEach(s => { s.textContent = HL.money(t[s.dataset.t], d.moneda); });
   box.querySelectorAll('[data-iva]').forEach(b => b.classList.toggle('on', (b.dataset.iva === '1') === t.conIva));
   box.querySelector('[data-ivalbl]').textContent = t.conIva ? `IVA (${S.config.iva}%)` : 'Precios sin IVA';
@@ -781,9 +789,10 @@ $('#ed').addEventListener('input', e => {
   const m = /^items\.(\d+)\.(cantidad|precio)$/.exec(p);
   if (m) { const it = S.ed.data.items[+m[1]]; const s = $(`[data-sub="${m[1]}"]`); if (s) s.textContent = HL.money(HL.num(it.cantidad) * HL.num(it.precio), S.ed.data.moneda); }
   if (S.ed.col === 'cotizaciones' && (m || p === 'descuento')) renderTotals();
+  if (m && S.ed.data.viaje && S.ed.data.viaje.modo === 'prorrateo') mountViaje();
   if (m && m[2] === 'cantidad') renderPiezas();
 });
-$('#ed').addEventListener('change', e => { if (e.target.tagName === 'SELECT' && S.ed) { setPath(S.ed.data, e.target.dataset.p, e.target.value); S.ed.dirty = true; if (/\.proc$/.test(e.target.dataset.p || '')) renderPiezas(); } });
+$('#ed').addEventListener('change', e => { if (e.target.tagName === 'SELECT' && e.target.dataset.p && S.ed) { setPath(S.ed.data, e.target.dataset.p, e.target.value); S.ed.dirty = true; if (/\.proc$/.test(e.target.dataset.p || '')) renderPiezas(); } });
 $('#ed').addEventListener('keydown', e => {
   // Enter en la última celda de una fila agrega otra fila
   if (e.key === 'Enter' && e.target.matches('.it input')) {
@@ -799,11 +808,14 @@ function addRow() {
 function editorClick(e) {
   if (!S.ed) return; const d = S.ed.data;
   const mon = e.target.closest('[data-mon]');
-  if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); renderItems(); renderTotals(); return; }
+  if (mon) { d.moneda = mon.dataset.mon; S.ed.dirty = true; document.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', b === mon)); const vj = d.viaje; if (vj && vj.costo) vj.monto = d.moneda === 'USD' ? (HL.num(vj.tc) > 0 ? HL.round2(vj.costo / HL.num(vj.tc)) : 0) : vj.costo; renderItems(); renderTotals(); mountViaje(); return; }
   const iv = e.target.closest('[data-iva]'); if (iv) { d.conIva = iv.dataset.iva === '1'; S.ed.dirty = true; renderTotals(); return; }
   if (e.target.closest('[data-add]')) { addRow(); return; }
   if (e.target.closest('[data-pick]')) { stockPicker(); return; }
   const rm = e.target.closest('[data-rm]'); if (rm) { d.items.splice(+rm.dataset.rm, 1); S.ed.dirty = true; renderItems(); renderTotals(); return; }
+  const es = e.target.closest('[data-est]');
+  if (es) { const ed = S.ed, prev = ed.data.estado, k = es.dataset.est; if (prev === k) return; ed.data.estado = k; ed.dirty = true; const sl = $('#ed [data-p=estado]'); if (sl) sl.value = k;
+    save('Cambió el estado a ' + k).then(ok => { if (!ok && S.ed === ed) { ed.data.estado = prev; if (sl) sl.value = prev || 'Pendiente'; } if (S.ed === ed) { const sp = document.querySelector('.estbar>span'); if (sp) sp.innerHTML = (ed.data.estado || 'Pendiente') === 'Pendiente' ? 'Estado: <b>Pendiente</b>' : 'Estado'; } if (S.ed === ed) document.querySelectorAll('[data-est]').forEach(b => b.className = ed.data.estado === b.dataset.est ? 'on ' + b.dataset.est : ''); }); return; }
   const a = e.target.closest('[data-act]'); if (a) act(a.dataset.act);
 }
 $('#ed').addEventListener('click', editorClick); $('#ebar').addEventListener('click', editorClick); $('#liveBox').addEventListener('click', editorClick);
@@ -1239,7 +1251,7 @@ function onJobs(js) { S.jobs = js; if (!$('#vTrab').classList.contains('hide')) 
 function openJobDetail(id) { S.tab = 'produccion'; S.ed = null; stopDocWatch(); document.querySelectorAll('.nv').forEach(b => b.classList.toggle('on', b.dataset.tab === 'produccion')); show('#vJob'); HT.jobDetail($('#jdBox'), id); }
 setInterval(() => { if (!$('#vTrab').classList.contains('hide')) renderJobs(); }, 60000);
 // Estado de la cotización antes del número: ✓ aceptada · — a la espera · ✕ rechazada
-function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : e === 'Rechazada' ? '<span class="qs no" title="Rechazada">✕</span>' : `<span class="qs wait" title="${esc(e)}: a la espera">–</span>`; }
+function qMark(d) { const e = d.estado || 'Pendiente'; return e === 'Aceptada' ? '<span class="qs ok" title="Aceptada">✓</span>' : (e === 'Rechazada' || e === 'Cancelada') ? `<span class="qs no" title="${e}">✕</span>` : `<span class="qs wait" title="${esc(e)}: a la espera">–</span>`; }
 function renderPiezas() {
   const box = $('#pzLine'); if (!box || !S.ed || S.ed.col !== 'cotizaciones') return;
   const p = HL.quotePieces(S.ed.data), t = HL.piezasText(p);

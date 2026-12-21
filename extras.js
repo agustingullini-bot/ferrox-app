@@ -627,6 +627,53 @@
     };
   }
 
+  // Costo de viaje dentro de una cotización: se calcula y se elige cómo cobrarlo
+  const VMODOS = [['item', 'Línea aparte en la cotización'], ['prorrateo', 'Sumarlo a los precios (no se ve)'], ['no', 'No cobrarlo (solo para saber)']];
+  function viajeCot(el, ed, onChange) {
+    css(); if (!el || !ed) return; const d = ed.data, V = vehs(), vj = d.viaje, usd = d.moneda === 'USD', puede = has('cot_crear');
+    const mon = n => HL.money(n, d.moneda), vw = HL.quoteView(d);
+    const prev = vj && vj.modo === 'prorrateo' && vw.factor !== 1 ? `<p class="hx-help" style="margin:4px 0 0">Precios unitarios con el viaje incluido (así salen en el PDF): ${vw.items.filter(it => HL.num(it.precioBase)).map((it, i) => `${esc(String(it.desc || 'Ítem ' + (i + 1)).slice(0, 40))} <b>${esc(mon(it.precio))}</b>`).join(' · ')}</p>` : '';
+    el.innerHTML = `<div class="hx" style="display:grid;gap:8px">
+      ${vj ? `<div class="hx-card" style="display:grid;gap:6px"><div><b>Costo del viaje: ${esc(pesos(vj.costo))}</b> · ${esc(HL.fmtQty(Math.round(vj.km)))} km ${vj.iv ? 'ida y vuelta' : 'solo ida'}${vj.aprox ? ' (aprox.)' : ''} · ${esc(vj.veh || '')}${vj.carga && vj.carga !== 'no' ? ' · con carga' : ''}${vj.peajes ? ' · peajes ' + esc(pesos(vj.peajes)) : ''}${vj.dest ? ' · a ' + esc(vj.dest) : ''}</div>
+        <div class="hx-row" style="align-items:end">${usd ? `<label style="flex:0 1 150px">Dólar ($ por US$)<input data-vtc inputmode="decimal" value="${esc(vj.tc || '')}" ${puede ? '' : 'disabled'}></label>` : ''}
+        <label style="flex:0 1 170px">A cobrar (${usd ? 'US$' : '$'})<input data-vm inputmode="decimal" value="${esc(String(vj.monto ?? '').replace('.', ','))}" ${puede ? '' : 'disabled'}></label>
+        <label style="flex:1 1 230px">Cómo cobrarlo<select data-vmo ${puede ? '' : 'disabled'}>${VMODOS.map(([k, l]) => `<option value="${k}" ${vj.modo === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        ${puede ? '<button type="button" class="hx-b" data-vq aria-label="Quitar el viaje">Quitar</button>' : ''}</div>
+        <p class="hx-help" style="margin:0">${vj.modo === 'item' ? `En la cotización sale como “${esc(HL.viajeLabel(vj))}”.` : vj.modo === 'prorrateo' ? 'Se reparte en los precios unitarios según lo que pesa cada ítem; el cliente no ve una línea de viaje.' : 'No se suma a la cotización.'}</p>${prev}</div>` : ''}
+      ${puede ? `<div class="hx-row" style="align-items:end"><label style="flex:1 1 150px">Vehículo<select data-cv>${V.map(v => `<option value="${esc(v.id)}" ${vj && vj.vehId === v.id ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('') || '<option value="">— Sin vehículos —</option>'}</select></label>
+        <label style="flex:1 1 200px">Carga<select data-cg>${CARGA.map(([k, l]) => `<option value="${k}" ${(vj ? vj.carga : 'no') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label style="flex:0 1 120px">Peajes ($)<input data-cp inputmode="decimal" value="${vj && vj.peajes ? esc(vj.peajes) : ''}"></label>
+        <label style="display:flex;gap:6px;align-items:center;flex:0 0 auto"><input type="checkbox" data-civ ${!vj || vj.iv ? 'checked' : ''} style="width:18px;height:18px;min-height:0"> Ida y vuelta</label>
+        <button type="button" class="hx-b ${vj ? '' : 'hxpri'}" data-cc>${vj ? 'Recalcular' : 'Calcular viaje'}</button></div>
+        <p class="hx-help" style="margin:0">${V.length ? 'Va desde Ferrox hasta la dirección del cliente (o la que cargues arriba).' : 'Primero cargá un vehículo en Servicio técnico → Viajes.'}</p>` : ''}</div>`;
+    const redo = () => { onChange(); setTimeout(() => { if (el.isConnected) viajeCot(el, ed, onChange); }, 0); };
+    const conv = (costo, tc) => usd ? (HL.num(tc) > 0 ? HL.round2(costo / HL.num(tc)) : 0) : Math.round(costo);
+    const q = sel => el.querySelector(sel);
+    if (q('[data-vq]')) q('[data-vq]').onclick = () => { delete d.viaje; redo(); };
+    if (q('[data-vmo]')) q('[data-vmo]').onchange = e => { d.viaje.modo = e.target.value; redo(); };
+    if (q('[data-vm]')) q('[data-vm]').onchange = e => { d.viaje.monto = HL.num(e.target.value); redo(); };
+    if (q('[data-vtc]')) q('[data-vtc]').onchange = e => { d.viaje.tc = HL.num(e.target.value); d.viaje.monto = conv(d.viaje.costo, d.viaje.tc); redo(); };
+    if (q('[data-cc]')) q('[data-cc]').onclick = async () => {
+      const v = V.find(x => x.id === q('[data-cv]').value); if (!v) { A().toast('Cargá un vehículo en Servicio técnico → Viajes'); return; }
+      const c = d.cliente || {}, b0 = q('[data-cc]'); b0.disabled = true; b0.textContent = 'Calculando…';
+      try {
+        let dest = null; const cl = (A().clientes ? A().clientes() : []).find(x => !x.deleted && ((d.clienteId && x.id === d.clienteId) || nrm(x.razon) === nrm(c.razon)));
+        const dirTxt = [c.direccion, c.localidad].filter(x => String(x || '').trim()).join(', ');
+        if (cl && cl.lat && (!dirTxt || nrm(cl.direccion) === nrm(c.direccion))) dest = { lat: cl.lat, lng: cl.lng, name: cl.razon };
+        if (!dest && dirTxt) { const g = await root.HA.geocode(dirTxt); if (g) dest = Object.assign({ name: c.razon || dirTxt }, g); }
+        if (!dest && cl) { const g = await root.HA.geoCliente(cl); if (g) dest = Object.assign({ name: cl.razon }, g); }
+        if (!dest) { A().toast('No encontré la dirección: cargá Dirección y Localidad del cliente'); return; }
+        const b = await baseLoc(), rt = await ruta(b, dest), iv = q('[data-civ]').checked;
+        const r = calcViaje(v, rt.km, iv, q('[data-cp]').value, q('[data-cg]').value), old = d.viaje || {};
+        const tc = old.tc || 0;
+        d.viaje = { costo: Math.round(r.total), km: r.km, kmCarga: r.kmCarga, carga: r.carga, peajes: r.peajes, iv, aprox: rt.aprox, veh: v.nombre, vehId: v.id, dest: dest.name || '', at: Date.now(),
+          modo: old.modo || 'item', tc, monto: conv(r.total, tc) };
+        if (usd && !tc) A().toast('Cotización en dólares: poné el valor del dólar para pasar el viaje a US$');
+        redo();
+      } finally { if (b0.isConnected) { b0.disabled = false; } }
+    };
+  }
+
   // Qué puede ver cada uno: socios y admin todo; los demás, la lista de permisos que les marcó el admin
   const has = p => HL.permsOf(O.me()).includes(p);
   const full = () => { const r = (O.me() || {}).rol; return r === 'socio' || r === 'admin'; };
@@ -648,6 +695,6 @@
     chipsHtml, procsButton, procsText, bindProcs, procsDialog,
     planosMount, planosReset, planosCount,
     quitarProd, costDialog, costRefText, setMargen,
-    rolesList: () => AD.roles, gpsHtml, ubicarCliente, viajesMount, viajeCard, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
+    rolesList: () => AD.roles, gpsHtml, ubicarCliente, viajesMount, viajeCard, viajeCot, mapMount, mapRefresh: () => { if (MP.el && MP.el.isConnected && !MP.el.closest('.hide')) drawGeneral(); }, checkNudges, adminMount, adminStart, adminReset, sessionStart, sessionEnd, can, has, full, firstTab, isProd, applyPerms, prodView
   };
 })(this);
